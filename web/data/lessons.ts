@@ -1515,13 +1515,31 @@ const hubLessons: Lesson[] = [
     description: "Consistency, key/prefix, versioning, lifecycle, presigned URL, Block Public Access, mã hoá mặc định.", file: "aws-hub/hub-16-s3-thuc-chien.md" },
   { slug: "hub-17-rds-aurora-van-hanh", courseId: "AWS-HUB", title: "Vận hành RDS/Aurora", shortTitle: "Vận hành RDS/Aurora", chapter: "hub-ch4", order: 17, available: true,
     description: "Backup và PITR, read replica, Multi-AZ failover, RDS Proxy, parameter group, cửa sổ bảo trì.", file: "aws-hub/hub-17-rds-aurora-van-hanh.md" },
+  { slug: "hub-18-dynamodb", courseId: "AWS-HUB", title: "DynamoDB theo access pattern", shortTitle: "DynamoDB", chapter: "hub-ch4", order: 18, available: true,
+    description: "Thiết kế theo access pattern: partition key, hot partition, GSI, conditional write, capacity mode, streams.", file: "aws-hub/hub-18-dynamodb.md" },
+  { slug: "hub-19-chon-kho-du-lieu", courseId: "AWS-HUB", title: "Chọn kho dữ liệu và cache", shortTitle: "Chọn kho dữ liệu", chapter: "hub-ch4", order: 19, available: true,
+    description: "Cây quyết định S3/EBS/EFS/RDS/DynamoDB theo workload; ElastiCache cache-aside và invalidation.", file: "aws-hub/hub-19-chon-kho-du-lieu.md" },
+  { slug: "hub-20-sqs-sns", courseId: "AWS-HUB", title: "SQS và SNS", shortTitle: "SQS & SNS", chapter: "hub-ch5", order: 20, available: true,
+    description: "Visibility timeout, DLQ và redrive, long polling, FIFO, fan-out có filter, idempotency.", file: "aws-hub/hub-20-sqs-sns.md" },
+  { slug: "hub-21-eventbridge-step-functions", courseId: "AWS-HUB", title: "EventBridge và Step Functions", shortTitle: "EventBridge & Step Functions", chapter: "hub-ch5", order: 21, available: true,
+    description: "Event bus và rule, orchestration vs choreography, retry/catch, Standard vs Express.", file: "aws-hub/hub-21-eventbridge-step-functions.md" },
+  { slug: "hub-22-api-gateway", courseId: "AWS-HUB", title: "API Gateway", shortTitle: "API Gateway", chapter: "hub-ch5", order: 22, available: true,
+    description: "REST vs HTTP API, Lambda proxy, authorizer, throttling và usage plan, CORS.", file: "aws-hub/hub-22-api-gateway.md" },
+  { slug: "hub-23-cloudformation-cdk", courseId: "AWS-HUB", title: "CloudFormation và CDK", shortTitle: "CloudFormation & CDK", chapter: "hub-ch6", order: 23, available: true,
+    description: "Stack, change set, drift, rollback; CDK synth ra template.", file: "aws-hub/hub-23-cloudformation-cdk.md" },
+  { slug: "hub-24-terraform-tren-aws", courseId: "AWS-HUB", title: "Terraform trên AWS", shortTitle: "Terraform trên AWS", chapter: "hub-ch6", order: 24, available: true,
+    description: "Remote state S3 + lock, nhiều môi trường, import resource tạo từ console, đọc plan.", file: "aws-hub/hub-24-terraform-tren-aws.md" },
+  { slug: "hub-25-ci-cd-oidc", courseId: "AWS-HUB", title: "CI/CD không access key", shortTitle: "CI/CD không access key", chapter: "hub-ch6", order: 25, available: true,
+    description: "GitHub Actions + OIDC assume role, quyền tối thiểu cho pipeline, tách môi trường.", file: "aws-hub/hub-25-ci-cd-oidc.md" },
 ];
 const hubChapters: Chapter[] = [
   { id: "hub-ch0", courseId: "AWS-HUB", title: "Chương 0 — Bắt đầu đúng cách", lessonSlugs: ["hub-01-aws-la-api", "hub-02-dung-account-an-toan", "hub-03-cli-sdk-credential", "hub-04-mo-hinh-chi-phi"], category: "foundation" },
   { id: "hub-ch1", courseId: "AWS-HUB", title: "Chương 1 — Identity & quyền", lessonSlugs: ["hub-05-iam-danh-gia-policy", "hub-06-role-sts", "hub-07-debug-accessdenied", "hub-08-nhieu-account"], category: "security" },
   { id: "hub-ch2", courseId: "AWS-HUB", title: "Chương 2 — Mạng", lessonSlugs: ["hub-09-vpc-tu-so-0", "hub-10-ket-noi-rieng-tu", "hub-11-dns-edge"], category: "network" },
   { id: "hub-ch3", courseId: "AWS-HUB", title: "Chương 3 — Compute", lessonSlugs: ["hub-12-ec2-thuc-chien", "hub-13-asg-alb", "hub-14-ecs-fargate", "hub-15-lambda-duoi-nap"], category: "compute" },
-  { id: "hub-ch4", courseId: "AWS-HUB", title: "Chương 4 — Dữ liệu", lessonSlugs: ["hub-16-s3-thuc-chien", "hub-17-rds-aurora-van-hanh"], category: "storage" },
+  { id: "hub-ch4", courseId: "AWS-HUB", title: "Chương 4 — Dữ liệu", lessonSlugs: ["hub-16-s3-thuc-chien", "hub-17-rds-aurora-van-hanh", "hub-18-dynamodb", "hub-19-chon-kho-du-lieu"], category: "storage" },
+  { id: "hub-ch5", courseId: "AWS-HUB", title: "Chương 5 — Tích hợp & event", lessonSlugs: ["hub-20-sqs-sns", "hub-21-eventbridge-step-functions", "hub-22-api-gateway"], category: "compute" },
+  { id: "hub-ch6", courseId: "AWS-HUB", title: "Chương 6 — IaC & delivery", lessonSlugs: ["hub-23-cloudformation-cdk", "hub-24-terraform-tren-aws", "hub-25-ci-cd-oidc"], category: "foundation" },
 ];
 export const lessons: Lesson[] = [...hubLessons, ...techLessons, ...progLessons, ...webLessons, ...sqlLessons, ...gitLessons, ...sysdLessons, ...foundLessons, ...engLessons, ...beLessons, ...csLessons, ...dsaLessons, ...secLessons, ...devopsLessons, ...sreLessons, ...aimlLessons, ...feLessons, ...capLessons, ...clfLessons, ...saaLessons, ...dvaLessons, ...bcLessons, ...dsLessons, ...dstLessons, ...msgLessons, ...cnLessons, ...gsLessons, ...ctLessons, ...agLessons, ...kcLessons, ...netLessons];
 export const chapters: Chapter[] = [...hubChapters, ...techChapters, ...progChapters, ...webChapters, ...sqlChapters, ...gitChapters, ...sysdChapters, ...foundChapters, ...engChapters, ...beChapters, ...csChapters, ...dsaChapters, ...secChapters, ...devopsChapters, ...sreChapters, ...aimlChapters, ...feChapters, ...capChapters, ...clfChapters, ...saaChapters, ...dvaChapters, ...soaChapters, ...sapChapters, ...bcChapters, ...dsChapters, ...dstChapters, ...msgChapters, ...cnChapters, ...gsChapters, ...ctChapters, ...agChapters, ...kcChapters, ...netChapters];
