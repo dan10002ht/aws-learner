@@ -37,7 +37,7 @@ Kiểu đã dùng nhiều (tránh): "Lúc HH:MM", chuỗi lỗi trong backtick, 
 Gợi ý chưa dùng: tin nhắn khách hàng/CS, kết quả pentest/audit, ticket on-call bị escalate, đoạn postmortem, PR review comment, bảng so sánh trước/sau migration, câu hỏi phỏng vấn, con số lạ trong Cost Explorer.
 
 | hub-32 | Bút đỏ của kế toán khoanh đúng một dòng trên bản in chi phí số hoá bản đồ địa hình. | Dấu bút trên bản in / phí volume rời máy ở Region phụ |
-| hub-33 | `sample-smoke: POST=202 arn=present; GET=404` là dòng duy nhất bị đánh trượt. | Log CI / kiểm định kính / lệch field ở biên API–workflow |
+| hub-33 | Mẫu kính M-014 đã nằm trong ngăn chờ kiểm, nhưng màn hình tra cứu vẫn báo chưa có hồ sơ. | Mẫu vật đối chiếu màn hình / kiểm định kính / lệch field ở biên API–workflow |
 | hub-29 | Bên lề bảng lịch tưới có một phép chia viết tay: 960 đầu đo, chia hai giây, bằng 480. | Phép tính viết tay bên lề | Nhà kính, các cột xám theo nhịp đọc CloudWatch |
 
 | hub-34 | Cảnh hai dừng để người nhắc thoại viết tay tên đạo cụ lên kịch bản. | Ngắt cảnh sân khấu | Nhà hát, code nhận traffic trước migration mở rộng schema |
