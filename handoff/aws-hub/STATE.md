@@ -15,3 +15,4 @@ Quy trình mỗi đợt: 4 lane Codex (Orca, worktree new-child) -> worker_done 
 | 3 | a–d | 18–19, 20–21, 22–23, 24–25 | XONG 4afaf98 |
 | 4 | a–d | 26–27, 28–29, 30–31, 32–33 | XONG |
 | 5 | a | 34 | XONG |
+| 6 | a | 33 làm lại | XONG |

@@ -19,20 +19,16 @@
 |---|---|
 | 34 bài, 10 chương | XONG, push `4c8fce4` |
 | Bài 34 capstone container | XONG, code tách ra `labs/aws-hub-34/` |
-| Bài 33 capstone serverless | ĐANG LÀM LẠI (xem mục dưới) |
+| Bài 33 capstone serverless | XONG lượt làm lại, code tách ra `labs/aws-hub-33/` (review chéo SỬA NHẸ → đã sửa) |
 | Quiz cho AWS-HUB | CHƯA |
 | Lab chạy bằng emulator | CHƯA — chỉ làm sau khi course ổn |
 | Next.js 14.2.5 có advisory (1 critical, 4 high khi `npm ci`) | CHƯA, task riêng |
 | Tên brand | anh chưa chốt |
 
-### Bài 33 — việc đang làm
+### Bài 33
 
-Phần chữ ngoài code chỉ ~8.100 ký tự (255 dòng code chiếm gần hết trần 18.000 của gate). Cách sửa giống
-bài 34 lượt 3: chuyển code dài ra `labs/aws-hub-33/` (Lambda handler, state machine, CDK/IaC, `env.sh`,
-`setup.sh`, `ship.sh`, `cleanup.sh`, README), bài giữ ≤ 60 dòng code, viết lại phần chữ ≥ 11.000 ký tự
-theo giọng bài mẫu hub-07. Giữ ca "lệch field" (producer gửi `sample`, Choice tìm `sampleId`) vì bài 34
-đã dùng ca migration. Kiểm `git log -- lessons/aws-hub/hub-33-capstone-serverless.md labs/aws-hub-33`
-để biết đã xong chưa.
+Đã làm lại giống bài 34: code ra `labs/aws-hub-33/` (app, CDK, workflow OIDC tuỳ chọn, env/setup/break/ship/cleanup),
+bài còn ~14 dòng code, chữ ngoài code ~16.000 ký tự. Review chéo lưu ở `reviews/fix33.md`.
 
 ## Toolkit trong thư mục này
 
