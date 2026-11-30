@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 
+case "${1:-}" in
+  sample|sampleId) key="$1" ;;
+  *) printf 'Usage: bash ship.sh <sample|sampleId>\n' >&2; exit 2 ;;
+esac
+
 load_app
 if [[ ! -s "$STATE_DIR/broken-history.json" ]]; then
   printf 'Run break.sh and inspect the failed execution first.\n' >&2
   exit 1
 fi
 TEMPLATE="$STATE_DIR/cdk.out/$STACK.template.json"
-update_input_key sampleId
+update_input_key "$key"
 
-submit
+submit M-014
 HISTORY="$STATE_DIR/fixed-history.json"
 trace_execution
 jq -e '

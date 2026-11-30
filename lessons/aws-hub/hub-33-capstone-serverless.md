@@ -2,7 +2,7 @@
 
 ## 1. Tình huống
 
-Mẫu kính M-014 đã nằm trong ngăn chờ kiểm, nhưng màn hình tra cứu vẫn báo chưa có hồ sơ. Ở xưởng này, nhân viên quét mã trên mẫu để đăng ký, rồi bàn lưu vết dùng cùng mã để xác nhận hồ sơ đã được ghi vào sổ. Ngay sau khi nhóm phát hành bản mới của lớp tiếp nhận, job `sample-smoke` gửi M-014 và nhận HTTP 202 kèm một mã theo dõi, còn lần tra cứu kế tiếp trả 404. Một mã mẫu từ bản trước vẫn đọc được qua cùng địa chỉ HTTPS, trong khi bàn lưu vết chưa có dấu nào của M-014. Bạn mở bằng chứng nào để biết công việc đã đi tới đâu?
+Mẫu kính M-014 đã nằm trong ngăn chờ kiểm, nhưng màn hình tra cứu vẫn báo chưa có hồ sơ. Ở xưởng này, nhân viên quét mã trên mẫu để đăng ký, rồi bàn lưu vết đối chiếu hồ sơ với sổ theo cùng mã. Ngay sau khi nhóm phát hành bản mới của lớp tiếp nhận, job `sample-smoke` gửi M-014 và nhận HTTP 202, còn lần tra cứu kế tiếp trả 404. Mẫu M-001 từ bản trước vẫn đọc được qua cùng địa chỉ HTTPS, trong khi bàn lưu vết chưa có dấu nào của M-014. Bạn mở bằng chứng nào để biết công việc đã đi tới đâu?
 
 ## ⏸ Dừng lại — đoán trước
 
@@ -18,11 +18,11 @@ Bạn chọn phép kiểm đầu tiên nào cho M-014?
 
 Chọn **B**. Đọc bảng kiểm được kết quả cuối của nhánh ghi, còn xem log worker kiểm được một chặng phía sau. History của ARN thu hẹp phạm vi trước khi bạn làm hai việc ấy, vì nó ghi lần chạy đã bắt đầu bằng dữ liệu nào và đã vào state nào. Hãy giữ ARN cạnh mã mẫu trong báo cáo. Mã mẫu cho biết người dùng đang chờ hồ sơ nào, còn hai lần gửi lại cùng mã mẫu có thể cho hai ARN và hai kết quả khác nhau.
 
-**API Gateway.** Theo **Bài 22 — API Gateway**, hai route dùng cùng một HTTP API, nhưng chúng trả lời hai câu hỏi của client. `POST /samples` tiếp nhận mã mới, còn `GET /samples/{id}` đọc hồ sơ theo mã. Trong lab cả hai yêu cầu chữ ký IAM, nên lượt GET không ký dùng để kiểm cửa trước và lượt GET đã ký dùng để tra nghiệp vụ. Khi lượt đã ký trả 404 trong ca này, handler đã đi được tới phép đọc và trả kết quả vắng hàng. Mã cũ đọc được qua cùng URL chỉ giúp kiểm route và quyền gọi.
+**API Gateway.** Theo **Bài 22 — API Gateway**, hai route dùng cùng một HTTP API, nhưng chúng trả lời hai câu hỏi của client. `POST /samples` tiếp nhận mã mới, còn `GET /samples/{id}` đọc hồ sơ theo mã. Trong lab cả hai yêu cầu chữ ký IAM, nên lượt GET không ký dùng để kiểm cửa trước và lượt GET đã ký dùng để tra nghiệp vụ. Khi lượt đã ký trả 404 trong ca này, handler đã đi được tới phép đọc và trả kết quả vắng hàng. M-001 đọc được qua cùng URL nên ta có đối chứng cho route và quyền gọi.
 
-**Lambda tiếp nhận.** Gateway gọi Lambda theo đường đồng bộ của **Bài 15 — Lambda dưới nắp**. Handler kiểm mã có dạng `M-014`, chọn trường để gửi sang workflow rồi gọi `StartExecution`. Sau khi API này trả ARN, chính handler chọn HTTP 202 để client có thể theo dõi mà không phải giữ kết nối đến khi bàn lưu vết xong. Vì vậy, hai lượt gửi có thể nhận cùng mã 202 dù một execution thành công và execution kia dừng ngay ở kiểm đầu vào. Để kiểm ca này tốt hơn một smoke test HTTP, lưu thêm ARN, mã mẫu và thời điểm gửi. Chỉ riêng cặp 202/404 chưa phân biệt được một lần chạy đang chờ ghi với một lần chạy đã kết thúc trước khi ghi.
+**Lambda tiếp nhận.** Gateway gọi Lambda theo đường đồng bộ của **Bài 15 — Lambda dưới nắp**. Handler kiểm mã có dạng `M-014`, chọn trường để gửi sang workflow rồi gọi `StartExecution`. Sau khi API này trả ARN, chính handler chọn HTTP 202 để client có thể theo dõi mà không phải giữ kết nối đến khi bàn lưu vết xong. Vì vậy, hai lượt gửi có thể nhận cùng mã 202 dù một execution thành công và execution kia dừng ngay ở kiểm đầu vào.
 
-**Step Functions.** Bài 21, **EventBridge và Step Functions**, sở hữu cách đọc input và dò bước dừng bằng history. Trong execution đúng ARN, `ExecutionStarted` cho thấy producer gửi `{"sample":"M-014"}`. State `Check` lại tra `$.sampleId`. Vì trường đó vắng mặt, Choice lấy nhánh mặc định `BadInput` và lần chạy kết thúc trước `Write`. Bạn đã có đủ ba mẩu để giải thích 404 trong lần thử này: input thực tế, quy tắc đang chạy và state cuối. Standard phù hợp với phép kiểm vì mỗi lần chạy có history truy vấn được theo ARN. Lab ghép hai tích hợp trực tiếp từ workflow, nên chỉ cần hai hàm Lambda cho cả đường vào và đường lưu vết, còn việc ghi bảng và phát tin đều có state riêng trong history.
+**Step Functions.** Bài 21, **EventBridge và Step Functions**, sở hữu cách đọc input và dò bước dừng bằng history. Trong execution đúng ARN, `ExecutionStarted` cho thấy producer gửi `{"sample":"M-014"}`. State `Check` lại tra `$.sampleId`. Vì trường đó vắng mặt, Choice lấy nhánh mặc định `BadInput` và lần chạy kết thúc trước `Write`. Standard phù hợp với phép kiểm vì mỗi lần chạy có history truy vấn được theo ARN. Lab ghép hai tích hợp trực tiếp từ workflow, nên chỉ cần hai hàm Lambda cho cả đường vào và đường lưu vết, còn việc ghi bảng và phát tin đều có state riêng trong history.
 
 > **Nguồn.** `StartExecution` trả ARN và thời điểm bắt đầu. `GetExecutionHistory` đọc theo ARN của execution Standard. Với JSONPath, `IsPresent` kiểm trường có mặt trước khi Choice rẽ nhánh. [StartExecution](https://docs.aws.amazon.com/step-functions/latest/apireference/API_StartExecution.html) · [GetExecutionHistory](https://docs.aws.amazon.com/step-functions/latest/apireference/API_GetExecutionHistory.html) · [Choice](https://docs.aws.amazon.com/step-functions/latest/dg/state-choice.html)
 
@@ -59,7 +59,7 @@ Check: {
 
 #### ⏸ Dừng lại — đoán trước
 
-Lần chạy mới đã `SUCCEEDED`, nhưng sau vài lượt gọi GET vẫn thấy `audited: false`. Để lần theo quá trình giao việc của chính ARN này, bạn bắt đầu ở đâu?
+Lần chạy mới đã `SUCCEEDED`, nhưng sau vài lượt gọi GET vẫn thấy `audited: false`. Bạn bắt đầu kiểm ở đâu?
 
 - A. Tra state `Publish` của ARN mới rồi theo đúng topic và subscription.
 - B. Tra metric số bản tin được nhận và độ tuổi bản tin trên queue.
@@ -69,19 +69,19 @@ Lần chạy mới đã `SUCCEEDED`, nhưng sau vài lượt gọi GET vẫn th�
 
 Chọn **A**. Metric của queue và Lambda có ích khi đã khoanh đến từng tài nguyên, nhưng chúng đếm theo khoảng thời gian nên một lần tăng có thể đến từ mã mẫu khác. History cho biết lần chạy vừa theo đã phát gì và đích ở đâu. Từ đó bạn có thể kiểm lần lượt cấu hình giao tin, dấu nhận việc của worker và giá trị cuối cùng của đúng hàng M-014.
 
-**DynamoDB.** Cách đọc theo khóa thuộc **Bài 18 — DynamoDB theo access pattern**. Workflow ghi hàng có khóa `id = M-014`; route GET đọc đúng khóa đó và yêu cầu đọc nhất quán trên bảng. Phép thử đọc bảng gốc để loại độ trễ của index. `Write` tạo một hàng mới và dùng điều kiện để không ghi đè hàng cùng mã. Trường `audited` chưa có khi hàng vừa được tạo, nên producer trả về `false` cho đến lúc worker xác nhận. Nhờ vậy, một phép GET phân biệt được ba mốc có ích cho người trực. 404 là chưa tra được hàng, 200 với cờ `false` là đã có hàng nhưng chưa xác nhận lưu vết, và 200 với cờ `true` là worker đã cập nhật hàng đó.
+**DynamoDB.** Cách đọc theo khóa thuộc **Bài 18 — DynamoDB theo access pattern**. Workflow ghi hàng có khóa `id = M-014`, còn route GET đọc đúng khóa đó và yêu cầu đọc nhất quán trên bảng. `Write` tạo một hàng mới và dùng điều kiện để không ghi đè hàng cùng mã. Trường `audited` chưa có khi hàng vừa được tạo, nên producer trả về `false` cho đến lúc worker xác nhận. Nhờ vậy, một phép GET phân biệt được ba mốc có ích cho người trực. 404 là chưa tra được hàng, 200 với cờ `false` là đã có hàng nhưng chưa xác nhận lưu vết, và 200 với cờ `true` là worker đã cập nhật hàng đó.
 
-**SNS.** Sau khi `Write` xong, state `Publish` gửi mã mẫu lên topic. Cơ chế fan-out thuộc **Bài 20 — SQS và SNS**. Ứng dụng ghép một topic với một queue để có chỗ gắn thêm bên nhận về sau mà workflow vẫn phát một lần cho mỗi mẫu. Khi có thêm bàn nhận, nhóm gắn subscription thứ hai và vẫn giữ một lượt publish cho mỗi mẫu. Trong lab subscription dùng raw delivery để body ở queue là mã mẫu. Queue policy cho phép SNS gửi từ đúng topic này. `Publish` thành công cho bạn điểm xuất phát để lần theo subscription, còn việc worker cập nhật bảng xảy ra sau mốc đó.
+**SNS.** Sau khi `Write` xong, state `Publish` gửi mã mẫu lên topic. Cơ chế fan-out thuộc **Bài 20 — SQS và SNS**. Ứng dụng ghép một topic với một queue để có chỗ gắn thêm bên nhận về sau mà workflow vẫn phát một lần cho mỗi mẫu. Trong lab subscription dùng raw delivery để body ở queue là mã mẫu. Queue policy cho phép SNS gửi từ đúng topic này. `Publish` thành công cho bạn điểm xuất phát để lần theo subscription, còn việc worker cập nhật bảng xảy ra sau mốc đó.
 
-**SQS và Lambda lưu vết.** Queue tách nhịp xử lý của bàn lưu vết khỏi nhịp ghi bảng. Event source mapping lấy tin từ SQS và gọi worker theo cách đã thực hành ở **Bài 20**. Lab lấy tối đa một bản tin mỗi lượt gọi vì ta đang quan sát một mẫu, với timeout Lambda 5 giây và visibility timeout 30 giây. Sau khi nhận mã, worker đặt `audited = true` trên đúng hàng đã có. Nếu bản tin được giao lại, lần ghi lặp vẫn đặt cùng giá trị. Nếu hàng vắng, điều kiện cập nhật ngăn worker tạo một hồ sơ chỉ chứa cờ lưu vết. Metric theo **Bài 27 — Observability** giúp định hướng khi phải kiểm worker, còn mốc nghiệm thu là đọc được cờ trên mã mẫu vừa gửi. Giữ cửa sổ kiểm khoảng 90 giây trong lab để có điểm dừng điều tra, vì chờ vô hạn sẽ che lấp sự khác biệt giữa đang xử lý và cấu hình giao việc sai.
+**SQS và Lambda lưu vết.** Queue tách nhịp xử lý của bàn lưu vết khỏi nhịp ghi bảng. Lab dựng event source mapping đã được giới thiệu ở **Bài 15 — Lambda dưới nắp** để lấy tin từ SQS và gọi worker. Mỗi lượt gọi nhận tối đa một bản tin, với visibility timeout 30 giây theo khuyến nghị ít nhất 6 lần timeout hàm 5 giây. Worker idempotent theo nghĩa **Bài 20** vì luôn đặt cùng cờ `audited = true`. Nếu hàng vắng, điều kiện ghi chặn cập nhật và tin có thể được giao lại đến hết retention. Xem cách dùng DLQ để cô lập tin lỗi ở Bài 20. Metric theo **Bài 27 — Observability** giúp định hướng khi phải kiểm worker, còn mốc nghiệm thu là đọc được cờ trên mã mẫu vừa gửi. Giữ cửa sổ kiểm khoảng 90 giây trong lab để có điểm dừng điều tra, vì chờ vô hạn sẽ che lấp sự khác biệt giữa đang xử lý và cấu hình giao việc sai.
 
-> **Nguồn.** Step Functions hỗ trợ tác vụ DynamoDB và SNS trực tiếp. SNS cần quyền gửi vào queue, rồi Lambda đọc queue qua event source mapping. [DynamoDB](https://docs.aws.amazon.com/step-functions/latest/dg/connect-ddb.html) · [SNS](https://docs.aws.amazon.com/step-functions/latest/dg/connect-sns.html) · [Queue policy](https://docs.aws.amazon.com/sns/latest/dg/subscribe-sqs-queue-to-sns-topic.html) · [Lambda với SQS](https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html)
+> **Nguồn.** Step Functions hỗ trợ tác vụ DynamoDB và SNS trực tiếp. SNS cần quyền gửi vào queue, rồi Lambda đọc queue qua event source mapping. [DynamoDB](https://docs.aws.amazon.com/step-functions/latest/dg/connect-ddb.html) · [SNS](https://docs.aws.amazon.com/step-functions/latest/dg/connect-sns.html) · [Queue policy](https://docs.aws.amazon.com/sns/latest/dg/subscribe-sqs-queue-to-sns-topic.html) · [Cấu hình Lambda với SQS](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html)
 
 ### 2.3 Gắn kết quả với đúng lượt phát hành
 
 Áp dụng **Bài 23 — CloudFormation và CDK**, lab dùng một stack và một tham số `InputKey` để tái hiện bản lệch rồi sửa. CDK đưa tham số vào biến môi trường của producer, còn định nghĩa workflow vẫn đọc `sampleId`. Giữ cùng URL, cùng workflow và cùng M-014 cho lượt so sánh vì bản lỗi dừng trước khi ghi. Sau khi đổi tham số, ARN mới phải cho thấy input mới, `Write` phải chạy được, rồi cờ lưu vết phải xuất hiện.
 
-Stack cập nhật xong cho biết công cụ phát hành đã áp thay đổi hạ tầng. Muốn kết luận đường sử dụng đã hồi phục, người kiểm vẫn cần thêm một lần gửi từ route thật và theo nó tới bảng. Theo **Bài 25 — CI/CD không access key**, nếu chuyển bước áp cấu hình vào GitHub Actions thì job lấy phiên OIDC của role phát hành. Người chạy smoke test dùng quyền gọi API và đọc history của sandbox.
+Stack cập nhật xong cho biết công cụ phát hành đã áp thay đổi hạ tầng. Muốn kết luận đường sử dụng đã hồi phục, người kiểm vẫn cần thêm một lần gửi từ route thật và theo nó tới bảng. Theo **Bài 25 — CI/CD không access key**, job GitHub Actions đổi token OIDC lấy phiên role chỉ phục vụ cập nhật stack. Profile người kiểm cần `execute-api:Invoke` và `states:GetExecutionHistory` để đo kết quả riêng.
 
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 207" role="img" aria-labelledby="hub33-boundary-t hub33-boundary-d" style="width:100%;max-width:510px;height:auto;display:block;margin:1.25rem auto">
 <title id="hub33-boundary-t">Biên thay đổi và nguồn kiểm</title>
@@ -106,7 +106,7 @@ Stack cập nhật xong cho biết công cụ phát hành đã áp thay đổi h
 
 ## 3. Con số và một phép tính thử
 
-Chi phí Standard tính theo số state transition. Ở Bắc Virginia, giá tra ngày 30/11/2026 là 0,025 USD cho 1.000 transition, trước phần miễn phí. Đếm theo hai đường ở trên. Một lần hợp lệ vào `Check`, `Write`, `Publish`, rồi `Done`, tức bốn lượt vào state. Một lần lệch tên trường chỉ vào `Check` rồi `BadInput`, tức hai lượt. Với 10.000 yêu cầu trong ngày, giả sử 1.200 yêu cầu lệch tên và không có retry tự động. Khi đã sửa producer, đội gửi lại đúng 1.200 yêu cầu đó một lần mỗi yêu cầu. [Giá Step Functions](https://aws.amazon.com/step-functions/pricing/)
+Chi phí Standard tính theo số state transition. Ở Bắc Virginia, giá tra ngày 30/11/2026 là 0,025 USD cho 1.000 transition, trước phần miễn phí. Vì đường hợp lệ vào `Check`, `Write`, `Publish` rồi `Done`, nó dùng bốn transition, còn đường lệch field chỉ dùng hai để vào `Check` rồi `BadInput`. Giả sử có 10.000 yêu cầu mỗi ngày, trong đó 1.200 yêu cầu lệch field được gửi lại một lần sau khi sửa. [Giá Step Functions](https://aws.amazon.com/step-functions/pricing/)
 
 ```text
 8.800 × 4 + 1.200 × 2 = 37.600 transition trong lượt đầu
@@ -114,13 +114,22 @@ Chi phí Standard tính theo số state transition. Ở Bắc Virginia, giá tra
 1.200 × 4 × 0,025 / 1.000 = 0,12 USD cho lượt làm lại
 ```
 
-Bản lỗi dùng ít transition hơn cho từng lần chạy vì dừng sớm, nhưng vẫn mất tiền cho cả `Check` lẫn `BadInput`. Khi xử lý lại để hoàn tất hồ sơ, tổng của riêng workflow thành 1,06 USD. Nếu 10.000 yêu cầu đều qua ngay lần đầu, con số sẽ là 1 USD cho 40.000 transition. Khoản chênh 0,06 USD chính là 2.400 transition đã tiêu cho những lần dừng sớm. Phép tính chưa cộng HTTP, Lambda, bảng và vận chuyển bản tin. Nó cũng giả định người trực khoanh đúng tập đã dừng trước `Write`. Một lần thất bại sau `Write` có hàng sẵn, nên gửi lại mù quáng sẽ chạm điều kiện chống ghi đè.
+Bản lỗi dùng ít transition hơn cho từng lần chạy vì dừng sớm, nhưng vẫn mất tiền cho cả `Check` lẫn `BadInput`. Khi xử lý lại để hoàn tất hồ sơ, tổng của riêng workflow thành 1,06 USD. Nếu 10.000 yêu cầu đều qua ngay lần đầu, con số sẽ là 1 USD cho 40.000 transition. Khoản chênh 0,06 USD chính là 2.400 transition đã tiêu cho những lần dừng sớm. Phép tính chỉ tính workflow và giả định ta gửi lại đúng các lượt dừng trước `Write`, vì một lượt đã ghi hàng sẽ chạm điều kiện chống ghi đè khi gửi lại.
 
 > **Suy luận.** Trong giả định trên, smoke test HTTP có thể báo 10.000 lượt đã tiếp nhận trong khi 12% hồ sơ chưa được ghi. Đếm execution `FAILED` theo cửa sổ phát hành cho thấy mức ảnh hưởng, rồi mở history của từng ARN cần xử lý để phân biệt thất bại trước khi ghi với thất bại khi phát tin.
 
 ## 4. Làm tay
 
-Đặt budget alarm theo **Bài 2 — Dựng account an toàn**. Dự trù dưới 0,01 USD cho một giờ ở `us-east-1` với dữ liệu mẫu cỡ KB, theo giá tra ngày 30/11/2026 và trước ưu đãi. Để ước lượng phần request, lấy 40 lượt HTTP, 40 lượt gọi Lambda x86 128 MiB với tổng 40 giây, 30 đơn vị đọc và 10 đơn vị ghi DynamoDB, 4 request SNS, 1.200 request SQS, và 10 transition. Nhân các lượng đó với giá dịch vụ được khoảng 0,00087 USD. Chừa thêm cho log, lưu trữ và dữ liệu truyền. Dọn trong vòng một giờ vì mapping vẫn thăm dò SQS giữa các lượt thử. [API Gateway](https://aws.amazon.com/api-gateway/pricing/) · [Lambda](https://aws.amazon.com/lambda/pricing/) · [DynamoDB](https://aws.amazon.com/dynamodb/pricing/on-demand/) · [SNS](https://aws.amazon.com/sns/pricing/) · [SQS](https://aws.amazon.com/sqs/pricing/) · [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/)
+Đặt budget alarm theo **Bài 2 — Dựng account an toàn**. Dự trù dưới 0,01 USD cho một giờ ở `us-east-1` với dữ liệu mẫu cỡ KB, theo giá tra ngày 30/11/2026 và trước ưu đãi. Giả sử một poller chờ đủ 20 giây mỗi lượt long poll khi queue rỗng, nó sẽ gọi khoảng `3.600 / 20 = 180` lượt/giờ. Dự trù 1.200 request SQS cho tình huống có sáu poller giả định cộng lượt nhận, xoá và phát tin. Số poller thật do Lambda điều chỉnh. Dọn trong một giờ vì mapping vẫn thăm dò giữa các lượt thử. Chừa thêm cho log, lưu trữ và dữ liệu truyền. [API Gateway](https://aws.amazon.com/api-gateway/pricing/) · [Lambda](https://aws.amazon.com/lambda/pricing/) · [DynamoDB](https://aws.amazon.com/dynamodb/pricing/on-demand/) · [SNS](https://aws.amazon.com/sns/pricing/) · [SQS](https://aws.amazon.com/sqs/pricing/) · [CloudWatch](https://aws.amazon.com/cloudwatch/pricing/) · [Long polling](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/best-practices-setting-up-long-polling.html)
+
+```text
+HTTP API                  40 × 1,00 / 10⁶ USD
+Lambda x86 128 MiB         40 × 0,20 / 10⁶ + 40 × 0,125 × 0,0000166667 USD
+DynamoDB                   (30 × 0,125 + 10 × 0,625) / 10⁶ USD
+SNS và SQS                 (4 × 0,50 + 1.200 × 0,40) / 10⁶ USD
+Step Functions             10 × 0,025 / 1.000 USD
+Tổng                       ≈ 0,00087 USD
+```
 
 Chuẩn bị Bash, Node.js 22, npm, AWS CLI v2 có `configure export-credentials`, jq và curl có `--aws-sigv4`. Xem quyền cần cấp trong `labs/aws-hub-33/README.md`.
 
@@ -132,23 +141,41 @@ Sửa profile, Region và số account ở ba dòng cấu hình đầu của `la
 bash labs/aws-hub-33/setup.sh
 ```
 
-Setup synth từ `labs/aws-hub-33/infra/app.cjs`, nhúng hai file Python từ thư mục `app/` rồi mới đưa template cho CloudFormation. Setup in URL sau khi stack và producer đã sẵn sàng. Ở bước này producer dùng tên trường đúng nhưng chưa gửi M-014, vì phép thử cần hàng vắng trước lượt cố ý làm hỏng. Ba role chạy ứng dụng tách quyền ghi bảng, quyền đọc bảng và quyền nhận từ queue theo tác vụ mỗi bên thực hiện.
+Setup synth từ `labs/aws-hub-33/infra/app.cjs`, nhúng hai file Python rồi đưa template cho CloudFormation. Khi producer sẵn sàng, script in URL, gửi M-001 qua cấu hình đúng và chờ GET 200. M-014 vẫn chưa được gửi.
 
 ### 4.2 Cố ý để producer và Choice lệch nhau
 
-Chạy `break.sh`. Script đổi cấu hình producer trong cùng stack, rồi chờ Lambda áp tham số. Trước khi gửi mẫu, nó thử GET không ký. Dự kiến nhận 403 vì route yêu cầu IAM. Lượt POST có chữ ký gửi JSON công khai với field `sampleId` và dự kiến nhận 202. Giữ ARN vừa in để xem producer đã chuyển JSON đó thành input gì ở phía trong.
+Chạy `break.sh`. Script đổi cấu hình producer trong cùng stack, rồi chờ Lambda áp tham số. Script kiểm GET không ký trả 403 và GET có chữ ký vẫn đọc được M-001. Sau đó nó POST M-014 với field `sampleId` từ client.
 
 ```bash
 bash labs/aws-hub-33/break.sh
 ```
 
-Script in các sự kiện có ích từ history. Tìm `ExecutionStarted`, state `Check`, state `BadInput` và sự kiện kết thúc lỗi. Tiếp đó, lượt GET có chữ ký dự kiến trả 404 vì execution này chưa vào `Write`. Nếu thấy 202 mà chưa thấy sự kiện cuối, hãy chờ lần chạy đạt trạng thái kết thúc như script đang làm.
+Đối chiếu input ở `ExecutionStarted` với Choice. Sau `BadInput`, GET có chữ ký cho M-014 dự kiến trả 404 vì execution chưa vào `Write`.
 
-Bạn có thể mở lại lệnh dưới đây trong terminal đã chọn profile và Region sandbox, với `RUN` là ARN script vừa in. Đối chiếu input với Choice trước khi mở lời giải. Script giữ cả JSON ở `labs/aws-hub-33/.lab/broken-history.json`, nên phép so vẫn làm được sau khi bạn chuyển sang lần chạy khác.
+```text
+# Minh hoạ cấu trúc — giá trị là ví dụ, chưa chạy thật
+Unsigned GET 403
+Signed GET M-001 200
+POST 202
+ExecutionStarted	{"sample":"M-014"}
+ChoiceStateEntered	Check
+FailStateEntered	BadInput
+ExecutionFailed	BadInput
+Signed GET 404
+```
+
+Từ thư mục gốc repo, mở lại history trong Bash mới bằng ARN mà `break.sh` đã lưu.
 
 ```bash
-aws stepfunctions get-execution-history --execution-arn "$RUN" \
-  --query 'events[].{type:type,input:executionStartedEventDetails.input,state:stateEnteredEventDetails.name,error:executionFailedEventDetails.error}'
+(
+  unset AWS_DEFAULT_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
+  state=labs/aws-hub-33/.lab
+  export AWS_PROFILE="$(jq -er .profile "$state/env.json")"
+  export AWS_REGION="$(jq -er .region "$state/env.json")"
+  aws stepfunctions get-execution-history --region "$AWS_REGION" \
+    --execution-arn "$(cat "$state/broken-run")" --no-cli-pager
+)
 ```
 
 > **Chưa đo.** Các mã HTTP, trạng thái execution và cờ ở mục này là kết quả dự kiến trên sandbox. Template đã được synth và hai handler đã được kiểm cục bộ với AWS SDK giả lập.
@@ -158,19 +185,26 @@ aws stepfunctions get-execution-history --execution-arn "$RUN" \
 <details>
 <summary>Mở sau khi đối chiếu input với Choice</summary>
 
-Đưa `InputKey` của producer về `sampleId`. Giữ nguyên tên trường của request bên ngoài và Choice trong workflow. Nhờ vậy, điều khác biệt trong history của hai ARN chỉ nằm ở cách producer dựng payload và ở các bước hệ quả. `ship.sh` thực hiện cả cập nhật và kiểm lại.
+Đưa `InputKey` của producer về `sampleId` để khớp Choice, rồi gửi lại cùng mã.
+
+```bash
+bash labs/aws-hub-33/ship.sh sampleId
+```
 
 </details>
 
-```bash
-bash labs/aws-hub-33/ship.sh
-```
+Sau khi stack cập nhật, script gửi đúng M-014 từ cùng route và lấy ARN mới. Lần này bạn cần thấy `ExecutionSucceeded`, với `Write` và `Publish` trong history. Tiếp theo script đọc GET định kỳ cho đến khi thấy M-014 có `audited: true`. GET 200 có thể trả cờ `false` trong khi worker còn đang nhận việc.
 
-Sau khi stack cập nhật, script gửi đúng M-014 từ cùng route và lấy ARN mới. Lần này bạn cần thấy `ExecutionSucceeded`, với `Write` và `Publish` trong history. Tiếp theo script đọc GET định kỳ cho đến khi thấy M-014 có `audited: true`. Nếu worker chạy trước lượt GET đầu thì bạn sẽ thấy cờ đã bật ngay. Nếu nó còn đang nhận việc thì GET có thể trả 200 với cờ `false` ở một vài lượt trung gian.
+```text
+# Minh hoạ cấu trúc — giá trị là ví dụ, chưa chạy thật
+ExecutionSucceeded
+Signed GET 200
+{"sampleId":"M-014","audited":true}
+```
 
 Nếu đã có ARN mà phép chờ cờ hết giờ, dùng lại ARN và GET trước khi gửi thêm. Kiểm đúng topic, subscription và mapping, rồi mở log group của worker theo tên script in. Vì lần này `Write` có thể đã tạo M-014, một POST nữa sẽ đụng điều kiện ghi và thêm một ARN lỗi khác vào cuộc điều tra. Muốn lặp lại cả phép đối chứng với cùng mã, dọn rồi dựng stack mới.
 
-Sau khi làm xong đường CLI, có thể đọc `labs/aws-hub-33/.github/workflows/release.yml` để nối bước áp cấu hình với OIDC theo Bài 25. Workflow mẫu dùng template hiện tại của stack và chờ cập nhật xong. Đọc history và kiểm cờ vẫn là phép thử riêng từ profile sandbox. Sau khi job chạy xong, dùng `ship.sh` để kiểm.
+Có thể chọn workflow OIDC theo README sau `break.sh`. Khi job xong, chạy `ship.sh sampleId` để kiểm bằng profile sandbox.
 
 ### 4.4 Dọn sau khi ngừng gửi mẫu
 
@@ -180,7 +214,7 @@ Chép ARN và kết quả GET cần giữ ra ngoài thư mục `.lab/`, rồi g�
 bash labs/aws-hub-33/cleanup.sh
 ```
 
-Cleanup tắt event source mapping và chờ dừng nhận việc, rồi kiểm các execution còn chạy để dừng trước khi yêu cầu xóa stack. CloudFormation dựa vào template để gỡ subscription và mapping trước khi xóa queue, rồi xóa cả bảng và log group. Khi waiter xác nhận stack đã biến mất, script mới xóa trạng thái cục bộ.
+Cleanup chờ stack ổn định tối đa 10 phút, rồi tắt event source mapping và chờ dừng nhận việc, rồi kiểm các execution còn chạy để dừng trước khi yêu cầu xóa stack. CloudFormation dựa vào template để gỡ subscription và mapping trước khi xóa queue, rồi xóa cả bảng và log group. Khi waiter xác nhận stack đã biến mất, script mới xóa trạng thái cục bộ.
 
 ## 5. Tự kiểm
 

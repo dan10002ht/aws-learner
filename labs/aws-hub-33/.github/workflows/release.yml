@@ -43,4 +43,4 @@ jobs:
               ;;
             *) printf 'Unexpected InputKey: %s\n' "$key" >&2; exit 1 ;;
           esac
-          aws lambda wait function-updated-v2 --function-name "$STACK-producer"
+          aws lambda wait function-updated --function-name "$STACK-producer"

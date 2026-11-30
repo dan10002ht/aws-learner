@@ -131,7 +131,7 @@ const routes = [
     Action: 'lambda:InvokeFunction',
     FunctionName: producer.ref,
     Principal: 'apigateway.amazonaws.com',
-    SourceArn: `arn:${Aws.PARTITION}:execute-api:${Aws.REGION}:${Aws.ACCOUNT_ID}:${api.ref}/$default/${sourcePath}`,
+    SourceArn: `arn:${Aws.PARTITION}:execute-api:${Aws.REGION}:${Aws.ACCOUNT_ID}:${api.ref}/*/${sourcePath}`,
   });
   const route = resource(id, 'ApiGatewayV2::Route', {
     ApiId: api.ref,

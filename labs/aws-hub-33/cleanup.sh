@@ -2,14 +2,19 @@
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 
 load_lab
-if read_stack 2>"$STATE_DIR/describe.err"; then
+deadline=$((SECONDS + 600))
+until ! read_stack 2>"$STATE_DIR/describe.err"; do
   status="$(jq -er '.Stacks[0].StackStatus' "$STACK_JSON")"
+  if [[ "$status" == *_IN_PROGRESS && "$status" != DELETE_IN_PROGRESS ]]; then
+    if ((SECONDS >= deadline)); then
+      printf 'Stack operation still running after 10 minutes: %s\n' "$status" >&2
+      exit 1
+    fi
+    sleep 5
+    continue
+  fi
   if [[ "$status" != DELETE_IN_PROGRESS ]]; then
     case "$status" in
-      *_IN_PROGRESS)
-        printf 'Wait for the stack operation to finish: %s\n' "$status" >&2
-        exit 1
-        ;;
       *_COMPLETE)
         flow="$(jq -r '.Stacks[0].Outputs[]? | select(.OutputKey == "FlowArn") | .OutputValue' "$STACK_JSON")"
         mapping="$(jq -r '.Stacks[0].Outputs[]? | select(.OutputKey == "MappingId") | .OutputValue' "$STACK_JSON")"
@@ -37,7 +42,10 @@ if read_stack 2>"$STATE_DIR/describe.err"; then
     aws cloudformation delete-stack --stack-name "$STACK"
   fi
   aws cloudformation wait stack-delete-complete --stack-name "$STACK"
-elif ! grep -Fq "Stack with id $STACK does not exist" "$STATE_DIR/describe.err"; then
+  break
+done
+if [[ -s "$STATE_DIR/describe.err" ]] &&
+  ! grep -Fq "Stack with id $STACK does not exist" "$STATE_DIR/describe.err"; then
   cat "$STATE_DIR/describe.err" >&2
   exit 1
 fi

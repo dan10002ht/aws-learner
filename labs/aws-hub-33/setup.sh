@@ -25,11 +25,18 @@ printf 'Lab state: %s\n' "$STATE_FILE"
 TEMPLATE="$STATE_DIR/cdk.out/$STACK.template.json"
 update_input_key sampleId
 
-for id in ProducerRole FlowRole WorkerRole; do
-  role="$(aws cloudformation describe-stack-resource --stack-name "$STACK" \
-    --logical-resource-id "$id" --query StackResourceDetail.PhysicalResourceId --output text)"
-  aws iam wait role-exists --role-name "$role"
-done
-sleep 10
 read_stack
-printf 'API %s\n' "$(output Url)"
+URL="$(output Url)"
+printf 'API %s\n' "$URL"
+submit M-001
+
+for ((attempt = 0; attempt < 30; attempt++)); do
+  code="$(signed_call -o "$STATE_DIR/baseline.json" -w '%{http_code}' "$URL/samples/M-001")"
+  if [[ "$code" == 200 ]] && jq -e '.sampleId == "M-001"' "$STATE_DIR/baseline.json" > /dev/null; then
+    printf 'Baseline M-001: GET 200\n'
+    exit 0
+  fi
+  sleep 3
+done
+printf 'Baseline M-001 did not appear. Inspect execution %s\n' "$RUN" >&2
+exit 1

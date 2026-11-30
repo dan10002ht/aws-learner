@@ -10,15 +10,16 @@ Từ thư mục gốc repo, chạy tuần tự:
 
     bash labs/aws-hub-33/setup.sh
     bash labs/aws-hub-33/break.sh
-    bash labs/aws-hub-33/ship.sh
+    bash labs/aws-hub-33/ship.sh sampleId
     bash labs/aws-hub-33/cleanup.sh
 
-Setup dựng hạ tầng. Break trả POST 202, trace dừng ở `BadInput`, rồi GET có
-chữ ký trả 404. Ship chỉ đổi `InputKey` và kiểm cả execution lẫn cờ audit.
+Setup dựng hạ tầng, gửi M-001 và chờ GET 200. Break kiểm M-001 vẫn đọc được,
+rồi gửi M-014 để quan sát POST 202, `BadInput` và GET 404. Ship cập nhật
+`InputKey` theo đối số rồi kiểm cả execution lẫn cờ audit của M-014.
 Dùng một lượt ship cho mã M-014. Nếu bước chờ sau POST hết giờ, tra execution
 và GET hiện có trước khi gửi lại. Muốn lặp toàn bộ, dọn rồi dựng stack mới.
 Dừng gửi request trước khi dọn. `.lab/env.json` giữ tên stack và thông tin chọn
-account qua các phiên shell. `.lab/` cũng lưu history và template để đối chiếu.
+account qua các phiên shell. `.lab/` cũng lưu `broken-run`, history và template.
 Chép các bằng chứng cần giữ ra ngoài trước khi cleanup xóa thư mục này.
 
 - `app/producer.py` và `app/worker.py` là mã chạy trên Lambda.
@@ -29,12 +30,16 @@ Chép các bằng chứng cần giữ ra ngoài trước khi cleanup xóa thư m
 Nếu muốn thử phần mở rộng CI sau `break.sh`, đặt
 `.github/workflows/release.yml` của lab vào cùng đường dẫn ở gốc một repo
 GitHub sandbox. Dùng role OIDC theo Bài 25 và giới hạn quyền phát hành vào
-stack lab. Role cần đọc, cập nhật và chờ stack, cũng như đọc cấu hình Lambda
-cho waiter. Phiên CloudFormation cần quyền thực hiện thay đổi cấu hình
-producer và đọc các tài nguyên liên quan theo template. Tạo repository
+stack lab. Workflow gọi `cloudformation:DescribeStacks` và
+`cloudformation:UpdateStack` trên stack đó, rồi dùng
+`lambda:GetFunctionConfiguration` để chờ producer. Khi stack dùng quyền
+của caller, cấp thêm `lambda:UpdateFunctionConfiguration` trên producer và
+`iam:PassRole` giới hạn vào execution role của producer nếu thao tác cần
+truyền role. Nếu stack có service role, quyền sửa tài nguyên thuộc service role.
+Tạo repository
 variables `HUB33_STACK`, `HUB33_REGION`, `HUB33_ACCOUNT` theo `.lab/env.json`,
 và `HUB33_RELEASE_ROLE_ARN` theo role đã tạo. Chạy workflow thủ công
-từ nhánh đã được role tin cậy, chờ job xong rồi chạy `ship.sh` để kiểm.
+từ nhánh đã được role tin cậy, chờ job xong rồi chạy `ship.sh sampleId` để kiểm.
 Nếu tự tạo role hoặc repo chỉ cho phần mở rộng, dọn chúng theo Bài 25.
 
 Kiểm ngoại tuyến bằng `bash -n` với từng script và

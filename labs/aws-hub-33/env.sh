@@ -57,7 +57,7 @@ update_input_key() {
   aws cloudformation deploy --stack-name "$STACK" \
     --template-file "$TEMPLATE" --capabilities CAPABILITY_IAM \
     --parameter-overrides "InputKey=$key" --no-fail-on-empty-changeset
-  aws lambda wait function-updated-v2 --function-name "$STACK-producer"
+  aws lambda wait function-updated --function-name "$STACK-producer"
 }
 
 signed_call() {
@@ -69,9 +69,10 @@ signed_call() {
 }
 
 submit() {
-  local code
+  local sample_id="$1" code body
+  body="$(jq -nc --arg id "$sample_id" '{sampleId:$id}')"
   code="$(signed_call --output "$STATE_DIR/post.json" -w '%{http_code}' "$URL/samples" \
-    -H 'content-type: application/json' --data '{"sampleId":"M-014"}')"
+    -H 'content-type: application/json' --data "$body")"
   printf 'POST %s\n' "$code"
   [[ "$code" == 202 ]]
   RUN="$(jq -er .executionArn "$STATE_DIR/post.json")"
