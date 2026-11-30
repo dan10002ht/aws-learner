@@ -1481,11 +1481,29 @@ const netChapters: Chapter[] = [
 ];
 
 const hubLessons: Lesson[] = [
+  { slug: "hub-01-aws-la-api", courseId: "AWS-HUB", title: "AWS là một đống API", shortTitle: "AWS là API", chapter: "hub-ch0", order: 1, available: true,
+    description: "Region/AZ, endpoint, SigV4, control plane và data plane: mọi click console là một API call, đọc request bằng --debug.", file: "aws-hub/hub-01-aws-la-api.md" },
+  { slug: "hub-02-dung-account-an-toan", courseId: "AWS-HUB", title: "Dựng account an toàn", shortTitle: "Account an toàn", chapter: "hub-ch0", order: 2, available: true,
+    description: "Root + MFA, IAM Identity Center thay IAM user, budget và anomaly, CloudTrail trail, chặn region trước khi dựng gì.", file: "aws-hub/hub-02-dung-account-an-toan.md" },
+  { slug: "hub-03-cli-sdk-credential", courseId: "AWS-HUB", title: "CLI, SDK và credential chain", shortTitle: "CLI, SDK & credential", chapter: "hub-ch0", order: 3, available: true,
+    description: "Thứ tự credential chain, profile, aws configure sso, --query/jq, endpoint override và retry của SDK.", file: "aws-hub/hub-03-cli-sdk-credential.md" },
+  { slug: "hub-04-mo-hinh-chi-phi", courseId: "AWS-HUB", title: "Mô hình chi phí", shortTitle: "Mô hình chi phí", chapter: "hub-ch0", order: 4, available: true,
+    description: "AWS tính tiền theo giờ, request, GB và data transfer; bẫy NAT/egress; ước lượng bằng phép tính trước khi dựng.", file: "aws-hub/hub-04-mo-hinh-chi-phi.md" },
+  { slug: "hub-05-iam-danh-gia-policy", courseId: "AWS-HUB", title: "IAM đánh giá policy thế nào", shortTitle: "IAM đánh giá policy", chapter: "hub-ch1", order: 5, available: true,
+    description: "Identity vs resource policy, implicit/explicit deny, thứ tự đánh giá, condition, boundary và session policy.", file: "aws-hub/hub-05-iam-danh-gia-policy.md" },
+  { slug: "hub-06-role-sts", courseId: "AWS-HUB", title: "Role và STS", shortTitle: "Role & STS", chapter: "hub-ch1", order: 6, available: true,
+    description: "Assume role, trust vs permission, cross-account, external ID, OIDC từ GitHub Actions, thời hạn phiên.", file: "aws-hub/hub-06-role-sts.md" },
   { slug: "hub-07-debug-accessdenied", courseId: "AWS-HUB", title: "Debug AccessDenied", shortTitle: "Debug AccessDenied", chapter: "hub-ch1", order: 7, available: true,
     description: "Đọc thông điệp lỗi để khoanh lớp policy chặn, chốt principal bằng STS, dùng CloudTrail và simulator, sửa ARN thiếu /* trong lab.", file: "aws-hub/hub-07-debug-accessdenied.md" },
+  { slug: "hub-08-nhieu-account", courseId: "AWS-HUB", title: "Nhiều account: Organizations, SCP", shortTitle: "Nhiều account", chapter: "hub-ch1", order: 8, available: true,
+    description: "Vì sao tách account, OU, SCP/RCP, cấu trúc dev/stg/prod và gán quyền Identity Center theo account.", file: "aws-hub/hub-08-nhieu-account.md" },
+  { slug: "hub-09-vpc-tu-so-0", courseId: "AWS-HUB", title: "VPC từ số 0", shortTitle: "VPC từ số 0", chapter: "hub-ch2", order: 9, available: true,
+    description: "CIDR plan, subnet public/private, route table, IGW/NAT, SG vs NACL; debug bằng flow logs và Reachability Analyzer.", file: "aws-hub/hub-09-vpc-tu-so-0.md" },
 ];
 const hubChapters: Chapter[] = [
-  { id: "hub-ch1", courseId: "AWS-HUB", title: "Chương 1 — Identity & quyền", lessonSlugs: ["hub-07-debug-accessdenied"], category: "security" },
+  { id: "hub-ch0", courseId: "AWS-HUB", title: "Chương 0 — Bắt đầu đúng cách", lessonSlugs: ["hub-01-aws-la-api", "hub-02-dung-account-an-toan", "hub-03-cli-sdk-credential", "hub-04-mo-hinh-chi-phi"], category: "foundation" },
+  { id: "hub-ch1", courseId: "AWS-HUB", title: "Chương 1 — Identity & quyền", lessonSlugs: ["hub-05-iam-danh-gia-policy", "hub-06-role-sts", "hub-07-debug-accessdenied", "hub-08-nhieu-account"], category: "security" },
+  { id: "hub-ch2", courseId: "AWS-HUB", title: "Chương 2 — Mạng", lessonSlugs: ["hub-09-vpc-tu-so-0"], category: "network" },
 ];
 export const lessons: Lesson[] = [...hubLessons, ...techLessons, ...progLessons, ...webLessons, ...sqlLessons, ...gitLessons, ...sysdLessons, ...foundLessons, ...engLessons, ...beLessons, ...csLessons, ...dsaLessons, ...secLessons, ...devopsLessons, ...sreLessons, ...aimlLessons, ...feLessons, ...capLessons, ...clfLessons, ...saaLessons, ...dvaLessons, ...bcLessons, ...dsLessons, ...dstLessons, ...msgLessons, ...cnLessons, ...gsLessons, ...ctLessons, ...agLessons, ...kcLessons, ...netLessons];
 export const chapters: Chapter[] = [...hubChapters, ...techChapters, ...progChapters, ...webChapters, ...sqlChapters, ...gitChapters, ...sysdChapters, ...foundChapters, ...engChapters, ...beChapters, ...csChapters, ...dsaChapters, ...secChapters, ...devopsChapters, ...sreChapters, ...aimlChapters, ...feChapters, ...capChapters, ...clfChapters, ...saaChapters, ...dvaChapters, ...soaChapters, ...sapChapters, ...bcChapters, ...dsChapters, ...dstChapters, ...msgChapters, ...cnChapters, ...gsChapters, ...ctChapters, ...agChapters, ...kcChapters, ...netChapters];
