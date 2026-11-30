@@ -1499,11 +1499,29 @@ const hubLessons: Lesson[] = [
     description: "Vì sao tách account, OU, SCP/RCP, cấu trúc dev/stg/prod và gán quyền Identity Center theo account.", file: "aws-hub/hub-08-nhieu-account.md" },
   { slug: "hub-09-vpc-tu-so-0", courseId: "AWS-HUB", title: "VPC từ số 0", shortTitle: "VPC từ số 0", chapter: "hub-ch2", order: 9, available: true,
     description: "CIDR plan, subnet public/private, route table, IGW/NAT, SG vs NACL; debug bằng flow logs và Reachability Analyzer.", file: "aws-hub/hub-09-vpc-tu-so-0.md" },
+  { slug: "hub-10-ket-noi-rieng-tu", courseId: "AWS-HUB", title: "Nối riêng tư", shortTitle: "Nối riêng tư", chapter: "hub-ch2", order: 10, available: true,
+    description: "VPC endpoint gateway/interface, endpoint policy, peering vs Transit Gateway, tính tiền tiết kiệm NAT bằng endpoint.", file: "aws-hub/hub-10-ket-noi-rieng-tu.md" },
+  { slug: "hub-11-dns-edge", courseId: "AWS-HUB", title: "DNS và edge", shortTitle: "DNS & edge", chapter: "hub-ch2", order: 11, available: true,
+    description: "Route 53 hosted zone, record, alias; ACM ở us-east-1 cho CloudFront; CloudFront + OAC trước S3.", file: "aws-hub/hub-11-dns-edge.md" },
+  { slug: "hub-12-ec2-thuc-chien", courseId: "AWS-HUB", title: "EC2 thực chiến", shortTitle: "EC2 thực chiến", chapter: "hub-ch3", order: 12, available: true,
+    description: "AMI, user data, IMDSv2, instance profile, Session Manager thay SSH và bastion, EBS gắn kèm.", file: "aws-hub/hub-12-ec2-thuc-chien.md" },
+  { slug: "hub-13-asg-alb", courseId: "AWS-HUB", title: "ASG và ALB", shortTitle: "ASG & ALB", chapter: "hub-ch3", order: 13, available: true,
+    description: "Launch template, target group, health check ALB vs EC2, scaling policy, instance refresh, connection draining.", file: "aws-hub/hub-13-asg-alb.md" },
+  { slug: "hub-14-ecs-fargate", courseId: "AWS-HUB", title: "Container trên ECS Fargate", shortTitle: "ECS Fargate", chapter: "hub-ch3", order: 14, available: true,
+    description: "Task definition, service, ALB target IP, task role vs execution role, log, autoscaling; khi nào mới cần EKS.", file: "aws-hub/hub-14-ecs-fargate.md" },
+  { slug: "hub-15-lambda-duoi-nap", courseId: "AWS-HUB", title: "Lambda dưới nắp", shortTitle: "Lambda dưới nắp", chapter: "hub-ch3", order: 15, available: true,
+    description: "Execution environment, cold start, concurrency, timeout, Lambda trong VPC, retry và DLQ/destination theo kiểu invoke.", file: "aws-hub/hub-15-lambda-duoi-nap.md" },
+  { slug: "hub-16-s3-thuc-chien", courseId: "AWS-HUB", title: "S3 thực chiến", shortTitle: "S3 thực chiến", chapter: "hub-ch4", order: 16, available: true,
+    description: "Consistency, key/prefix, versioning, lifecycle, presigned URL, Block Public Access, mã hoá mặc định.", file: "aws-hub/hub-16-s3-thuc-chien.md" },
+  { slug: "hub-17-rds-aurora-van-hanh", courseId: "AWS-HUB", title: "Vận hành RDS/Aurora", shortTitle: "Vận hành RDS/Aurora", chapter: "hub-ch4", order: 17, available: true,
+    description: "Backup và PITR, read replica, Multi-AZ failover, RDS Proxy, parameter group, cửa sổ bảo trì.", file: "aws-hub/hub-17-rds-aurora-van-hanh.md" },
 ];
 const hubChapters: Chapter[] = [
   { id: "hub-ch0", courseId: "AWS-HUB", title: "Chương 0 — Bắt đầu đúng cách", lessonSlugs: ["hub-01-aws-la-api", "hub-02-dung-account-an-toan", "hub-03-cli-sdk-credential", "hub-04-mo-hinh-chi-phi"], category: "foundation" },
   { id: "hub-ch1", courseId: "AWS-HUB", title: "Chương 1 — Identity & quyền", lessonSlugs: ["hub-05-iam-danh-gia-policy", "hub-06-role-sts", "hub-07-debug-accessdenied", "hub-08-nhieu-account"], category: "security" },
-  { id: "hub-ch2", courseId: "AWS-HUB", title: "Chương 2 — Mạng", lessonSlugs: ["hub-09-vpc-tu-so-0"], category: "network" },
+  { id: "hub-ch2", courseId: "AWS-HUB", title: "Chương 2 — Mạng", lessonSlugs: ["hub-09-vpc-tu-so-0", "hub-10-ket-noi-rieng-tu", "hub-11-dns-edge"], category: "network" },
+  { id: "hub-ch3", courseId: "AWS-HUB", title: "Chương 3 — Compute", lessonSlugs: ["hub-12-ec2-thuc-chien", "hub-13-asg-alb", "hub-14-ecs-fargate", "hub-15-lambda-duoi-nap"], category: "compute" },
+  { id: "hub-ch4", courseId: "AWS-HUB", title: "Chương 4 — Dữ liệu", lessonSlugs: ["hub-16-s3-thuc-chien", "hub-17-rds-aurora-van-hanh"], category: "storage" },
 ];
 export const lessons: Lesson[] = [...hubLessons, ...techLessons, ...progLessons, ...webLessons, ...sqlLessons, ...gitLessons, ...sysdLessons, ...foundLessons, ...engLessons, ...beLessons, ...csLessons, ...dsaLessons, ...secLessons, ...devopsLessons, ...sreLessons, ...aimlLessons, ...feLessons, ...capLessons, ...clfLessons, ...saaLessons, ...dvaLessons, ...bcLessons, ...dsLessons, ...dstLessons, ...msgLessons, ...cnLessons, ...gsLessons, ...ctLessons, ...agLessons, ...kcLessons, ...netLessons];
 export const chapters: Chapter[] = [...hubChapters, ...techChapters, ...progChapters, ...webChapters, ...sqlChapters, ...gitChapters, ...sysdChapters, ...foundChapters, ...engChapters, ...beChapters, ...csChapters, ...dsaChapters, ...secChapters, ...devopsChapters, ...sreChapters, ...aimlChapters, ...feChapters, ...capChapters, ...clfChapters, ...saaChapters, ...dvaChapters, ...soaChapters, ...sapChapters, ...bcChapters, ...dsChapters, ...dstChapters, ...msgChapters, ...cnChapters, ...gsChapters, ...ctChapters, ...agChapters, ...kcChapters, ...netChapters];
