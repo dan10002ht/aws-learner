@@ -1,0 +1,138 @@
+{
+ "hub-01-aws-la-api": [
+  "AWS là API",
+  "Region/AZ, endpoint, SigV4, control plane và data plane: mọi click console là một API call, đọc request bằng --debug."
+ ],
+ "hub-02-dung-account-an-toan": [
+  "Account an toàn",
+  "Root + MFA, IAM Identity Center thay IAM user, budget và anomaly, CloudTrail trail, chặn region trước khi dựng gì."
+ ],
+ "hub-03-cli-sdk-credential": [
+  "CLI, SDK & credential",
+  "Thứ tự credential chain, profile, aws configure sso, --query/jq, endpoint override và retry của SDK."
+ ],
+ "hub-04-mo-hinh-chi-phi": [
+  "Mô hình chi phí",
+  "AWS tính tiền theo giờ, request, GB và data transfer; bẫy NAT/egress; ước lượng bằng phép tính trước khi dựng."
+ ],
+ "hub-05-iam-danh-gia-policy": [
+  "IAM đánh giá policy",
+  "Identity vs resource policy, implicit/explicit deny, thứ tự đánh giá, condition, boundary và session policy."
+ ],
+ "hub-06-role-sts": [
+  "Role & STS",
+  "Assume role, trust vs permission, cross-account, external ID, OIDC từ GitHub Actions, thời hạn phiên."
+ ],
+ "hub-07-debug-accessdenied": [
+  "Debug AccessDenied",
+  "Đọc thông điệp lỗi để khoanh lớp policy chặn, chốt principal bằng STS, dùng CloudTrail và simulator, sửa ARN thiếu /* trong lab."
+ ],
+ "hub-08-nhieu-account": [
+  "Nhiều account",
+  "Vì sao tách account, OU, SCP/RCP, cấu trúc dev/stg/prod và gán quyền Identity Center theo account."
+ ],
+ "hub-09-vpc-tu-so-0": [
+  "VPC từ số 0",
+  "CIDR plan, subnet public/private, route table, IGW/NAT, SG vs NACL; debug bằng flow logs và Reachability Analyzer."
+ ],
+ "hub-10-ket-noi-rieng-tu": [
+  "Nối riêng tư",
+  "VPC endpoint gateway/interface, endpoint policy, peering vs Transit Gateway, tính tiền tiết kiệm NAT bằng endpoint."
+ ],
+ "hub-11-dns-edge": [
+  "DNS & edge",
+  "Route 53 hosted zone, record, alias; ACM ở us-east-1 cho CloudFront; CloudFront + OAC trước S3."
+ ],
+ "hub-12-ec2-thuc-chien": [
+  "EC2 thực chiến",
+  "AMI, user data, IMDSv2, instance profile, Session Manager thay SSH và bastion, EBS gắn kèm."
+ ],
+ "hub-13-asg-alb": [
+  "ASG & ALB",
+  "Launch template, target group, health check ALB vs EC2, scaling policy, instance refresh, connection draining."
+ ],
+ "hub-14-ecs-fargate": [
+  "ECS Fargate",
+  "Task definition, service, ALB target IP, task role vs execution role, log, autoscaling; khi nào mới cần EKS."
+ ],
+ "hub-15-lambda-duoi-nap": [
+  "Lambda dưới nắp",
+  "Execution environment, cold start, concurrency, timeout, Lambda trong VPC, retry và DLQ/destination theo kiểu invoke."
+ ],
+ "hub-16-s3-thuc-chien": [
+  "S3 thực chiến",
+  "Consistency, key/prefix, versioning, lifecycle, presigned URL, Block Public Access, mã hoá mặc định."
+ ],
+ "hub-17-rds-aurora-van-hanh": [
+  "Vận hành RDS/Aurora",
+  "Backup và PITR, read replica, Multi-AZ failover, RDS Proxy, parameter group, cửa sổ bảo trì."
+ ],
+ "hub-18-dynamodb": [
+  "DynamoDB",
+  "Thiết kế theo access pattern: partition key, hot partition, GSI, conditional write, capacity mode, streams."
+ ],
+ "hub-19-chon-kho-du-lieu": [
+  "Chọn kho dữ liệu",
+  "Cây quyết định S3/EBS/EFS/RDS/DynamoDB theo workload; ElastiCache cache-aside và invalidation."
+ ],
+ "hub-20-sqs-sns": [
+  "SQS & SNS",
+  "Visibility timeout, DLQ và redrive, long polling, FIFO, fan-out có filter, idempotency."
+ ],
+ "hub-21-eventbridge-step-functions": [
+  "EventBridge & Step Functions",
+  "Event bus và rule, orchestration vs choreography, retry/catch, Standard vs Express."
+ ],
+ "hub-22-api-gateway": [
+  "API Gateway",
+  "REST vs HTTP API, Lambda proxy, authorizer, throttling và usage plan, CORS."
+ ],
+ "hub-23-cloudformation-cdk": [
+  "CloudFormation & CDK",
+  "Stack, change set, drift, rollback; CDK synth ra template."
+ ],
+ "hub-24-terraform-tren-aws": [
+  "Terraform trên AWS",
+  "Remote state S3 + lock, nhiều môi trường, import resource tạo từ console, đọc plan."
+ ],
+ "hub-25-ci-cd-oidc": [
+  "CI/CD không access key",
+  "GitHub Actions + OIDC assume role, quyền tối thiểu cho pipeline, tách môi trường."
+ ],
+ "hub-26-chien-luoc-deploy": [
+  "Chiến lược deploy",
+  "Rolling, blue/green, canary trên ECS và Lambda alias, rollback."
+ ],
+ "hub-27-observability": [
+  "Observability",
+  "Metric, log, trace cho một app; dashboard, alarm + SNS tới on-call, Logs Insights."
+ ],
+ "hub-28-dieu-tra-cloudtrail": [
+  "Điều tra CloudTrail",
+  "Trail vs Event history, management vs data event, tìm ai xoá X, query bằng Athena/Lake."
+ ],
+ "hub-29-quota-throttling": [
+  "Quota & throttling",
+  "Service Quotas, lỗi throttling, backoff + jitter trong SDK, xin tăng quota."
+ ],
+ "hub-30-secrets-kms": [
+  "Secrets & KMS",
+  "Secrets Manager vs Parameter Store, rotation, envelope encryption, chi phí request KMS."
+ ],
+ "hub-31-backup-dr-drill": [
+  "Backup & diễn tập DR",
+  "AWS Backup, restore thử thật, đo RPO/RTO, runbook."
+ ],
+ "hub-32-su-co-bill": [
+  "Sự cố bill",
+  "Phát hiện, tìm resource mọi region, dừng, xin hoàn tiền; tag policy và quét tài nguyên mồ côi."
+ ],
+ "hub-33-capstone-serverless": [
+  "Capstone serverless",
+  "API Gateway + Lambda + DynamoDB + SNS/SQS + Step Functions, IaC và pipeline end-to-end."
+ ],
+ "hub-34-capstone-container": [
+  "Capstone container",
+  "ECS Fargate + RDS + ALB + domain + pipeline end-to-end."
+ ]
+}
