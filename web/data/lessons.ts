@@ -1480,8 +1480,15 @@ const netChapters: Chapter[] = [
   { id: "net-ch8", courseId: "NETWORKING", title: "Chương 8 — Debug và sự cố", lessonSlugs: ["net-29-debug-khoanh-vung", "net-30-capstone-su-co"], category: "security" },
 ];
 
-export const lessons: Lesson[] = [...techLessons, ...progLessons, ...webLessons, ...sqlLessons, ...gitLessons, ...sysdLessons, ...foundLessons, ...engLessons, ...beLessons, ...csLessons, ...dsaLessons, ...secLessons, ...devopsLessons, ...sreLessons, ...aimlLessons, ...feLessons, ...capLessons, ...clfLessons, ...saaLessons, ...dvaLessons, ...bcLessons, ...dsLessons, ...dstLessons, ...msgLessons, ...cnLessons, ...gsLessons, ...ctLessons, ...agLessons, ...kcLessons, ...netLessons];
-export const chapters: Chapter[] = [...techChapters, ...progChapters, ...webChapters, ...sqlChapters, ...gitChapters, ...sysdChapters, ...foundChapters, ...engChapters, ...beChapters, ...csChapters, ...dsaChapters, ...secChapters, ...devopsChapters, ...sreChapters, ...aimlChapters, ...feChapters, ...capChapters, ...clfChapters, ...saaChapters, ...dvaChapters, ...soaChapters, ...sapChapters, ...bcChapters, ...dsChapters, ...dstChapters, ...msgChapters, ...cnChapters, ...gsChapters, ...ctChapters, ...agChapters, ...kcChapters, ...netChapters];
+const hubLessons: Lesson[] = [
+  { slug: "hub-07-debug-accessdenied", courseId: "AWS-HUB", title: "Debug AccessDenied", shortTitle: "Debug AccessDenied", chapter: "hub-ch1", order: 7, available: true,
+    description: "Đọc thông điệp lỗi để khoanh lớp policy chặn, chốt principal bằng STS, dùng CloudTrail và simulator, sửa ARN thiếu /* trong lab.", file: "aws-hub/hub-07-debug-accessdenied.md" },
+];
+const hubChapters: Chapter[] = [
+  { id: "hub-ch1", courseId: "AWS-HUB", title: "Chương 1 — Identity & quyền", lessonSlugs: ["hub-07-debug-accessdenied"], category: "security" },
+];
+export const lessons: Lesson[] = [...hubLessons, ...techLessons, ...progLessons, ...webLessons, ...sqlLessons, ...gitLessons, ...sysdLessons, ...foundLessons, ...engLessons, ...beLessons, ...csLessons, ...dsaLessons, ...secLessons, ...devopsLessons, ...sreLessons, ...aimlLessons, ...feLessons, ...capLessons, ...clfLessons, ...saaLessons, ...dvaLessons, ...bcLessons, ...dsLessons, ...dstLessons, ...msgLessons, ...cnLessons, ...gsLessons, ...ctLessons, ...agLessons, ...kcLessons, ...netLessons];
+export const chapters: Chapter[] = [...hubChapters, ...techChapters, ...progChapters, ...webChapters, ...sqlChapters, ...gitChapters, ...sysdChapters, ...foundChapters, ...engChapters, ...beChapters, ...csChapters, ...dsaChapters, ...secChapters, ...devopsChapters, ...sreChapters, ...aimlChapters, ...feChapters, ...capChapters, ...clfChapters, ...saaChapters, ...dvaChapters, ...soaChapters, ...sapChapters, ...bcChapters, ...dsChapters, ...dstChapters, ...msgChapters, ...cnChapters, ...gsChapters, ...ctChapters, ...agChapters, ...kcChapters, ...netChapters];
 
 export function lessonsOfCourse(courseId: CourseId): Lesson[] {
   return lessons.filter((l) => l.courseId === courseId).sort((a, b) => a.order - b.order);
