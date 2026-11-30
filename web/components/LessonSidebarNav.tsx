@@ -1,5 +1,6 @@
 "use client";
 
+import { lessonHref } from "@/lib/routes";
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -55,7 +56,7 @@ export default function LessonSidebarNav({
               g.lessons.map((l) => (
                 <Link
                   key={l.slug}
-                  href={`/courses/${courseId}/learn/${l.slug}`}
+                  href={lessonHref(courseId, l.slug)}
                   className={`text-sm pl-7 pr-3 py-1.5 rounded-md transition flex gap-2 ${
                     l.slug === currentSlug
                       ? "bg-brand-500/10 text-brand-600 font-semibold"

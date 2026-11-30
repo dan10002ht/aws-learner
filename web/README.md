@@ -1,18 +1,23 @@
-# AWS Learner — Web
+# Tech Learner — Web
 
-Next.js + TypeScript + Tailwind app for learning AWS (book + practice + exam).
+Ứng dụng Next.js, TypeScript và Tailwind để học lập trình, hệ thống và AWS. Tên hiển thị được khai báo ở `lib/site.ts` (`SITE_NAME`, `AWS_SITE_NAME`).
 
 ## Cấu trúc
 
 - `app/` — Next.js App Router pages
-  - `book/` — Lý thuyết, render từ Markdown trong `../lessons/`
-  - `practice/` — Luyện tập, có giải thích ngay sau mỗi câu
-  - `exam/` — Thi thử có timer, nộp bài cuối mới chấm
+  - `courses/[courseId]/` — Khoá chung và các trang học, luyện tập, thi thử
+  - `aws/` — Lộ trình AWS và các khoá AWS
   - `history/` — Lịch sử các lần làm bài (localStorage)
   - `wrong-answers/` — Tự động gom câu sai để ôn lại
 - `components/` — Navbar, QuestionCard, Timer, Runner
 - `data/` — Bộ câu hỏi internal (`questions.ts`), metadata bài/chương/bộ
 - `lib/` — Types, storage (localStorage), question builder, markdown reader
+
+## Khu /aws và cách tách subdomain
+
+`data/courses.ts` dùng `track: "aws" | "core"` để phân khoá. Mọi URL khoá và điều hướng theo track được sinh qua `lib/routes.ts`. `next.config.js` chuyển hướng 301 URL cũ của sáu khoá AWS, gồm các trang con.
+
+Khi chuyển sang `aws.<domain>`, middleware có thể rewrite các đường dẫn trên host AWS vào prefix `/aws`. Nếu muốn URL hiển thị bỏ prefix, cập nhật helper tại cùng một chỗ. LocalStorage tách theo origin nên tiến độ, lịch sử và câu sai không tự chuyển sang subdomain.
 
 ## Chạy local
 

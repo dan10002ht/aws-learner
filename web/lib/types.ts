@@ -1,7 +1,7 @@
 export type CourseId =
   | "TECH-101" | "PROGRAMMING" | "WEB" | "SQL" | "GIT"
   | "FOUNDATIONS" | "ENGINEER" | "BACKEND" | "CS" | "DSA" | "SECURITY" | "DEVOPS" | "SRE" | "AIML" | "FRONTEND" | "CAPSTONE" | "BLOCKCHAIN"
-  | "CLF-C02" | "SAA-C03" | "DVA-C02" | "SOA-C02" | "SAP-C02"
+  | "AWS-HUB" | "CLF-C02" | "SAA-C03" | "DVA-C02" | "SOA-C02" | "SAP-C02"
   | "SYSTEM-DESIGN"
   | "DISTRIBUTED" | "DATASTORES" | "MESSAGING" | "CLOUDNATIVE"
   | "GAMESERVER" | "CONTAINERS" | "AGENTIC" | "KEYCLOAK" | "NETWORKING";
@@ -15,7 +15,10 @@ export type Certification = CourseId;
 
 export type QuestionType = "single" | "multi";
 
+export type CourseTrack = "aws" | "core";
+
 export interface Course {
+  track: CourseTrack;
   id: CourseId;
   code: string;          // "CLF-C02"
   title: string;         // "AWS Certified Cloud Practitioner"

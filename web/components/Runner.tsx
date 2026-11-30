@@ -1,5 +1,6 @@
 "use client";
 
+import { examHref, historyHref, practiceHref } from "@/lib/routes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, LayoutGrid, RotateCw, Send, Square, Trophy, X } from "lucide-react";
@@ -188,7 +189,7 @@ export default function Runner({ setKey, mode }: Props) {
     return (
       <div className="space-y-6 max-w-xl mx-auto">
         <Link
-          href={`/courses/${set.courseId}/${isExam ? "exam" : "practice"}`}
+          href={isExam ? examHref(set.courseId) : practiceHref(set.courseId)}
           className="text-sm text-[var(--text-dim)] hover:text-[var(--text)] inline-flex items-center gap-1"
         >
           <ChevronLeft size={14} /> Back
@@ -444,10 +445,10 @@ export default function Runner({ setKey, mode }: Props) {
           Time: {durationMin}:{String(durationSec).padStart(2, "0")} · +{correctCount * 10 + 50} XP
         </div>
         <div className="flex gap-2 justify-center mt-5 flex-wrap">
-          <Link href={`/courses/${set.courseId}/${mode === "exam" ? "exam" : "practice"}`} className="btn3d btn3d-secondary btn3d-sm">
+          <Link href={mode === "exam" ? examHref(set.courseId) : practiceHref(set.courseId)} className="btn3d btn3d-secondary btn3d-sm">
             Another Set
           </Link>
-          <Link href="/history" className="btn3d btn3d-secondary btn3d-sm">
+          <Link href={historyHref(getCourse(set.courseId)?.track)} className="btn3d btn3d-secondary btn3d-sm">
             History
           </Link>
           <Button3D variant="primary" size="sm" onClick={() => setPhase("setup")}>

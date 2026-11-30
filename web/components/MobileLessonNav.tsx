@@ -1,5 +1,6 @@
 "use client";
 
+import { courseHref, lessonHref, practiceHref } from "@/lib/routes";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { List, ListChecks, X, ChevronLeft, ChevronRight } from "lucide-react";
@@ -126,7 +127,7 @@ export default function MobileLessonNav({
       <div className="lg:hidden sticky top-14 z-30 -mx-3 sm:-mx-4 mb-4 bg-[var(--surface)]/90 backdrop-blur border-b border-[var(--border)]">
         <div className="px-3 sm:px-4 h-11 flex items-center gap-2">
           <Link
-            href={`/courses/${courseId}`}
+            href={courseHref(courseId)}
             aria-label="Tổng quan khoá"
             className="shrink-0 p-1.5 -ml-1.5 rounded-md text-[var(--text-dim)] hover:bg-[var(--surface-2)]"
           >
@@ -157,7 +158,7 @@ export default function MobileLessonNav({
 
           {practiceCount > 0 && (
             <Link
-              href={`/courses/${courseId}/practice/${encodeURIComponent(`${courseId}|lesson|${currentSlug}`)}`}
+              href={practiceHref(courseId, `${courseId}|lesson|${currentSlug}`)}
               aria-label={`Luyện ${practiceCount} câu`}
               className="shrink-0 inline-flex items-center gap-1 px-2.5 h-8 rounded-lg bg-brand-500 text-white text-xs font-bold shadow-[0_2px_0_#ea580c] active:translate-y-[1px] active:shadow-[0_1px_0_#ea580c]"
             >
@@ -205,7 +206,7 @@ export default function MobileLessonNav({
                 return (
                   <Link
                     key={l.slug}
-                    href={`/courses/${courseId}/learn/${l.slug}`}
+                    href={lessonHref(courseId, l.slug)}
                     onClick={() => setSheet(null)}
                     className={`flex items-center gap-3 px-3 py-3 rounded-lg transition ${
                       isCurrent

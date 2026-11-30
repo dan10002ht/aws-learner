@@ -3,6 +3,7 @@ import type { Course, CourseCategory, CourseId } from "@/lib/types";
 export const courses: Course[] = [
   {
     id: "TECH-101",
+    track: "core",
     code: "TECH-101",
     title: "Máy tính & Internet 101",
     shortTitle: "Tech 101",
@@ -17,6 +18,7 @@ export const courses: Course[] = [
   },
   {
     id: "PROGRAMMING",
+    track: "core",
     code: "PROGRAMMING",
     title: "Lập trình nhập môn (đa ngôn ngữ)",
     shortTitle: "Lập trình nhập môn",
@@ -32,6 +34,7 @@ export const courses: Course[] = [
   },
   {
     id: "GIT",
+    track: "core",
     code: "GIT",
     title: "Git & GitHub",
     shortTitle: "Git & GitHub",
@@ -47,6 +50,7 @@ export const courses: Course[] = [
   },
   {
     id: "WEB",
+    track: "core",
     code: "WEB",
     title: "Web Fundamentals",
     shortTitle: "Web Fundamentals",
@@ -62,6 +66,7 @@ export const courses: Course[] = [
   },
   {
     id: "SQL",
+    track: "core",
     code: "SQL",
     title: "SQL & Databases (thực hành)",
     shortTitle: "SQL & Databases",
@@ -77,6 +82,7 @@ export const courses: Course[] = [
   },
   {
     id: "FOUNDATIONS",
+    track: "core",
     code: "FOUNDATIONS",
     title: "Nền tảng Cloud & Hệ phân tán",
     shortTitle: "Cloud Foundations",
@@ -96,6 +102,7 @@ export const courses: Course[] = [
   },
   {
     id: "ENGINEER",
+    track: "core",
     code: "ENGINEER",
     title: "Kỹ năng nền Kỹ sư Cloud",
     shortTitle: "Engineer Core Skills",
@@ -116,6 +123,7 @@ export const courses: Course[] = [
   },
   {
     id: "CS",
+    track: "core",
     code: "CS",
     title: "Khoa học máy tính nền tảng",
     shortTitle: "CS Fundamentals",
@@ -131,6 +139,7 @@ export const courses: Course[] = [
   },
   {
     id: "BACKEND",
+    track: "core",
     code: "BACKEND",
     title: "Backend Engineering",
     shortTitle: "Backend Engineering",
@@ -151,6 +160,7 @@ export const courses: Course[] = [
   },
   {
     id: "FRONTEND",
+    track: "core",
     code: "FRONTEND",
     title: "Frontend Engineering",
     shortTitle: "Frontend Engineering",
@@ -165,7 +175,27 @@ export const courses: Course[] = [
     order: 6, status: "available", kind: "knowledge", category: "software",
   },
   {
+    id: "AWS-HUB",
+    track: "aws",
+    code: "AWS-HUB",
+    title: "AWS thực chiến",
+    shortTitle: "AWS thực chiến",
+    level: "Nền tảng",
+    description: "Học cách dựng và vận hành hệ thống trên AWS. Bắt đầu ở đây trước khi chọn lộ trình chứng chỉ.",
+    hint: "Dành cho người muốn xây dựng và vận hành trên AWS.",
+    durationHours: 24,
+    passingScore: 0,
+    examMinutes: 0,
+    examQuestions: 0,
+    accentColor: "#f59e0b",
+    order: 5,
+    status: "available",
+    kind: "knowledge",
+    category: "certification",
+  },
+  {
     id: "CLF-C02",
+    track: "aws",
     code: "CLF-C02",
     title: "AWS Certified Cloud Practitioner",
     shortTitle: "Cloud Practitioner",
@@ -177,6 +207,7 @@ export const courses: Course[] = [
     passingScore: 70,
     examMinutes: 90,
     examQuestions: 65,
+    prerequisites: ["AWS-HUB"],
     accentColor: "#06b6d4",
     order: 6,
     status: "available",
@@ -184,6 +215,7 @@ export const courses: Course[] = [
   },
   {
     id: "SAA-C03",
+    track: "aws",
     code: "SAA-C03",
     title: "AWS Certified Solutions Architect — Associate",
     shortTitle: "Solutions Architect",
@@ -203,6 +235,7 @@ export const courses: Course[] = [
   },
   {
     id: "DVA-C02",
+    track: "aws",
     code: "DVA-C02",
     title: "AWS Certified Developer — Associate",
     shortTitle: "Developer",
@@ -222,6 +255,7 @@ export const courses: Course[] = [
   },
   {
     id: "SOA-C02",
+    track: "aws",
     code: "SOA-C02",
     title: "AWS Certified SysOps Administrator — Associate",
     shortTitle: "SysOps Admin",
@@ -241,6 +275,7 @@ export const courses: Course[] = [
   },
   {
     id: "SAP-C02",
+    track: "aws",
     code: "SAP-C02",
     title: "AWS Certified Solutions Architect — Professional",
     shortTitle: "Architect Pro",
@@ -260,6 +295,7 @@ export const courses: Course[] = [
   },
   {
     id: "DSA",
+    track: "core",
     code: "DSA",
     title: "Cấu trúc dữ liệu & Giải thuật",
     shortTitle: "DSA & Algorithms",
@@ -275,6 +311,7 @@ export const courses: Course[] = [
   },
   {
     id: "SECURITY",
+    track: "core",
     code: "SECURITY",
     title: "Security Engineering",
     shortTitle: "Security Engineering",
@@ -290,6 +327,7 @@ export const courses: Course[] = [
   },
   {
     id: "DEVOPS",
+    track: "core",
     code: "DEVOPS",
     title: "DevOps & Infrastructure",
     shortTitle: "DevOps",
@@ -305,6 +343,7 @@ export const courses: Course[] = [
   },
   {
     id: "SRE",
+    track: "core",
     code: "SRE",
     title: "Production & SRE",
     shortTitle: "SRE",
@@ -320,6 +359,7 @@ export const courses: Course[] = [
   },
   {
     id: "AIML",
+    track: "core",
     code: "AIML",
     title: "AI/ML cho Kỹ sư",
     shortTitle: "AI for Engineers",
@@ -335,6 +375,7 @@ export const courses: Course[] = [
   },
   {
     id: "SYSTEM-DESIGN",
+    track: "core",
     code: "SYS-DESIGN",
     title: "System Design & Architecture",
     shortTitle: "System Design",
@@ -355,6 +396,7 @@ export const courses: Course[] = [
   },
   {
     id: "CAPSTONE",
+    track: "core",
     code: "CAPSTONE",
     title: "Full-stack Capstone Project",
     shortTitle: "Full-stack Capstone",
@@ -370,6 +412,7 @@ export const courses: Course[] = [
   },
   {
     id: "BLOCKCHAIN",
+    track: "core",
     code: "BLOCKCHAIN",
     title: "Blockchain — Từ nền tảng đến chuyên gia",
     shortTitle: "Blockchain",
@@ -385,6 +428,7 @@ export const courses: Course[] = [
   },
   {
     id: "DISTRIBUTED",
+    track: "core",
     code: "DISTRIBUTED",
     title: "Distributed Systems Foundations",
     shortTitle: "Distributed Systems",
@@ -400,6 +444,7 @@ export const courses: Course[] = [
   },
   {
     id: "DATASTORES",
+    track: "core",
     code: "DATASTORES",
     title: "Data & Caching Systems (Redis, NoSQL, Search, OLAP)",
     shortTitle: "Data & Caching",
@@ -415,6 +460,7 @@ export const courses: Course[] = [
   },
   {
     id: "MESSAGING",
+    track: "core",
     code: "MESSAGING",
     title: "Messaging & Event Streaming (Kafka, RabbitMQ, Event-Driven)",
     shortTitle: "Messaging & Streaming",
@@ -430,6 +476,7 @@ export const courses: Course[] = [
   },
   {
     id: "CLOUDNATIVE",
+    track: "core",
     code: "CLOUDNATIVE",
     title: "Cloud Native & Kubernetes",
     shortTitle: "Cloud Native & K8s",
@@ -445,6 +492,7 @@ export const courses: Course[] = [
   },
   {
     id: "GAMESERVER",
+    track: "core",
     code: "GAMESERVER",
     title: "Game Server Engineering — từ tick loop tới production",
     shortTitle: "Game Server",
@@ -460,6 +508,7 @@ export const courses: Course[] = [
   },
   {
     id: "CONTAINERS",
+    track: "core",
     code: "CONTAINERS",
     title: "Containers — cơ chế bên dưới",
     shortTitle: "Containers",
@@ -475,6 +524,7 @@ export const courses: Course[] = [
   },
   {
     id: "AGENTIC",
+    track: "core",
     code: "AGENTIC",
     title: "Làm việc với AI agent — 7 level",
     shortTitle: "AI Agents",
@@ -490,6 +540,7 @@ export const courses: Course[] = [
   },
   {
     id: "KEYCLOAK",
+    track: "core",
     code: "KEYCLOAK",
     title: "IAM & Keycloak — từ giao thức tới production",
     shortTitle: "Keycloak",
@@ -505,6 +556,7 @@ export const courses: Course[] = [
   },
   {
     id: "NETWORKING",
+    track: "core",
     code: "NETWORKING",
     title: "Networking — gói tin đi từ máy bạn tới đầu kia Internet",
     shortTitle: "Networking",

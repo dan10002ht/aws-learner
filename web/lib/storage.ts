@@ -28,7 +28,9 @@ export function saveAttempt(a: AttemptSummary) {
   cur.unshift(a);
   safeSet(KEY_HISTORY, cur.slice(0, 100));
 }
-export function clearHistory() { safeSet(KEY_HISTORY, []); }
+export function clearHistory(matches?: (item: AttemptSummary) => boolean) {
+  safeSet(KEY_HISTORY, matches ? getHistory().filter((item) => !matches(item)) : []);
+}
 export function deleteAttempt(id: string) {
   safeSet(KEY_HISTORY, getHistory().filter((x) => x.id !== id));
 }
@@ -50,7 +52,9 @@ export function recordWrong(ids: string[]) {
 export function removeWrong(id: string) {
   safeSet(KEY_WRONG, getWrongEntries().filter((e) => e.questionId !== id));
 }
-export function clearWrong() { safeSet(KEY_WRONG, []); }
+export function clearWrong(matches?: (item: WrongQuestionEntry) => boolean) {
+  safeSet(KEY_WRONG, matches ? getWrongEntries().filter((item) => !matches(item)) : []);
+}
 
 // ---------- Progress (XP + streak + lessons completed) ----------
 function todayStr(d = new Date()): string {

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { SITE_NAME } from "@/lib/site";
 import Navbar from "@/components/Navbar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
 export const metadata: Metadata = {
-  title: "AWS Learner — Book & Practice",
-  description: "Học AWS từ cơ bản tới nâng cao: CLF-C02, SAA-C03 và nhiều khoá khác.",
+  title: SITE_NAME,
+  description: "Học lập trình, hệ thống, kiến trúc phần mềm và AWS theo lộ trình.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

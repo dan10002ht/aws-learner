@@ -1,5 +1,6 @@
 "use client";
 
+import { lessonHref } from "@/lib/routes";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Check } from "lucide-react";
@@ -74,7 +75,7 @@ export default function ChapterAccordion({
                   return (
                     <Link
                       key={l.slug}
-                      href={`/courses/${courseId}/learn/${l.slug}`}
+                      href={lessonHref(courseId, l.slug)}
                       className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-[var(--text-dim)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] transition"
                     >
                       <span className="font-mono text-xs text-[var(--text-mute)] w-6">{String(l.order).padStart(2, "0")}</span>

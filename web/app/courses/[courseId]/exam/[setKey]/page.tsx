@@ -1,6 +1,6 @@
-import Runner from "@/components/Runner";
+import CourseRun from "@/components/course/CourseRun";
+import { requireCourse } from "@/lib/coursePages";
 
-export default function ExamRunPage({ params }: { params: { courseId: string; setKey: string } }) {
-  const setKey = decodeURIComponent(params.setKey);
-  return <Runner setKey={setKey} mode="exam" />;
+export default function Page({ params }: { params: { courseId: string; setKey: string } }) {
+  return <CourseRun courseId={requireCourse("core", params.courseId).id} setKey={params.setKey} mode="exam" />;
 }

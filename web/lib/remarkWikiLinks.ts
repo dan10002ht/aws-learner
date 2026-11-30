@@ -2,6 +2,7 @@
 // markdown into real internal links, using the target lesson's title as the
 // link text. Unknown slugs are left as plain text. Only `text` nodes are
 // touched, so [[...]] inside code blocks/inline code is never rewritten.
+import { lessonHref } from "@/lib/routes";
 import { lessons } from "@/data/lessons";
 
 const bySlug = new Map<string, { courseId: string; title: string }>();
@@ -30,7 +31,7 @@ function splitText(value: string): MdNode[] {
     if (target) {
       out.push({
         type: "link",
-        url: `/courses/${target.courseId}/learn/${slug}`,
+        url: lessonHref(target.courseId, slug),
         children: [{ type: "text", value: target.title }],
       });
     } else {

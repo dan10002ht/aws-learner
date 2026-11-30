@@ -1,3 +1,4 @@
+import { courseHref, lessonHref } from "@/lib/routes";
 import GithubSlugger from "github-slugger";
 import { courses } from "@/data/courses";
 import { lessons } from "@/data/lessons";
@@ -83,7 +84,7 @@ export function buildContentIndex(): SearchRecord[] {
       kind: "course",
       title: c.title,
       breadcrumb: [c.shortTitle],
-      url: `/courses/${c.id}`,
+      url: courseHref(c.id),
       content: c.description,
       keywords: `${c.code} ${c.shortTitle} ${c.level} ${c.hint}`,
     });
@@ -93,7 +94,7 @@ export function buildContentIndex(): SearchRecord[] {
     if (!l.available) continue;
     const md = readLessonMarkdown(l.courseId, l.slug);
     const ct = courseTitle(l.courseId);
-    const lessonUrl = `/courses/${l.courseId}/learn/${l.slug}`;
+    const lessonUrl = lessonHref(l.courseId, l.slug);
 
     // Lesson page itself (matches title + description + intro paragraph).
     const intro = md ? toPlainText(splitSections(md).intro) : "";
