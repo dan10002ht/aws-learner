@@ -1531,6 +1531,22 @@ const hubLessons: Lesson[] = [
     description: "Remote state S3 + lock, nhiều môi trường, import resource tạo từ console, đọc plan.", file: "aws-hub/hub-24-terraform-tren-aws.md" },
   { slug: "hub-25-ci-cd-oidc", courseId: "AWS-HUB", title: "CI/CD không access key", shortTitle: "CI/CD không access key", chapter: "hub-ch6", order: 25, available: true,
     description: "GitHub Actions + OIDC assume role, quyền tối thiểu cho pipeline, tách môi trường.", file: "aws-hub/hub-25-ci-cd-oidc.md" },
+  { slug: "hub-26-chien-luoc-deploy", courseId: "AWS-HUB", title: "Chiến lược deploy", shortTitle: "Chiến lược deploy", chapter: "hub-ch6", order: 26, available: true,
+    description: "Rolling, blue/green, canary trên ECS và Lambda alias, rollback.", file: "aws-hub/hub-26-chien-luoc-deploy.md" },
+  { slug: "hub-27-observability", courseId: "AWS-HUB", title: "Observability cho một app", shortTitle: "Observability", chapter: "hub-ch7", order: 27, available: true,
+    description: "Metric, log, trace cho một app; dashboard, alarm + SNS tới on-call, Logs Insights.", file: "aws-hub/hub-27-observability.md" },
+  { slug: "hub-28-dieu-tra-cloudtrail", courseId: "AWS-HUB", title: "Điều tra bằng CloudTrail", shortTitle: "Điều tra CloudTrail", chapter: "hub-ch7", order: 28, available: true,
+    description: "Trail vs Event history, management vs data event, tìm ai xoá X, query bằng Athena/Lake.", file: "aws-hub/hub-28-dieu-tra-cloudtrail.md" },
+  { slug: "hub-29-quota-throttling", courseId: "AWS-HUB", title: "Quota và throttling", shortTitle: "Quota & throttling", chapter: "hub-ch7", order: 29, available: true,
+    description: "Service Quotas, lỗi throttling, backoff + jitter trong SDK, xin tăng quota.", file: "aws-hub/hub-29-quota-throttling.md" },
+  { slug: "hub-30-secrets-kms", courseId: "AWS-HUB", title: "Secrets và KMS trong code", shortTitle: "Secrets & KMS", chapter: "hub-ch7", order: 30, available: true,
+    description: "Secrets Manager vs Parameter Store, rotation, envelope encryption, chi phí request KMS.", file: "aws-hub/hub-30-secrets-kms.md" },
+  { slug: "hub-31-backup-dr-drill", courseId: "AWS-HUB", title: "Backup và diễn tập DR", shortTitle: "Backup & diễn tập DR", chapter: "hub-ch7", order: 31, available: true,
+    description: "AWS Backup, restore thử thật, đo RPO/RTO, runbook.", file: "aws-hub/hub-31-backup-dr-drill.md" },
+  { slug: "hub-32-su-co-bill", courseId: "AWS-HUB", title: "Sự cố bill và dọn dẹp", shortTitle: "Sự cố bill", chapter: "hub-ch8", order: 32, available: true,
+    description: "Phát hiện, tìm resource mọi region, dừng, xin hoàn tiền; tag policy và quét tài nguyên mồ côi.", file: "aws-hub/hub-32-su-co-bill.md" },
+  { slug: "hub-33-capstone-serverless", courseId: "AWS-HUB", title: "App serverless end-to-end", shortTitle: "Capstone serverless", chapter: "hub-ch9", order: 33, available: true,
+    description: "API Gateway + Lambda + DynamoDB + SNS/SQS + Step Functions, IaC và pipeline end-to-end.", file: "aws-hub/hub-33-capstone-serverless.md" },
 ];
 const hubChapters: Chapter[] = [
   { id: "hub-ch0", courseId: "AWS-HUB", title: "Chương 0 — Bắt đầu đúng cách", lessonSlugs: ["hub-01-aws-la-api", "hub-02-dung-account-an-toan", "hub-03-cli-sdk-credential", "hub-04-mo-hinh-chi-phi"], category: "foundation" },
@@ -1539,7 +1555,10 @@ const hubChapters: Chapter[] = [
   { id: "hub-ch3", courseId: "AWS-HUB", title: "Chương 3 — Compute", lessonSlugs: ["hub-12-ec2-thuc-chien", "hub-13-asg-alb", "hub-14-ecs-fargate", "hub-15-lambda-duoi-nap"], category: "compute" },
   { id: "hub-ch4", courseId: "AWS-HUB", title: "Chương 4 — Dữ liệu", lessonSlugs: ["hub-16-s3-thuc-chien", "hub-17-rds-aurora-van-hanh", "hub-18-dynamodb", "hub-19-chon-kho-du-lieu"], category: "storage" },
   { id: "hub-ch5", courseId: "AWS-HUB", title: "Chương 5 — Tích hợp & event", lessonSlugs: ["hub-20-sqs-sns", "hub-21-eventbridge-step-functions", "hub-22-api-gateway"], category: "compute" },
-  { id: "hub-ch6", courseId: "AWS-HUB", title: "Chương 6 — IaC & delivery", lessonSlugs: ["hub-23-cloudformation-cdk", "hub-24-terraform-tren-aws", "hub-25-ci-cd-oidc"], category: "foundation" },
+  { id: "hub-ch6", courseId: "AWS-HUB", title: "Chương 6 — IaC & delivery", lessonSlugs: ["hub-23-cloudformation-cdk", "hub-24-terraform-tren-aws", "hub-25-ci-cd-oidc", "hub-26-chien-luoc-deploy"], category: "foundation" },
+  { id: "hub-ch7", courseId: "AWS-HUB", title: "Chương 7 — Vận hành", lessonSlugs: ["hub-27-observability", "hub-28-dieu-tra-cloudtrail", "hub-29-quota-throttling", "hub-30-secrets-kms", "hub-31-backup-dr-drill"], category: "security" },
+  { id: "hub-ch8", courseId: "AWS-HUB", title: "Chương 8 — Chi phí", lessonSlugs: ["hub-32-su-co-bill"], category: "billing" },
+  { id: "hub-ch9", courseId: "AWS-HUB", title: "Chương 9 — Capstone", lessonSlugs: ["hub-33-capstone-serverless"], category: "compute" },
 ];
 export const lessons: Lesson[] = [...hubLessons, ...techLessons, ...progLessons, ...webLessons, ...sqlLessons, ...gitLessons, ...sysdLessons, ...foundLessons, ...engLessons, ...beLessons, ...csLessons, ...dsaLessons, ...secLessons, ...devopsLessons, ...sreLessons, ...aimlLessons, ...feLessons, ...capLessons, ...clfLessons, ...saaLessons, ...dvaLessons, ...bcLessons, ...dsLessons, ...dstLessons, ...msgLessons, ...cnLessons, ...gsLessons, ...ctLessons, ...agLessons, ...kcLessons, ...netLessons];
 export const chapters: Chapter[] = [...hubChapters, ...techChapters, ...progChapters, ...webChapters, ...sqlChapters, ...gitChapters, ...sysdChapters, ...foundChapters, ...engChapters, ...beChapters, ...csChapters, ...dsaChapters, ...secChapters, ...devopsChapters, ...sreChapters, ...aimlChapters, ...feChapters, ...capChapters, ...clfChapters, ...saaChapters, ...dvaChapters, ...soaChapters, ...sapChapters, ...bcChapters, ...dsChapters, ...dstChapters, ...msgChapters, ...cnChapters, ...gsChapters, ...ctChapters, ...agChapters, ...kcChapters, ...netChapters];
