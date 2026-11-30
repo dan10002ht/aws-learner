@@ -1,0 +1,7 @@
+{
+  "name": "aws-hub-34-infra",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {"synth": "node app.cjs"},
+  "dependencies": {"aws-cdk-lib": "2.277.0", "constructs": "10.4.2"}
+}

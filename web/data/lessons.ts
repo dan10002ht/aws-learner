@@ -1547,6 +1547,8 @@ const hubLessons: Lesson[] = [
     description: "Phát hiện, tìm resource mọi region, dừng, xin hoàn tiền; tag policy và quét tài nguyên mồ côi.", file: "aws-hub/hub-32-su-co-bill.md" },
   { slug: "hub-33-capstone-serverless", courseId: "AWS-HUB", title: "App serverless end-to-end", shortTitle: "Capstone serverless", chapter: "hub-ch9", order: 33, available: true,
     description: "API Gateway + Lambda + DynamoDB + SNS/SQS + Step Functions, IaC và pipeline end-to-end.", file: "aws-hub/hub-33-capstone-serverless.md" },
+  { slug: "hub-34-capstone-container", courseId: "AWS-HUB", title: "App container end-to-end", shortTitle: "Capstone container", chapter: "hub-ch9", order: 34, available: true,
+    description: "ECS Fargate + RDS + ALB + domain + pipeline end-to-end.", file: "aws-hub/hub-34-capstone-container.md" },
 ];
 const hubChapters: Chapter[] = [
   { id: "hub-ch0", courseId: "AWS-HUB", title: "Chương 0 — Bắt đầu đúng cách", lessonSlugs: ["hub-01-aws-la-api", "hub-02-dung-account-an-toan", "hub-03-cli-sdk-credential", "hub-04-mo-hinh-chi-phi"], category: "foundation" },
@@ -1558,7 +1560,7 @@ const hubChapters: Chapter[] = [
   { id: "hub-ch6", courseId: "AWS-HUB", title: "Chương 6 — IaC & delivery", lessonSlugs: ["hub-23-cloudformation-cdk", "hub-24-terraform-tren-aws", "hub-25-ci-cd-oidc", "hub-26-chien-luoc-deploy"], category: "foundation" },
   { id: "hub-ch7", courseId: "AWS-HUB", title: "Chương 7 — Vận hành", lessonSlugs: ["hub-27-observability", "hub-28-dieu-tra-cloudtrail", "hub-29-quota-throttling", "hub-30-secrets-kms", "hub-31-backup-dr-drill"], category: "security" },
   { id: "hub-ch8", courseId: "AWS-HUB", title: "Chương 8 — Chi phí", lessonSlugs: ["hub-32-su-co-bill"], category: "billing" },
-  { id: "hub-ch9", courseId: "AWS-HUB", title: "Chương 9 — Capstone", lessonSlugs: ["hub-33-capstone-serverless"], category: "compute" },
+  { id: "hub-ch9", courseId: "AWS-HUB", title: "Chương 9 — Capstone", lessonSlugs: ["hub-33-capstone-serverless", "hub-34-capstone-container"], category: "compute" },
 ];
 export const lessons: Lesson[] = [...hubLessons, ...techLessons, ...progLessons, ...webLessons, ...sqlLessons, ...gitLessons, ...sysdLessons, ...foundLessons, ...engLessons, ...beLessons, ...csLessons, ...dsaLessons, ...secLessons, ...devopsLessons, ...sreLessons, ...aimlLessons, ...feLessons, ...capLessons, ...clfLessons, ...saaLessons, ...dvaLessons, ...bcLessons, ...dsLessons, ...dstLessons, ...msgLessons, ...cnLessons, ...gsLessons, ...ctLessons, ...agLessons, ...kcLessons, ...netLessons];
 export const chapters: Chapter[] = [...hubChapters, ...techChapters, ...progChapters, ...webChapters, ...sqlChapters, ...gitChapters, ...sysdChapters, ...foundChapters, ...engChapters, ...beChapters, ...csChapters, ...dsaChapters, ...secChapters, ...devopsChapters, ...sreChapters, ...aimlChapters, ...feChapters, ...capChapters, ...clfChapters, ...saaChapters, ...dvaChapters, ...soaChapters, ...sapChapters, ...bcChapters, ...dsChapters, ...dstChapters, ...msgChapters, ...cnChapters, ...gsChapters, ...ctChapters, ...agChapters, ...kcChapters, ...netChapters];

@@ -1,0 +1,61 @@
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        type: choice
+        required: true
+        options: [baseline, broken, expand, safe]
+defaults: {run: {shell: bash}}
+permissions: {id-token: write, contents: read}
+concurrency: deploy
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LAB: ${{ github.event.repository.name }}
+      REGISTRY: ${{ vars.ACCOUNT }}.dkr.ecr.us-east-1.amazonaws.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.ACCOUNT }}:role/${{ github.event.repository.name }}-deploy
+          aws-region: us-east-1
+      - name: Expand schema in PostgreSQL
+        if: inputs.phase == 'expand' || inputs.phase == 'safe'
+        run: |
+          service=$(aws ecs describe-services --cluster "$LAB" --services "$LAB" --output json)
+          revision=$(jq -er '.services[0].taskDefinition' <<<"$service")
+          network=$(jq -c '.services[0].networkConfiguration' <<<"$service")
+          override='{"containerOverrides":[{"name":"app","command":["python","-c","from app import connect; db=connect(); db.execute(\"ALTER TABLE props ADD COLUMN IF NOT EXISTS display_name text\"); db.commit()"]}]}'
+          task=$(aws ecs run-task --cluster "$LAB" --launch-type FARGATE \
+            --task-definition "$revision" --network-configuration "$network" \
+            --started-by hub34-expand --overrides "$override" --output json |
+            jq -er '.tasks[0].taskArn')
+          echo "Migration task: $task"
+          aws ecs wait tasks-stopped --cluster "$LAB" --tasks "$task"
+          aws ecs describe-tasks --cluster "$LAB" --tasks "$task" --output json |
+            jq -e '.tasks[0].containers[] | select(.name == "app") | .exitCode == 0'
+      - name: Roll out image
+        if: inputs.phase != 'expand'
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          image="$REGISTRY/$LAB:$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker build -t "$image" .
+          docker push "$image"
+          image=$(docker inspect --format '{{index .RepoDigests 0}}' "$image")
+          aws ecs describe-task-definition --task-definition "$LAB" --query taskDefinition |
+            jq --arg image "$image" --arg release "$GITHUB_SHA" '
+              {family,executionRoleArn,taskRoleArn,networkMode,containerDefinitions,
+               requiresCompatibilities,cpu,memory} |
+              .containerDefinitions[0].image = $image |
+              (.containerDefinitions[0].environment[] | select(.name=="RELEASE").value) = $release
+            ' > /tmp/next.json
+          rev=$(aws ecs register-task-definition --cli-input-json file:///tmp/next.json \
+            --query taskDefinition.taskDefinitionArn --output text)
+          echo "$GITHUB_SHA $image $rev"
+          aws ecs update-service --cluster "$LAB" --service "$LAB" \
+            --task-definition "$rev" --desired-count 1 >/dev/null
+          aws ecs wait services-stable --cluster "$LAB" --services "$LAB"
+          test "$rev" = "$(aws ecs describe-services --cluster "$LAB" --services "$LAB" \
+            --query 'services[0].taskDefinition' --output text)"
