@@ -1,0 +1,1 @@
+{"private":true,"type":"module","engines":{"node":">=22.18"},"scripts":{"truoc":"node truoc/chay.ts","sau":"node sau/chay.ts","test":"node --test test.ts"}}

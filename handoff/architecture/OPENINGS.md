@@ -11,3 +11,5 @@
 | 6 | Hai dòng đối soát sau phát hành | Kế toán thấy cùng gói lệch một cent sau bản chỉ dọn code |
 | 7 | Test viết được tên rồi mắc ở dữ liệu | Cổng giả có từ chối thẻ nhưng không có mất phản hồi |
 | 8 | Mỗi người tự viết phạm vi thay đổi rồi so ba tờ giấy | Mở lại gói đang dừng, lộ đường tạm dừng khi đang nợ |
+| 9 | Thông báo còn 30 ngày đổi API | Cổng đổi tên trường và đơn vị khi luồng thu thứ ba đang viết |
+| 10 | Hai tham số boolean bị đảo suốt hai tháng | Hàm bảy tham số chạy xem thử thay vì thu thật và gửi biên lai |
