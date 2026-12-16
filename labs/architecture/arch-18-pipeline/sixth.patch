@@ -1,0 +1,7 @@
+--- base/campaign.ts
++++ copy/campaign.ts
+@@ -8,0 +9 @@
++  ["festival", (cents) => cents - 125],
+@@ -11 +12 @@
+-export const order = ["member", "coupon", "pickup", "refill", "points"];
++export const order = ["member", "coupon", "pickup", "refill", "points", "festival"];

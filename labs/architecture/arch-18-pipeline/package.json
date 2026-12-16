@@ -1,0 +1,11 @@
+{
+  "name": "arch-18-pipeline",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "truoc": "node truoc.ts",
+    "sau": "node sau.ts",
+    "test": "node verify.ts"
+  }
+}

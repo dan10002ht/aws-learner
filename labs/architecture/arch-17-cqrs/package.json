@@ -1,0 +1,11 @@
+{
+  "name": "arch-17-cqrs",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "truoc": "node measure.ts truoc",
+    "sau": "node measure.ts sau",
+    "test": "node verify.ts"
+  }
+}

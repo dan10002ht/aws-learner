@@ -19,3 +19,5 @@
 | 16 | Sổ tay ngày đầu nhận việc, ghi thứ tự mở file | Đưa lý do bỏ kỳ từ đầu vào đến câu ghi, màn xem trước và lưu lệch luật |
 | 13 | Ba bài viết, ba người bảo vệ ba hình | Cả ba bản code đều cho SQLite import kiểu của ứng dụng khi tính trạng thái sau thu lỗi |
 | 14 | Còn một giờ đến buổi demo ngoại tuyến | Chưa có tài khoản cổng thẻ, dữ liệu nạp kỳ 2 trước kỳ 1, cần kiểm thứ tự đơn và thư |
+| 17 | Đặt con trỏ vào kiểu dữ liệu để thêm cột | Nhân viên muốn đếm kỳ đã bỏ nhưng kiểu gói còn dùng cho job thu tiền |
+| 18 | Kéo đổi thứ tự hai dòng trong bảng tính | Năm khoản giảm đổi tổng dù từng công thức đúng, marketing muốn tự thêm dòng thứ sáu |

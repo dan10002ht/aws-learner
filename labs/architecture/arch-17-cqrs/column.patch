@@ -1,0 +1,32 @@
+--- base/truoc/app/ports.ts
++++ copy/truoc/app/ports.ts
+@@ -20 +20 @@
+-  all(): Subscription[];
++  all(): (Subscription & { skippedCount: number })[];
+--- base/truoc/app/admin.ts
++++ copy/truoc/app/admin.ts
+@@ -17 +17 @@
+-        total: adminTotalRounded(plan.price, sub), nextDue,
++        total: adminTotalRounded(plan.price, sub), nextDue, skippedCount: sub.skippedCount,
+--- base/truoc/adapters/sqlite.ts
++++ copy/truoc/adapters/sqlite.ts
+@@ -59 +59,5 @@
+-      return db.prepare("SELECT * FROM subscriptions ORDER BY rowid").all() as Subscription[];
++      return db.prepare(`
++        SELECT s.*, (SELECT count(*) FROM cycles c
++                     WHERE c.subscription_id = s.id AND c.status = ?) AS skippedCount
++        FROM subscriptions s ORDER BY s.rowid
++      `).all(SKIPPED) as (Subscription & { skippedCount: number })[];
+--- base/sau/list.ts
++++ copy/sau/list.ts
+@@ -3 +3 @@
+-import { SCHEDULED } from "../truoc/app/status.ts";
++import { SCHEDULED, SKIPPED } from "../truoc/app/status.ts";
+@@ -14 +14,3 @@
+-              ORDER BY c.number LIMIT 1) AS nextDue
++              ORDER BY c.number LIMIT 1) AS nextDue,
++             (SELECT count(*) FROM cycles c
++              WHERE c.subscription_id = s.id AND c.status = ?) AS skippedCount
+@@ -17 +19 @@
+-    `).all(SCHEDULED).map((row) => ({ ...row }));
++    `).all(SCHEDULED, SKIPPED).map((row) => ({ ...row }));
