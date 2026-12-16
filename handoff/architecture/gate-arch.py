@@ -8,7 +8,7 @@ ALLOWED = {"⏸", "✓", "✗"}
 BOX = re.compile("[┌┐└┘├┤│─]")
 SLOP = ["trong thế giới công nghệ", "đóng vai trò then chốt", "hãy cùng khám phá", "không thể phủ nhận", "đóng vai trò quan trọng"]
 REQUIRED = ["## 1. Tình huống", "## ⏸ Dừng lại — đoán trước", "## 2. Cơ chế", "## 3. Con số và một phép tính thử",
-            "## 4. Làm tay", "## 5. Khi nào không dùng", "## 6. Tự kiểm", "## 7. Đi sâu"]
+            "## 4. Thực hành", "## 5. Khi nào không dùng", "## 6. Tự kiểm", "## 7. Đi sâu"]
 
 
 def slugs():

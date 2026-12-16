@@ -173,7 +173,7 @@ Giờ tính độ dài chuỗi chứa kỳ vừa bỏ. Cộng số kỳ đã b�
 
 Nếu mỗi bên cứ ghi dòng của mình theo hai kết luận đầu, database sẽ chứa đúng chuỗi dài 3 ở dòng cuối. Bạn có thể kiểm lại bằng cách đảo thứ tự. Cho B lưu trước, A đọc lại sẽ thấy kỳ 2 nằm giữa hai kỳ đã bỏ, tức 1 + 1 + 1 = 3.
 
-## 4. Làm tay
+## 4. Thực hành
 
 Dùng Node.js từ 22.18, không cần cài thêm package. Từ thư mục gốc của repo, chạy bản trước.
 

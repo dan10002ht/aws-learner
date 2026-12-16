@@ -1,6 +1,6 @@
 # Plan — course Software Architecture (16/12/2026)
 
-Trạng thái: **chờ dantt duyệt**. Nguồn và bảng đối chiếu: `research/curriculum-sources.md`.
+Trạng thái: **dantt đã duyệt làm đủ** (16/12/2026); mục tiêu người học là đi theo hướng software architect. Nguồn và bảng đối chiếu: `research/curriculum-sources.md`.
 
 ## 1. Course để làm gì
 
@@ -30,13 +30,13 @@ Một codebase TypeScript ở `labs/architecture/`, mỗi chương một trạng
 
 Code chạy tại máy, không cần cloud, nên output trong bài phải là **output chạy thật**.
 
-## 3. Dàn bài: 41 bài, 8 chương
+## 3. Dàn bài: 42 bài, 8 chương
 
 Cột Loại: **L** = lõi, **M** = mở rộng.
 
 ### Chương 1 — Nền tảng để ra quyết định
 
-| # | Bài | Phạm vi chính | Làm tay | Loại |
+| # | Bài | Phạm vi chính | Thực hành | Loại |
 |---|---|---|---|---|
 | 1 | Kiến trúc là những quyết định khó đổi | kiến trúc so với thiết kế, chi phí thay đổi, giới thiệu app | đếm số file phải sửa cho một yêu cầu nhỏ trên `s0` | L |
 | 2 | Biến "nhanh, ổn định" thành thứ đo được | quality attribute, quality scenario, đánh đổi, chọn 3 ưu tiên | viết 3 scenario có số đo | L |
@@ -45,7 +45,7 @@ Cột Loại: **L** = lõi, **M** = mở rộng.
 
 ### Chương 2 — Thiết kế trong code
 
-| # | Bài | Phạm vi chính | Làm tay | Loại |
+| # | Bài | Phạm vi chính | Thực hành | Loại |
 |---|---|---|---|---|
 | 5 | Clean Code và code smell | đặt tên, hàm, lỗi, trùng lặp; khi chẻ nhỏ quá lại khó đọc | tìm và xếp hạng smell trong `s0` | L |
 | 6 | Refactor mà không vỡ | characterization test, bước nhỏ | gỡ một hàm thu tiền dài | L |
@@ -56,7 +56,7 @@ Cột Loại: **L** = lõi, **M** = mở rộng.
 
 ### Chương 3 — Kiến trúc bên trong một ứng dụng
 
-| # | Bài | Phạm vi chính | Làm tay | Loại |
+| # | Bài | Phạm vi chính | Thực hành | Loại |
 |---|---|---|---|---|
 | 11 | Bốn cách viết nghiệp vụ | transaction script, active record, domain model, event-sourced; chọn theo độ phức tạp | viết cùng luật huỷ bằng hai cách | L |
 | 12 | Layered và MVC | chiều phụ thuộc, tầng đóng/mở, tầng chỉ chuyển tiếp | tìm import ngược tầng | L |
@@ -69,7 +69,7 @@ Cột Loại: **L** = lõi, **M** = mở rộng.
 
 ### Chương 4 — DDD chiến lược
 
-| # | Bài | Phạm vi chính | Làm tay | Loại |
+| # | Bài | Phạm vi chính | Thực hành | Loại |
 |---|---|---|---|---|
 | 19 | Subdomain và ngôn ngữ chung | core, supporting, generic; ubiquitous language | bảng thuật ngữ, phân loại subdomain | L |
 | 20 | Event storming | từ sự kiện tới ranh giới; làm một mình hoặc với nhóm | storming luồng thu tiền lỗi | L |
@@ -78,7 +78,7 @@ Cột Loại: **L** = lõi, **M** = mở rộng.
 
 ### Chương 5 — DDD chiến thuật
 
-| # | Bài | Phạm vi chính | Làm tay | Loại |
+| # | Bài | Phạm vi chính | Thực hành | Loại |
 |---|---|---|---|---|
 | 23 | Value object và entity | định danh, bất biến, tiền và kỳ hạn | thay `number` bằng `Money`, bắt lỗi làm tròn | L |
 | 24 | Aggregate giữ invariant | luật phải luôn đúng, aggregate root, biên transaction | phá invariant từ ngoài rồi khoá lại | L |
@@ -88,7 +88,7 @@ Cột Loại: **L** = lõi, **M** = mở rộng.
 
 ### Chương 6 — Kiến trúc ở mức hệ thống
 
-| # | Bài | Phạm vi chính | Làm tay | Loại |
+| # | Bài | Phạm vi chính | Thực hành | Loại |
 |---|---|---|---|---|
 | 28 | Modular monolith | module theo context, API công khai, đồ thị phụ thuộc | `s3` → `s4` | L |
 | 29 | Khi nào tách service | lực tách, lực gộp, Conway, distributed monolith [→ sd-08] | chấm điểm từng module | L |
@@ -100,26 +100,27 @@ Cột Loại: **L** = lõi, **M** = mở rộng.
 
 ### Chương 7 — Tiến hoá và đánh giá
 
-| # | Bài | Phạm vi chính | Làm tay | Loại |
+| # | Bài | Phạm vi chính | Thực hành | Loại |
 |---|---|---|---|---|
 | 35 | Fitness function | biến luật kiến trúc thành kiểm tra CI | dependency-cruiser chặn import sai | L |
 | 36 | Strangler fig | chuyển dần, branch by abstraction, đường lùi | chuyển một luồng sang bản mới | L |
 | 37 | Tách database | expand/contract, đồng bộ, đối soát [→ dst-19, msg-11] | `s4` → `s5`, có bước lệch dữ liệu | M |
 | 38 | Đánh giá kiến trúc | review theo scenario, ATAM rút gọn, rủi ro | review `s4` bằng scenario của bài 2 | M |
 | 39 | Chọn kiến trúc | team, nghiệp vụ, tải; Segment, Prime Video, Shopify | viết ADR cho ba tình huống | L |
+| 40 | Trình bày và bảo vệ quyết định | việc của architect, RFC, phản biện, nói chi phí với người không làm kỹ thuật | viết RFC một trang rồi trả lời 5 câu phản biện | L |
 
 ### Chương 8 — Capstone
 
 | # | Bài | Phạm vi chính | Loại |
 |---|---|---|---|
-| 40 | Thiết kế lại một app CRUD khác | scenario → event storming → context map → C4 → ADR | L |
-| 41 | Chuyển app theo từng bước | refactor có test, ranh giới có CI, tự chấm theo rubric | L |
+| 41 | Thiết kế lại một app CRUD khác | scenario → event storming → context map → C4 → ADR | L |
+| 42 | Chuyển app theo từng bước | refactor có test, ranh giới có CI, tự chấm theo rubric | L |
 
-**Lõi 33 bài, mở rộng 8 bài.** Học nhanh phần DDD/CQRS: 3 → 11 → 13 → 14 → 17 → 19 → 21 → 22 → 24 → 26 → 27.
+**Lõi 34 bài, mở rộng 8 bài.** Học nhanh phần DDD/CQRS: 3 → 11 → 13 → 14 → 17 → 19 → 21 → 22 → 24 → 26 → 27.
 
 ## 4. Khuôn bài
 
-Theo `handoff/aws-hub/BRIEF-lesson.md`: tình huống → đoán trước → cơ chế → con số và phép tính → làm tay có bước cố ý
+Theo `handoff/aws-hub/BRIEF-lesson.md`: tình huống → đoán trước → cơ chế → con số và phép tính → thực hành có bước cố ý
 làm hỏng → tự kiểm → đi sâu. Khác hub ở bốn điểm:
 
 1. Có mục **"Khi nào không dùng"**, nêu dấu hiệu cụ thể.
@@ -135,7 +136,7 @@ làm hỏng → tự kiểm → đi sâu. Khác hub ở bốn điểm:
 | 1 | `s0-crud`, brief, gate (sửa từ `gate-hub.py`), viết mẫu **bài 24** | dantt duyệt giọng và độ sâu |
 | 2 | chương 1–3 (18 bài), `s1`, `s2` | gate, test lab, critic |
 | 3 | chương 4–5 (8 bài còn lại), `s3` | như trên |
-| 4 | chương 6–7 (12 bài), `s4`, `s5` | như trên |
+| 4 | chương 6–7 (13 bài), `s4`, `s5` | như trên |
 | 5 | capstone (2 bài), đăng ký web, đọc lại cả course | `tsc`, `build`, xem trang thật |
 | 6 | quiz và hình bổ sung | sau khi nội dung ổn |
 

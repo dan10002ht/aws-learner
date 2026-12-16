@@ -6,7 +6,7 @@ Viết `lessons/architecture/arch-NN-slug.md`. Phạm vi từng bài: `handoff/a
 
 1. `handoff/architecture/PLAN.md`, `handoff/architecture/LAB-DOMAIN.md`, `handoff/architecture/OPENINGS.md`.
 2. Giọng, nhịp, cách gắn nhãn nguồn: `lessons/aws-hub/hub-07-debug-accessdenied.md`. Không chép câu.
-3. Bài mẫu của course này khi đã duyệt: `lessons/architecture/arch-24-*.md`.
+3. Bài mẫu của course này, bám độ sâu và cách dẫn dắt: `lessons/architecture/arch-24-*.md`.
 4. Luật hình: `handoff/aws-hub/visuals/BRIEF-draw.md`, mục 7 của `BRIEF-codex.md`, mục BỔ SUNG cuối `BRIEF-dsa.md`.
 5. Code lab của bài trong `labs/architecture/`. **Chạy nó** trước khi viết.
 
@@ -23,7 +23,7 @@ con số. Tiếng Việt có dấu, số thập phân dùng dấu phẩy (trong 
 ## ⏸ Dừng lại — đoán trước           3–4 phương án; đáp án mở đầu mục 2
 ## 2. Cơ chế                         tối đa 3 mục con, có thêm đúng một hộp "#### ⏸ Dừng lại — đoán trước"
 ## 3. Con số và một phép tính thử
-## 4. Làm tay                        chạy bản trước → đọc code → chạy bản sau → cố ý làm hỏng → tự tìm → khôi phục
+## 4. Thực hành                      chạy bản trước → đọc code → chạy bản sau → cố ý làm hỏng → tự tìm → khôi phục
 ## 5. Khi nào không dùng             dấu hiệu cụ thể, kiểm được trong code; nêu cách đơn giản hơn để thay
 ## 6. Tự kiểm                        3 câu "vì sao" + 1 câu "Ôn lại — Bài X", đáp án trong <details>
 ## 7. Đi sâu                         3–5 wiki link [[slug]] có thật, mỗi link một câu: đọc khi nào
@@ -73,5 +73,6 @@ id có tiền tố `archNN-`. Render bằng `rsvg-convert -b white` và **xem PN
 
 ## Phạm vi ghi
 
-Chỉ bài được giao, `tmp/sources/arch-NN*`, một dòng trong `OPENINGS.md`, và `handoff/architecture/reports/arch-NN.md`.
-Không sửa lab (thấy lỗi thì báo), `web/`, bài khác. Không commit, không push. Không đụng `lessons/containers/ct-04-cgroup-v1-vs-v2.md`.
+Chỉ bài được giao, lab riêng của bài `labs/architecture/arch-NN-*/`, `tmp/sources/arch-NN*`, và `handoff/architecture/reports/arch-NN.md`.
+Không sửa `s0-crud` … `s5-extracted` (thấy lỗi thì báo), `web/`, bài khác, `OPENINGS.md` (ghi dòng đề nghị vào report).
+Lab riêng: Node 22.18 trở lên, không dependency, cú pháp TypeScript xoá được (không enum, không parameter property), có `package.json`. Không commit, không push. Không đụng `lessons/containers/ct-04-cgroup-v1-vs-v2.md`.
