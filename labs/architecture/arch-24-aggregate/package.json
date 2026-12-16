@@ -1,0 +1,11 @@
+{
+  "name": "arch-24-aggregate",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "truoc": "node --disable-warning=ExperimentalWarning truoc/chay.ts",
+    "sau": "node --disable-warning=ExperimentalWarning sau/chay.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test sau/*.test.ts"
+  }
+}
