@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"test":"node --disable-warning=ExperimentalWarning before.ts && node after.ts"}}

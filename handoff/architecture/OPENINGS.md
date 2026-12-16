@@ -9,3 +9,5 @@
 | 3 | Bảng cặp file luôn sửa cùng nhau trong ba tháng | Màn xem giá và tác vụ thu không import nhau nhưng cùng sửa năm lần vì mỗi bên giữ một công thức giảm giá |
 | 5 | Hai nhận xét cùng một lượt review | Một người chê hàm thu tiền dài, người kia chỉ ba công thức trước đợt giảm theo số túi |
 | 6 | Hai dòng đối soát sau phát hành | Kế toán thấy cùng gói lệch một cent sau bản chỉ dọn code |
+| 7 | Test viết được tên rồi mắc ở dữ liệu | Cổng giả có từ chối thẻ nhưng không có mất phản hồi |
+| 8 | Mỗi người tự viết phạm vi thay đổi rồi so ba tờ giấy | Mở lại gói đang dừng, lộ đường tạm dừng khi đang nợ |
