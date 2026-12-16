@@ -18,6 +18,10 @@
 | Không tiếp tục lại được sau khi tạm dừng | chưa có route | 8 (yêu cầu mới) |
 | Hàm thu tiền trộn truy vấn, tính tiền, cổng thanh toán, mail, giao hàng | `jobs/charge.ts` | 6, 7, 14, 26 |
 | Thu tiền xong mới ghi database, không idempotent | `jobs/charge.ts` | 26, trỏ sang ds-21 |
-| Danh sách admin truy vấn N+1 | `routes/admin.ts` | 17 |
+| Danh sách admin truy vấn N+1 | `routes/admin.ts` | 2 (đo), 17 |
+| Thẻ lỗi mà có 4 kỳ quá hạn cùng lúc: huỷ ở kỳ thứ ba rồi vẫn thu tiếp kỳ thứ tư, gửi hai mail huỷ | `jobs/charge.ts`, đọc trạng thái một lần trước vòng lặp | 8, 26 |
+| Ngày bắt đầu sai: gói đã được ghi trước khi sinh kỳ ném lỗi, còn lại gói không có kỳ | `routes/subscriptions.ts`, không có transaction | 15 |
 
 Test của `s0-crud` **ghim hành vi hiện tại**, kể cả con số 1889.
+
+`s1-clean` giữ nguyên **mọi** lỗi trên; `s1-clean/test/behavior.test.ts` so hai bản qua HTTP, SQLite, mail và thanh toán.

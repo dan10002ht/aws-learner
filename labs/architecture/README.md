@@ -5,9 +5,10 @@ Một app bán cà phê đặt định kỳ, đi qua nhiều kiến trúc. Cần
 | Thư mục | Là gì |
 |---|---|
 | `s0-crud/` | điểm xuất phát: route và job gọi thẳng database |
+| `s1-clean/` | sau chương 2, tách hàm và so hành vi với `s0-crud/` qua HTTP |
 | `arch-NN-*/` | bài tập nhỏ của riêng bài NN, chạy độc lập |
 
-Các trạng thái `s1-clean` … `s5-extracted` thêm dần theo chương.
+Các trạng thái `s2-hexagonal` … `s5-extracted` thêm dần theo chương.
 
 ```bash
 cd labs/architecture/s0-crud
