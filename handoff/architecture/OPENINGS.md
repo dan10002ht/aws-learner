@@ -7,3 +7,5 @@
 | 1 | Quản lý sản phẩm hỏi “bao lâu xong?” | Đổi thư và đổi nghĩa của huỷ gói khi thu lỗi |
 | 2 | Hai người đồng ý “nhanh” rồi cãi nhau khi nghiệm thu | Đo thời gian hàm trên 10 gói và thời gian nhân viên chờ trên 1.000 gói |
 | 3 | Bảng cặp file luôn sửa cùng nhau trong ba tháng | Màn xem giá và tác vụ thu không import nhau nhưng cùng sửa năm lần vì mỗi bên giữ một công thức giảm giá |
+| 5 | Hai nhận xét cùng một lượt review | Một người chê hàm thu tiền dài, người kia chỉ ba công thức trước đợt giảm theo số túi |
+| 6 | Hai dòng đối soát sau phát hành | Kế toán thấy cùng gói lệch một cent sau bản chỉ dọn code |

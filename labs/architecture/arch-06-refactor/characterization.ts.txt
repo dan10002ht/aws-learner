@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { beforeEach, test } from "node:test";
+import { db } from "../src/db.ts";
+import { charges } from "../src/gateway.ts";
+import { outbox } from "../src/mailer.ts";
+import { createSubscription } from "../src/routes/subscriptions.ts";
+import { chargeDueCycles } from "../src/jobs/charge.ts";
+
+const email = "an@example.com";
+const first = "2030-01-07";
+const second = "2030-01-14";
+async function start(cardToken: string) {
+  const reply = await createSubscription({
+    email, planId: "weekly", quantity: 1, cardToken, startDate: first,
+  });
+  assert.equal(reply.status, 201);
+  outbox.length = 0;
+}
+
+beforeEach(() => {
+  db.exec("DELETE FROM deliveries; DELETE FROM cycles; DELETE FROM subscriptions");
+  charges.length = 0;
+  outbox.length = 0;
+});
+
+test("hai kỳ thành công, chạy lại cùng ngày", async () => {
+  await start("card_ok");
+  await chargeDueCycles(second);
+  const receipts = [
+    { to: email, subject: "Đã thu tiền kỳ 1" },
+    { to: email, subject: "Đã thu tiền kỳ 2" },
+  ];
+  for (let i = 0; i < 2; i++) {
+    if (i) await chargeDueCycles(second);
+    assert.deepEqual(charges, [{ token: "card_ok", cents: 1889 }, { token: "card_ok", cents: 1889 }]);
+    const paid = db.prepare("SELECT number, amount FROM cycles WHERE status = 'paid' ORDER BY number").all();
+    assert.deepEqual(paid.map(row => [row.number, row.amount]), [[1, 18.9], [2, 18.9]]);
+    const orders = db.prepare("SELECT cycle_number, status FROM deliveries ORDER BY id").all();
+    assert.deepEqual(orders.map(row => [row.cycle_number, row.status]), [[1, "preparing"], [2, "preparing"]]);
+    assert.deepEqual(outbox, receipts);
+  }
+});
+
+test("ba lần từ chối cùng kỳ", async () => {
+  await start("card_declined");
+  for (const count of [1, 2, 3]) {
+    await chargeDueCycles(first);
+    const sub = db.prepare("SELECT status, failed_count FROM subscriptions").get()!;
+    assert.equal(sub.failed_count, count);
+    assert.equal(sub.status, count === 3 ? "cancelled" : "past_due");
+    assert.equal(db.prepare("SELECT status FROM cycles WHERE number = 1").get()!.status, "failed");
+    assert.equal(db.prepare("SELECT count(*) AS n FROM cycles WHERE status = 'scheduled'").get()!.n, 5);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM deliveries").get()!.n, 0);
+    assert.deepEqual(charges, []);
+    assert.equal(outbox.length, count);
+    assert.deepEqual(outbox.at(-1), {
+      to: email, subject: count === 3 ? "Đã huỷ vì không thu được tiền" : "Thu tiền không thành công",
+    });
+  }
+});
+
+test("lỗi ghi sau khi đã thu", async () => {
+  await start("card_ok");
+  db.exec("CREATE TEMP TRIGGER stop_write BEFORE UPDATE ON cycles BEGIN SELECT RAISE(ABORT, 'write failed'); END");
+  try {
+    await assert.rejects(chargeDueCycles(first), /write failed/);
+  } finally {
+    db.exec("DROP TRIGGER stop_write");
+  }
+  assert.deepEqual(charges, [{ token: "card_ok", cents: 1889 }]);
+  assert.equal(db.prepare("SELECT status FROM cycles WHERE number = 1").get()!.status, "scheduled");
+  assert.deepEqual(outbox, []);
+  await chargeDueCycles(first);
+  assert.equal(charges.length, 2);
+});

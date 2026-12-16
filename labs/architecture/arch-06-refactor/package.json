@@ -1,0 +1,7 @@
+{
+  "name": "arch-06-refactor",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": { "test": "node run.ts" }
+}
