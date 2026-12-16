@@ -1,0 +1,11 @@
+{
+  "name": "arch-15-repository",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "truoc": "node demo.ts truoc",
+    "sau": "node demo.ts sau",
+    "test": "node --test lab.test.ts"
+  }
+}

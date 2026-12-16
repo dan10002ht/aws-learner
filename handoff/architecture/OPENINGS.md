@@ -15,3 +15,5 @@
 | 10 | Hai tham số boolean bị đảo suốt hai tháng | Hàm bảy tham số chạy xem thử thay vì thu thật và gửi biên lai |
 | 11 | Tranh luận dùng chung khuôn cho hai màn nội bộ | Sửa địa chỉ một trường và huỷ gói bảy luật |
 | 12 | Sơ đồ dự án đặt cạnh import thật | Nút tạm dừng nhanh đi thẳng tới hàm ghi nên trả 200 thay vì 409 |
+| 15 | Kiểm kê cuối tháng thiếu kỳ, log không giải thích | Gói còn lại khi ngày sai, hai biểu mẫu đổi số túi và thẻ |
+| 16 | Sổ tay ngày đầu nhận việc, ghi thứ tự mở file | Đưa lý do bỏ kỳ từ đầu vào đến câu ghi, màn xem trước và lưu lệch luật |

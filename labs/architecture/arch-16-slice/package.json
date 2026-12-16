@@ -1,0 +1,12 @@
+{
+  "name": "arch-16-slice",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "truoc": "node demo.ts truoc",
+    "sau": "node demo.ts sau",
+    "do": "node count.ts",
+    "test": "node --test skip.test.ts"
+  }
+}
