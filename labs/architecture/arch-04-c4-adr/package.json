@@ -1,0 +1,7 @@
+{
+  "name": "arch-04-c4-adr",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": { "test": "node check.ts truoc && node check.ts sau" }
+}

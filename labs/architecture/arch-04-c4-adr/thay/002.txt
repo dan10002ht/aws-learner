@@ -1,0 +1,17 @@
+# 002 — Tách job khỏi API trong bản chạy liên tục
+
+## Context
+Cửa hàng yêu cầu thu đúng lịch cả khi API đang bảo trì.
+Bản chạy liên tục sẽ dùng một file SQLite trên cùng máy cho cả hai tiến trình.
+
+## Decision
+Chúng tôi sẽ chạy job bằng một tiến trình Node.js riêng theo lịch và bỏ đường gọi thu qua HTTP.
+
+## Status
+accepted
+Supersedes: [001](001.md)
+
+## Consequences
+Dừng riêng API vẫn có thể thu tiền. Cần cấu hình cùng đường dẫn DB_FILE,
+chuyển lịch còn hiệu lực và tránh cho hai cách kích hoạt chạy chồng khi chuyển đổi.
+Nếu cả máy dừng thì job cũng dừng.
