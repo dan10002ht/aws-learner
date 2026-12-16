@@ -1,0 +1,11 @@
+{
+  "name": "arch-02-quality-scenario",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "truoc": "node measure.ts --small",
+    "sau": "node measure.ts",
+    "test": "node measure.ts"
+  }
+}

@@ -16,6 +16,8 @@ Nếu chỉ còn một buổi bàn giao với người viết job, bạn sẽ nh
 
 Chọn **B**. Bạn có thể lần từ `server.ts` đến chỗ mở SQLite để kiểm lại hình. Còn giữa hai lý do “cần khởi động lab bằng một lệnh” và “đã thử chạy riêng nhưng chậm quá”, cả hai đều có thể dẫn tới đúng dòng `await` ấy. Chỉ người từng cân nhắc hai cách mới cho bạn biết nên tìm kết quả đo tốc độ hay thử khởi động từ máy mới.
 
+**Vẽ để trả lời một câu hỏi, ghi quyết định để giữ lại lý do mà code không kể được.** Phần dưới đi lần lượt từng việc.
+
 ### 2.1 Chọn câu hỏi trước khi vẽ
 
 Một **view** là cách nhìn hệ thống dành cho một mối quan tâm cụ thể. Nhân viên cần biết ai được nhờ bỏ kỳ hộ. Người tách job lại cần biết lịch giao nằm ở đâu. Tên kho dữ liệu thừa cho câu hỏi đầu mà cần cho câu sau.

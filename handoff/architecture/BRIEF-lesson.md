@@ -51,6 +51,10 @@ Phần chữ, bỏ SVG: **13.000–18.000 ký tự**, nhắm 14.000–16.500. D�
 - Khái niệm có bài chủ: optimistic lock → 15; kích thước aggregate và tranh chấp → 25; domain event → 26; value object → 23.
   Bài khác chỉ nhắc một câu rồi trỏ sang.
 
+- **Nói thẳng ý chính**: mục 2 có đúng một câu in đậm nêu kết luận của bài, đọc riêng câu đó vẫn hiểu. Đừng để người đọc tự
+  ghép từ các ví dụ. Bài 1 lượt đầu đọc hết vẫn không có câu nào nói kiến trúc là gì.
+- **Để lại cách ra quyết định**: một bảng 2–4 câu hỏi, có dấu hiệu nghiêng về mỗi phía, dùng được cho codebase khác app mẫu.
+- Câu dẫn phải nói rõ đang nhìn vào đâu và để thấy gì. Tránh câu ám chỉ khiến người đọc phải đoán ý.
 - **Mục 5 phải có nội dung thật**: ít nhất 3 trường hợp, mỗi trường hợp gồm dấu hiệu, cách đơn giản hơn và lý do; rồi nêu
   cái giá còn lại cả khi nên dùng (kể cả dữ liệu cũ). Bài 24 lượt đầu chỉ viết một câu và bị trả lại.
 
