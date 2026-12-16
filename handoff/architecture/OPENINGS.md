@@ -6,3 +6,4 @@
 | 4 | Người mới hỏi vì sao, người biết đã nghỉ | Muốn tách job thu tiền khỏi API để bảo trì, dễ bỏ sót SQLite trong bộ nhớ |
 | 1 | Quản lý sản phẩm hỏi “bao lâu xong?” | Đổi thư và đổi nghĩa của huỷ gói khi thu lỗi |
 | 2 | Hai người đồng ý “nhanh” rồi cãi nhau khi nghiệm thu | Đo thời gian hàm trên 10 gói và thời gian nhân viên chờ trên 1.000 gói |
+| 3 | Bảng cặp file luôn sửa cùng nhau trong ba tháng | Màn xem giá và tác vụ thu không import nhau nhưng cùng sửa năm lần vì mỗi bên giữ một công thức giảm giá |
