@@ -1,0 +1,9 @@
+export const ACTIVE = "active";
+export const PAUSED = "paused";
+export const PAST_DUE = "past_due";
+export const CANCELLED = "cancelled";
+export const SCHEDULED = "scheduled";
+export const PAID = "paid";
+export const FAILED = "failed";
+export const SKIPPED = "skipped";
+export const PREPARING = "preparing";
