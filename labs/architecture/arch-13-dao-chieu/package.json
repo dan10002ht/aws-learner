@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "truoc": "node truoc/main.ts",
+    "sau": "node sau/main.ts",
+    "imports": "node imports.ts",
+    "test": "node test.ts sau"
+  }
+}

@@ -17,3 +17,5 @@
 | 12 | Sơ đồ dự án đặt cạnh import thật | Nút tạm dừng nhanh đi thẳng tới hàm ghi nên trả 200 thay vì 409 |
 | 15 | Kiểm kê cuối tháng thiếu kỳ, log không giải thích | Gói còn lại khi ngày sai, hai biểu mẫu đổi số túi và thẻ |
 | 16 | Sổ tay ngày đầu nhận việc, ghi thứ tự mở file | Đưa lý do bỏ kỳ từ đầu vào đến câu ghi, màn xem trước và lưu lệch luật |
+| 13 | Ba bài viết, ba người bảo vệ ba hình | Cả ba bản code đều cho SQLite import kiểu của ứng dụng khi tính trạng thái sau thu lỗi |
+| 14 | Còn một giờ đến buổi demo ngoại tuyến | Chưa có tài khoản cổng thẻ, dữ liệu nạp kỳ 2 trước kỳ 1, cần kiểm thứ tự đơn và thư |
