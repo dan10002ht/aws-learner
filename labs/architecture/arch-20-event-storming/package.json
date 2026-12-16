@@ -1,0 +1,13 @@
+{
+  "name": "arch-20-event-storming",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "truoc": "node trace.ts 3",
+    "sau": "node trace.ts 4",
+    "thu": "node trace.ts 4 paid"
+  }
+}

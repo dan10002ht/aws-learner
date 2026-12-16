@@ -1,0 +1,12 @@
+{
+  "name": "arch-19-ngon-ngu",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "truoc": "node check.ts truoc.md",
+    "sau": "node check.ts sau.md"
+  }
+}

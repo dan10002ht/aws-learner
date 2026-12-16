@@ -21,3 +21,5 @@
 | 14 | Còn một giờ đến buổi demo ngoại tuyến | Chưa có tài khoản cổng thẻ, dữ liệu nạp kỳ 2 trước kỳ 1, cần kiểm thứ tự đơn và thư |
 | 17 | Đặt con trỏ vào kiểu dữ liệu để thêm cột | Nhân viên muốn đếm kỳ đã bỏ nhưng kiểu gói còn dùng cho job thu tiền |
 | 18 | Kéo đổi thứ tự hai dòng trong bảng tính | Năm khoản giảm đổi tổng dù từng công thức đúng, marketing muốn tự thêm dòng thứ sáu |
+| 19 | Ba người họp cùng nói “đơn tuần này” | Hỗ trợ đếm 120 lịch hẹn, kho còn 84 đơn cần đóng, lập trình viên đếm 96 kỳ đã thu |
+| 20 | Hai tờ giấy nhớ trùng chữ trên tường | Khách yêu cầu huỷ và thu lỗi đủ ba lần cho cùng trạng thái gói nhưng lịch còn lại khác nhau |
