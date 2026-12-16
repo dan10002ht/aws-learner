@@ -13,3 +13,5 @@
 | 8 | Mỗi người tự viết phạm vi thay đổi rồi so ba tờ giấy | Mở lại gói đang dừng, lộ đường tạm dừng khi đang nợ |
 | 9 | Thông báo còn 30 ngày đổi API | Cổng đổi tên trường và đơn vị khi luồng thu thứ ba đang viết |
 | 10 | Hai tham số boolean bị đảo suốt hai tháng | Hàm bảy tham số chạy xem thử thay vì thu thật và gửi biên lai |
+| 11 | Tranh luận dùng chung khuôn cho hai màn nội bộ | Sửa địa chỉ một trường và huỷ gói bảy luật |
+| 12 | Sơ đồ dự án đặt cạnh import thật | Nút tạm dừng nhanh đi thẳng tới hàm ghi nên trả 200 thay vì 409 |
