@@ -1,0 +1,4 @@
+{
+  "context": "Lễ tân → Tiệm ← Thợ và thu ngân",
+  "container": "Lễ tân, thợ, thu ngân → HTTP JSON → Node → SQL → SQLite bộ nhớ"
+}

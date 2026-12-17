@@ -1,0 +1,22 @@
+[
+  {
+    "tinhHuong": "Lễ tân nhận hai xe cùng giờ cùng thợ khi trống",
+    "phanHoi": "Giữ lượt đầu",
+    "do": "1 lịch, 1 lần 409"
+  },
+  {
+    "tinhHuong": "Lễ tân huỷ một trong hai lịch rồi lấy danh sách",
+    "phanHoi": "Loại lịch huỷ",
+    "do": "0 lịch huỷ, 1 lịch còn hiệu lực"
+  },
+  {
+    "tinhHuong": "Thợ lưu 2 rồi 2, 3, 1 từ kho đầy",
+    "phanHoi": "Đổi theo hiệu",
+    "do": "Tồn cuối 9 lọc"
+  },
+  {
+    "tinhHuong": "Thu ngân thu phiếu hai lọc rồi thợ sửa",
+    "phanHoi": "Khớp báo giá, khoá phiếu",
+    "do": "Lệch 0 đồng, 0 lần sửa thành công"
+  }
+]

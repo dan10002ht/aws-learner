@@ -1,0 +1,16 @@
+[
+  {
+    "boiCanh": "Tiệm có khách ghé thẳng",
+    "chon": "Sửa độc lập với Lịch",
+    "loai": "Buộc mọi phiếu có lịch",
+    "heQua": "Cần nhập biển lại",
+    "xemLai": "Khi cần đo vắng hẹn"
+  },
+  {
+    "boiCanh": "Một kho cho một quầy",
+    "chon": "Ghi tồn và phiếu trong cùng giao dịch",
+    "loai": "Đẩy lệnh trừ kho sang hàng đợi",
+    "heQua": "Ghi phải chờ nhau",
+    "xemLai": "Khi kho cấp cho nhiều tiệm"
+  }
+]

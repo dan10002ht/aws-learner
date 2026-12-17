@@ -1,0 +1,14 @@
+{
+  "name": "garage-solution",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test test/*.test.ts",
+    "boundaries": "node check-boundaries.ts",
+    "ci": "npm run boundaries && npm test"
+  }
+}

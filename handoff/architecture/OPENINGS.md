@@ -42,3 +42,5 @@
 | 30 | Câu JOIN cũ ngừng chạy sau ngày đổi database | Màn hỗ trợ cần trạng thái đơn cùng gói, người phụ trách xin quyền chỉ đọc bảng kho |
 | 37 | Chuyển thử mất ba đơn dù đã chép đủ | Kho đổi nguồn đọc khi cửa hàng vẫn bán, đếm theo kỳ đã thu |
 | 38 | Hội đồng hỏi bản tách có đáng không, mỗi người trả lời theo cảm giác | Cùng thử ngày hẹn, thời gian danh sách, luật huỷ và lỗi tạo đơn |
+| 41 | Chủ tiệm gửi năm phàn nàn kèm câu hỏi có nên viết lại | Trùng giờ thợ, nhắc nhầm, mất tồn, giá lệch, sửa phiếu đã thu |
+| 42 | Lịch mở cửa không có tuần nghỉ để viết lại | Thu ngân vẫn tính tay và thợ báo hết lọc dù còn hàng, cần chọn phần giao trước |
