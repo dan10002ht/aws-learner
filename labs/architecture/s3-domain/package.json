@@ -1,0 +1,10 @@
+{
+  "name": "arch-s3-domain",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node check-imports.ts && node --test test/*.test.ts"
+  }
+}
