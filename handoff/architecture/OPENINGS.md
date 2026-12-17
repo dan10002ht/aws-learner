@@ -33,3 +33,4 @@
 | 23 | Đặt hai màn hình cạnh nhật ký thanh toán | Gói giảm 25% cho ba cách ghi số tiền, đổi sang hai túi để tìm lúc làm tròn |
 | 25 | Hai thao tác trong cùng một phút | Admin bỏ kỳ 1, khách bỏ kỳ 6 của cùng gói phải bấm lại dù yêu cầu giữ nguyên |
 | 33 | Phỏng vấn với ba ràng buộc | In nhãn cùng lúc xem gói, p95 20 ms, kho đợi hai phút và chỉ một tiến trình nền bổ sung |
+| 28 | Sau một năm, xem lại vì sao phải chạy cả bộ test thu tiền mỗi lần sửa luật kho | Delivery đọc bảng Billing, kho muốn đổi trạng thái mở đơn |
