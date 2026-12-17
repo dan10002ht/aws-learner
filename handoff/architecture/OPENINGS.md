@@ -38,3 +38,5 @@
 | 40 | Đề xuất đúng kỹ thuật bị bác sau cuộc họp mười phút | Tách Delivery để kho phát hành riêng nhưng chưa nói phải lùi việc gì và giảm chờ bao lâu |
 | 31 | Test xanh chiều thứ sáu, màn trắng sáng thứ hai | Delivery đổi tên trường, màn kho đọc được còn chăm sóc khách mất trạng thái |
 | 36 | Nhánh viết lại bốn tháng tới ngày gộp không ai dám bật | Kho lo một kỳ quá hạn sinh hai đơn, chạy bóng trước khi chuyển quyền ghi |
+| 29 | Đề nghị của giám đốc sau họp sự cố | Tách cả ba module trong quý tới để kho ngừng ghi đơn mà bên thu vẫn hoàn thành |
+| 30 | Câu JOIN cũ ngừng chạy sau ngày đổi database | Màn hỗ trợ cần trạng thái đơn cùng gói, người phụ trách xin quyền chỉ đọc bảng kho |

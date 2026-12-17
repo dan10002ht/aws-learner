@@ -1,0 +1,1 @@
+{"private":true,"type":"module","engines":{"node":">=22.18"},"scripts":{"test":"node score.ts && node network.ts && node split.ts"}}
