@@ -1,0 +1,10 @@
+{
+  "name": "arch-s4-modular",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node check-boundaries.ts && node --test test/*.test.ts"
+  }
+}

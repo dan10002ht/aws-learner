@@ -8,9 +8,10 @@ Một app bán cà phê đặt định kỳ, đi qua nhiều kiến trúc. Cần
 | `s1-clean/` | sau chương 2, tách hàm và so hành vi với `s0-crud/` qua HTTP |
 | `s2-hexagonal/` | sau chương 3, tách nghiệp vụ khỏi HTTP và SQLite, dùng chung bộ so hành vi của `s1-clean/` |
 | `s3-domain/` | sau chương 5, dùng Money, aggregate Subscription và event trong process. Test HTTP cần thư mục s2 bên cạnh. Dùng database mới vì tiền lưu bằng cent. |
+| `s4-modular/` | sau chương 6, ba module chung tiến trình. Chạy `node check-boundaries.ts` để kiểm import và SQL, `npm test` cần s3 bên cạnh. |
 | `arch-NN-*/` | bài tập nhỏ của riêng bài NN, chạy độc lập |
 
-Các trạng thái `s4-modular` và `s5-extracted` thêm dần theo chương.
+Trong s4, Subscriptions quản lý plans, subscriptions và cycles, gọi Billing để thu tiền và gọi Delivery sau khi lưu kỳ đã thu. Delivery quản lý deliveries. Billing dùng bảng tạm paid_keys theo kết nối để giữ thời gian sống như cổng giả s3. DB_FILE trỏ tới file SQLite chung cho các bảng bền, mặc định chạy trong bộ nhớ. Chỉ dùng dữ liệu giả trên máy cá nhân.
 
 ```bash
 cd labs/architecture/s0-crud
