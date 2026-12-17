@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "truoc": "node truoc.ts",
+    "sau": "node sau.ts",
+    "test": "node truoc.ts && node sau.ts"
+  }
+}

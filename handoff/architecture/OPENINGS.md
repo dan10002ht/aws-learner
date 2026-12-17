@@ -25,3 +25,8 @@
 | 20 | Hai tờ giấy nhớ trùng chữ trên tường | Khách yêu cầu huỷ và thu lỗi đủ ba lần cho cùng trạng thái gói nhưng lịch còn lại khác nhau |
 | 21 | Câu hỏi review trên kiểu đã có ba mươi trường | Kho in lại nhãn kỳ 2 đã thu khi gói đang nợ kỳ 3 |
 | 22 | Ba tên lạ trên màn chăm sóc khách | Trạng thái posted chưa giải thích được làm bộ đếm thu lỗi lên ba |
+| 26 | Xe sắp rời kho, chạy lại tác vụ vẫn thiếu hàng | Kỳ đã thu không có đơn, người trực chưa biết phải chạy lại việc nào |
+| 27 | Người mới tự nguyện viết lại màn danh sách cho thống nhất | Dựng lại sáu kỳ cho từng hàng admin dù năm trường hiển thị không đổi |
+| 32 | Bảng câu hỏi bảo mật trước khi mua | Chuỗi cà phê hỏi dùng chung bảng với ai và làm sao rút dữ liệu khi rời dịch vụ |
+| 34 | Bản sửa một dòng bị giữ ba ngày | Giao hàng chờ nhánh Thanh toán khi cùng phát hành trang tài khoản |
+| 35 | Đọc lại ADR sau mười tháng | Bảy file import database dù mọi lượt review đều đã đồng ý |
