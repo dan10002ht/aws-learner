@@ -40,3 +40,5 @@
 | 36 | Nhánh viết lại bốn tháng tới ngày gộp không ai dám bật | Kho lo một kỳ quá hạn sinh hai đơn, chạy bóng trước khi chuyển quyền ghi |
 | 29 | Đề nghị của giám đốc sau họp sự cố | Tách cả ba module trong quý tới để kho ngừng ghi đơn mà bên thu vẫn hoàn thành |
 | 30 | Câu JOIN cũ ngừng chạy sau ngày đổi database | Màn hỗ trợ cần trạng thái đơn cùng gói, người phụ trách xin quyền chỉ đọc bảng kho |
+| 37 | Chuyển thử mất ba đơn dù đã chép đủ | Kho đổi nguồn đọc khi cửa hàng vẫn bán, đếm theo kỳ đã thu |
+| 38 | Hội đồng hỏi bản tách có đáng không, mỗi người trả lời theo cảm giác | Cùng thử ngày hẹn, thời gian danh sách, luật huỷ và lỗi tạo đơn |

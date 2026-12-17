@@ -1,0 +1,7 @@
+{
+  "name": "arch-38-review",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": { "start": "node review.ts" }
+}
