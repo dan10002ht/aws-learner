@@ -1,0 +1,11 @@
+{
+  "name": "arch-33-web-queue-worker",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "truoc": "node do.ts inline",
+    "sau": "node do.ts queue",
+    "tai": "node do.ts burst"
+  }
+}

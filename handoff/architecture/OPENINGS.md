@@ -32,3 +32,4 @@
 | 35 | Đọc lại ADR sau mười tháng | Bảy file import database dù mọi lượt review đều đã đồng ý |
 | 23 | Đặt hai màn hình cạnh nhật ký thanh toán | Gói giảm 25% cho ba cách ghi số tiền, đổi sang hai túi để tìm lúc làm tròn |
 | 25 | Hai thao tác trong cùng một phút | Admin bỏ kỳ 1, khách bỏ kỳ 6 của cùng gói phải bấm lại dù yêu cầu giữ nguyên |
+| 33 | Phỏng vấn với ba ràng buộc | In nhãn cùng lúc xem gói, p95 20 ms, kho đợi hai phút và chỉ một tiến trình nền bổ sung |
