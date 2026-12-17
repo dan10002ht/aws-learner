@@ -1,0 +1,12 @@
+{
+  "name": "arch-32-tenant",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "truoc": "node --disable-warning=ExperimentalWarning truoc.ts",
+    "sau": "node --disable-warning=ExperimentalWarning sau.ts",
+    "xoa": "node --disable-warning=ExperimentalWarning xoa.ts",
+    "test": "node --disable-warning=ExperimentalWarning test.ts"
+  }
+}

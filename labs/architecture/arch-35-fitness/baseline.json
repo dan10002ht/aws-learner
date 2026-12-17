@@ -1,0 +1,5 @@
+[
+  "s1/jobs/charge.ts -> db.ts",
+  "s1/routes/admin.ts -> db.ts",
+  "s1/routes/subscriptions.ts -> db.ts"
+]
