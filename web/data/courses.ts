@@ -569,6 +569,21 @@ export const courses: Course[] = [
     prerequisites: ["ENGINEER"],
     accentColor: "#4f46e5",
     order: 23, status: "available", kind: "knowledge", category: "systems",
+  },  {
+    id: "ARCHITECTURE",
+    track: "core",
+    code: "ARCHITECTURE",
+    title: "Software Architecture — từ code tới quyết định kiến trúc",
+    shortTitle: "Software Architecture",
+    level: "Nền tảng",
+    description:
+      "Đi theo hướng software architect: biến yêu cầu thành kịch bản chất lượng đo được, đọc coupling, Clean Code và SOLID có giới hạn, layered/hexagonal/clean, DDD chiến lược và chiến thuật, modular monolith, khi nào tách service, contract, multi-tenant, fitness function, strangler fig, tách database, đánh giá và bảo vệ quyết định bằng ADR/RFC. Một app TypeScript đi qua sáu trạng thái từ CRUD tới service tách riêng; mọi output là output chạy thật.",
+    hint: "Dành cho dev backend đã biết TypeScript. Lab chạy Node 22 + node:sqlite, không cần cloud hay dependency.",
+    durationHours: 50,
+    passingScore: 0, examMinutes: 0, examQuestions: 0,
+    prerequisites: ["BACKEND"],
+    accentColor: "#7c3aed",
+    order: 12, status: "available", kind: "knowledge", category: "architecture",
   },
 ];
 
