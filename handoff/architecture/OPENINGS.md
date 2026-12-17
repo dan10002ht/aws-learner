@@ -36,3 +36,5 @@
 | 28 | Sau một năm, xem lại vì sao phải chạy cả bộ test thu tiền mỗi lần sửa luật kho | Delivery đọc bảng Billing, kho muốn đổi trạng thái mở đơn |
 | 39 | Ba nhóm cùng hỏi có nên dùng microservices trong một tuần | Trùng suất cuối, đổi giá kéo theo sửa kho, kết xuất ảnh làm chậm tra cứu |
 | 40 | Đề xuất đúng kỹ thuật bị bác sau cuộc họp mười phút | Tách Delivery để kho phát hành riêng nhưng chưa nói phải lùi việc gì và giảm chờ bao lâu |
+| 31 | Test xanh chiều thứ sáu, màn trắng sáng thứ hai | Delivery đổi tên trường, màn kho đọc được còn chăm sóc khách mất trạng thái |
+| 36 | Nhánh viết lại bốn tháng tới ngày gộp không ai dám bật | Kho lo một kỳ quá hạn sinh hai đơn, chạy bóng trước khi chuyển quyền ghi |

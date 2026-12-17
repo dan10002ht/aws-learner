@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"test":"node verify.ts before old && node verify.ts expand both && node verify.ts final new"}}
