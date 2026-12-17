@@ -34,3 +34,5 @@
 | 25 | Hai thao tác trong cùng một phút | Admin bỏ kỳ 1, khách bỏ kỳ 6 của cùng gói phải bấm lại dù yêu cầu giữ nguyên |
 | 33 | Phỏng vấn với ba ràng buộc | In nhãn cùng lúc xem gói, p95 20 ms, kho đợi hai phút và chỉ một tiến trình nền bổ sung |
 | 28 | Sau một năm, xem lại vì sao phải chạy cả bộ test thu tiền mỗi lần sửa luật kho | Delivery đọc bảng Billing, kho muốn đổi trạng thái mở đơn |
+| 39 | Ba nhóm cùng hỏi có nên dùng microservices trong một tuần | Trùng suất cuối, đổi giá kéo theo sửa kho, kết xuất ảnh làm chậm tra cứu |
+| 40 | Đề xuất đúng kỹ thuật bị bác sau cuộc họp mười phút | Tách Delivery để kho phát hành riêng nhưng chưa nói phải lùi việc gì và giảm chờ bao lâu |
