@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "goi": "node run.ts goi", "ky": "node run.ts ky", "test": "node --test *.test.ts" }
+}

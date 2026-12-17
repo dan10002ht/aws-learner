@@ -30,3 +30,5 @@
 | 32 | Bảng câu hỏi bảo mật trước khi mua | Chuỗi cà phê hỏi dùng chung bảng với ai và làm sao rút dữ liệu khi rời dịch vụ |
 | 34 | Bản sửa một dòng bị giữ ba ngày | Giao hàng chờ nhánh Thanh toán khi cùng phát hành trang tài khoản |
 | 35 | Đọc lại ADR sau mười tháng | Bảy file import database dù mọi lượt review đều đã đồng ý |
+| 23 | Đặt hai màn hình cạnh nhật ký thanh toán | Gói giảm 25% cho ba cách ghi số tiền, đổi sang hai túi để tìm lúc làm tròn |
+| 25 | Hai thao tác trong cùng một phút | Admin bỏ kỳ 1, khách bỏ kỳ 6 của cùng gói phải bấm lại dù yêu cầu giữ nguyên |

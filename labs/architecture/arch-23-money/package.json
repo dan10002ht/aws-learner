@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "truoc": "node compare.ts s2", "sau": "node compare.ts s3", "test": "node --test *.test.ts" }
+}
