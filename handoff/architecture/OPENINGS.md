@@ -23,3 +23,5 @@
 | 18 | Kéo đổi thứ tự hai dòng trong bảng tính | Năm khoản giảm đổi tổng dù từng công thức đúng, marketing muốn tự thêm dòng thứ sáu |
 | 19 | Ba người họp cùng nói “đơn tuần này” | Hỗ trợ đếm 120 lịch hẹn, kho còn 84 đơn cần đóng, lập trình viên đếm 96 kỳ đã thu |
 | 20 | Hai tờ giấy nhớ trùng chữ trên tường | Khách yêu cầu huỷ và thu lỗi đủ ba lần cho cùng trạng thái gói nhưng lịch còn lại khác nhau |
+| 21 | Câu hỏi review trên kiểu đã có ba mươi trường | Kho in lại nhãn kỳ 2 đã thu khi gói đang nợ kỳ 3 |
+| 22 | Ba tên lạ trên màn chăm sóc khách | Trạng thái posted chưa giải thích được làm bộ đếm thu lỗi lên ba |

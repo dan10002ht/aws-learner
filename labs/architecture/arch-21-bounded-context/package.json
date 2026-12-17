@@ -1,0 +1,1 @@
+{"name":"arch-21-bounded-context","private":true,"type":"module","engines":{"node":">=22.18"},"scripts":{"truoc":"node run.ts chung","sau":"node run.ts tach"}}
