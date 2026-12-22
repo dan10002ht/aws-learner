@@ -1,54 +1,64 @@
-# Bài 19
+# Báo cáo bài 19
+
+Phần chữ có 12881 ký tự sau khi bỏ SVG. Hai hình (bảng ba cách đếm, hai đường tới `status`) đã render bằng `rsvg-convert -b white` và xem PNG: chữ, khung, đường nối đủ.
+
+Thay đổi chính so với bản cũ: bỏ lab, lệnh, output, hộp đoán trước; mở bằng luật tiệm + cuộc họp 120/96/84; định nghĩa domain, subdomain, mô hình, ngôn ngữ chung ở 1.3; bảng subdomain khác bounded context ở 1.4; hình hai đường `status` vẽ lại bằng tên "Hàm bỏ kỳ / Hàm thu tiền" thay tên hàm lab; mục 4 là bảng năm kỳ, đổi chi tiết "Chi mua 2 túi"; bài tập phân loại subdomain có đủ giả thiết trong đề. Đổi vai "người hỗ trợ khách" thành "nhân viên chăm sóc khách" để không lẫn với "phần hỗ trợ" (supporting).
 
 ## Gate
 
-Chạy gate-arch.py, check-visuals.py, check-emoji.py trên riêng bài và git diff --check (exit 0, không in gì). Đã xem PNG của cả hai hình bằng rsvg-convert -b white. mr-pattern-scan origin/main thấy 0 file vì file mới chưa được Git theo dõi.
-
 ```text
-arch-19-subdomain-ngon-ngu-chung.md: 17603 ký tự, 2 svg, 3 nhãn -> PASS
+$ python3 handoff/architecture/gate-arch.py lessons/architecture/arch-19-subdomain-ngon-ngu-chung.md
+arch-19-subdomain-ngon-ngu-chung.md: 12881 ký tự, 2 svg -> PASS
+(exit 0)
+$ python3 handoff/architecture/tools/check-visuals.py lessons/architecture/arch-19-subdomain-ngon-ngu-chung.md
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 0, icon dùng 0
+(exit 0)
+$ python3 handoff/aws-hub/check-emoji.py lessons/architecture/arch-19-subdomain-ngon-ngu-chung.md
 OK: 1 file sạch emoji
+(exit 0)
+$ git diff --check
+(exit 0)
 ```
 
-## Lab
+## Thuật ngữ
 
-Node 22.23.4, npm run --silent truoc, sau. Chạy lại sau trên bản sao mktemp khi thay nghĩa cancelled bằng “Gói và mọi kỳ đều đã huỷ” rồi chép lại file gốc. Chỉ ghi stdout.
+Tính từ dòng tiêu đề, kể cả các dòng SVG.
 
-```text
-Tên riêng biệt trong bảng / code: 11 / 12
-Chỉ trong bảng: Order
-Chỉ trong code: Cycle, preparing
-Tên riêng biệt trong bảng / code: 12 / 12
-Chỉ trong bảng: không
-Chỉ trong code: không
---- Bản hỏng ---
-Tên riêng biệt trong bảng / code: 12 / 12
-Chỉ trong bảng: không
-Chỉ trong code: không
---- Khôi phục ---
-Tên riêng biệt trong bảng / code: 12 / 12
-Chỉ trong bảng: không
-Chỉ trong code: không
-| Đã huỷ | Với gói, chấm dứt đặt định kỳ. Với kỳ, loại kỳ đó khỏi lịch thu | Gói tạm dừng | cancelled |
-```
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| Gói đăng ký, kỳ | 7 | 7 |
+| Đơn giao | 11 | 11 |
+| In nhãn, bàn giao | 13 | 13 |
+| Ca thứ bảy | 17 | 17 |
+| Domain, subdomain | 39 | 39 |
+| Mô hình | 43 | 43 |
+| Ngôn ngữ chung | 45 | 45 |
+| DDD | 53 | 53 |
+| Bounded context | 55 | 57 |
+| Ngày rang | 79 | 79 |
+| Xếp lịch giao | 39 | 81 |
+| Cốt lõi / hỗ trợ / phổ thông | 81 | 85 |
+| DueCycle, dấu & | 96 | 104 |
+| active, past_due | 99 | 104 |
+| scheduled, skipped | 104 | 104 |
+| Phản ví dụ | 127 | 127 |
+| captured | 171 | 171 |
+| Thủ tục riêng, mô hình có hành vi | 204 | 204 |
 
-## Mệnh đề và nguồn
+## Còn phân vân
 
-| Mệnh đề | Trích nguyên văn | URL |
-|---|---|---|
-| Domain là lĩnh vực hoạt động | A sphere of knowledge, influence, or activity. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Dùng cùng ngôn ngữ trong code | Commit the team to exercising that language relentlessly in all communication within the team and in the code. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Ưu tiên phần lõi | Apply top talent to the core domain, and recruit accordingly. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Phần hỗ trợ | Supporting subdomains keep the business operational but don't differentiate it from competitors. | https://learn.microsoft.com/en-us/azure/architecture/microservices/model/domain-analysis |
-| Phần phổ thông | Generic subdomains represent problems that the industry already solved. | https://learn.microsoft.com/en-us/azure/architecture/microservices/model/domain-analysis |
-| Tách độ khó kỹ thuật | Is the current technical solution more complex than it needs to be to provide the current functionality? | https://github.com/ddd-crew/core-domain-charts |
+- Bài có hai khái niệm chính; gộp định nghĩa subdomain và ngôn ngữ chung vào một mục 1.3 để giữ 1.4 cho bảng subdomain/bounded context theo yêu cầu.
+- Bỏ bảng "mua hay tự viết" của bản cũ để vừa độ dài; ý còn lại trong ba đoạn cốt lõi/hỗ trợ/phổ thông và bài tập ở mục 4.
 
-s2-hexagonal/src/app/types.ts và status.ts có 3 kiểu và 9 giá trị. ports.ts và adapters/sqlite.ts xác nhận DueCycle nhận status của gói. subscriptions.ts chỉ huỷ kỳ scheduled theo yêu cầu khách.
+## Lượt sửa theo đọc thử (22/12)
 
-## Đề nghị cho OPENINGS.md
-
-| 19 | Ba người họp cùng nói “đơn tuần này” | Hỗ trợ đếm 120 lịch hẹn, kho còn 84 đơn cần đóng, lập trình viên đếm 96 kỳ đã thu |
-
-## Chỗ chưa chắc
-
-Số liệu cuộc họp và lợi thế theo mẻ rang là giả thiết. Script chỉ kiểm tên theo định dạng hai file, không chứng minh nghĩa hoặc độ đầy đủ của nghiệp vụ.
+- Đơn vị thống nhất theo ca: cuộc họp quyết ca thứ bảy cần mấy người, kho phải đóng hết túi còn lại của tuần trong ca đó; năng suất 30 túi/người/ca; 84 túi cần 3 người, lấy nhầm 96 thì gọi thừa người thứ tư.
+- Ví dụ `DueCycle` có hậu quả: người sửa sau thêm `if (cycle.status === "skipped") continue;`, điều kiện không bao giờ đúng, kỳ khách đã bỏ vẫn bị thu tiền (kèm ghi chú TypeScript chỉ bắt được nếu `status` khai báo kiểu union).
+- Cách sửa đổi thành `type DueCycle = { subscription: Subscription; number: number; price: number }`, vì không đổi tên được trường đến từ `Subscription &`.
+- Viết lại đoạn ngày rang (định nghĩa ngày rang, ai báo ai, tiệm dời kỳ và rang mẻ mới), tách câu dồn ở đoạn `&`, bỏ "bộ lập lịch nhân sự".
+- Thêm bước in nhãn vào luật ở 1.1, trước chỗ dùng "nhãn đã in".
+- Một tên cho subdomain: "xếp lịch giao".
+- Câu Ôn lại Bài 11 giải thích "thủ tục riêng" và "mô hình có hành vi" ngay trong đề.
+- Cắt hộp Suy luận đứng một mình.
+- "Ca" nghĩa tình huống đổi thành "tình huống"; "ca" chỉ còn nghĩa ca làm việc.
+- Để vừa độ dài: gộp hai đoạn ở 2.3, rút bài tập ở mục 4 còn một dòng mỗi subdomain (giả thiết trỏ về 2.1).

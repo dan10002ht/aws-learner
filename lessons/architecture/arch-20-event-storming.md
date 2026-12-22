@@ -1,200 +1,159 @@
 # Bài 20 — Event storming
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Trên tường có hai mẩu giấy nhớ cùng ghi “Đã huỷ gói”, cách nhau gần một sải tay. Nhân viên hỗ trợ dán tờ của mình ngay sau lúc khách gọi đến nhờ ngừng giao cà phê. Người phụ trách thu tiền lại dán tờ kia sau lần thứ ba ngân hàng từ chối thẻ. Cả hai đều mở được một gói đã huỷ để chứng minh, nhưng khi lật lịch các kỳ còn lại thì một người thấy đã huỷ, người kia vẫn thấy đang chờ. Bạn sẽ gỡ tờ nào xuống hay viết thêm gì để cả hai kể tiếp được câu chuyện?
+### 1.1 Tiệm cà phê và hai cách một gói bị huỷ
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**. Khách mua một gói, tiệm giao cà phê 6 lần, mỗi lần gọi là một **kỳ**. Một **tác vụ thu tiền** chạy tự động, bình thường mỗi ngày một lần: nó lấy danh sách các kỳ đã đến hạn và còn "chờ giao", rồi thu tiền từng kỳ qua **cổng thanh toán**, tức dịch vụ bên ngoài trừ tiền thẻ của khách (gọi tắt là cổng). Kho chỉ đóng túi cho kỳ đã thu được tiền.
 
-- A. Giữ một tờ vì cả hai gói có cùng giá trị ở cột trạng thái.
-- B. Giữ tờ của nhân viên hỗ trợ vì khách mới có quyền huỷ.
-- C. Giữ cả hai, ghi điều gì dẫn đến từng lần huỷ rồi hỏi sau đó còn được làm gì với kỳ kế tiếp.
+Một gói có thể bị huỷ theo hai đường, với các luật sau:
 
-## 2. Cơ chế
+- **Khách huỷ:** khách gọi lên xin ngừng. Gói chuyển sang đã huỷ, và mọi kỳ còn chờ giao cũng chuyển sang đã huỷ.
+- **Huỷ do thu lỗi** (thu lỗi nghĩa là ngân hàng từ chối thẻ): mỗi lần thu lỗi, gói chuyển sang đang nợ và tiệm gửi thư báo thu lỗi. Khi một gói thu lỗi tổng cộng 3 lần, gói bị huỷ và tiệm gửi thư báo huỷ thay cho thư báo thu lỗi.
 
-Chọn C. Hãy lấy hai gói còn một kỳ chưa tới hạn, mỗi gói đi qua một đường huỷ. Nhờ người phụ trách mỗi đường chỉ xem kỳ đó còn hiện thế nào hôm sau. Giữ cả hai đường nếu câu trả lời khác nhau.
+Luật thứ hai không nói gì về các kỳ còn chờ giao. Chỗ thiếu này là đầu mối của bài.
 
-Event storming là một buổi làm việc trong đó những người hiểu các phần khác nhau của nghiệp vụ cùng dựng lại điều đã xảy ra trên một mặt bảng đủ rộng để tìm ra chỗ họ hiểu khác nhau. Alberto Brandolini khởi xướng cách làm này năm 2013. Phát giấy nhớ và bút cho từng người.
+### 1.2 Hai tờ giấy cùng ghi "Đã huỷ gói"
 
-**Khi cần tìm chỗ chia trách nhiệm trong một quy trình, hãy xếp những việc đã xảy ra theo thời gian, giữ lại các chỗ lời kể mâu thuẫn và kiểm tra ai được quyết định bước tiếp theo ở mỗi bên.**
+Tiệm họp để tìm vì sao kho vẫn đóng túi cho vài gói đã huỷ. Mỗi người dán lên tường một tờ giấy nhớ ghi việc mình thấy.
 
-> **Nguồn.** [Trang chính thức](https://www.eventstorming.com/) giới thiệu nhiều cách tổ chức theo mục đích. [Giới thiệu tác giả](https://www.eventstorming.com/book/) ghi mốc 2013. Trong [bài viết gốc](https://ziobrando.blogspot.com/2013/11/introducing-event-storming.html), Brandolini lưu ý cách ông tổ chức đã thay đổi kể từ lần mô tả đầu tiên.
+1. Nhân viên chăm sóc khách dán "Đã huỷ gói" ngay sau lúc khách gọi lên xin ngừng.
+2. Người thu tiền dán một tờ "Đã huỷ gói" khác, ngay sau lần thu lỗi thứ ba.
+3. Người kho mở hai gói đó ra xem. Gói thứ nhất có các kỳ còn lại đã huỷ. Gói thứ hai đã huỷ, nhưng các kỳ còn lại vẫn "chờ giao", và kỳ 4 của nó còn được thu tiền thành công ngay sau lúc huỷ. Kỳ đã thu tiền thì kho đóng túi, nên một gói đã huỷ vẫn có túi lên xe.
 
-### 2.1 Viết gì lên tờ giấy đầu tiên?
+Hai tờ ghi cùng một chữ, nhưng hậu quả cho kho khác nhau. Gộp chúng vì "trùng nhau" là mất đúng câu hỏi cần hỏi.
 
-Sự kiện là một việc đã xảy ra mà người làm nghiệp vụ quan tâm. Viết nó ở thì quá khứ, với chủ thể và kết quả cụ thể, chẳng hạn “Ngân hàng đã từ chối lần thu kỳ 3”. Người trực có thể dựa vào câu ấy để hỏi có cần gọi khách đổi thẻ. Còn “đã cập nhật bảng gói” cũng là chuyện đã xảy ra nhưng người trực chưa biết nên chúc mừng khách đã trả tiền hay hỏi về thẻ bị từ chối.
+### 1.3 Event storming là gì
 
-Đặt cạnh sự kiện một tờ “Huỷ gói”. Đây là lệnh, tức yêu cầu làm một việc mà bên nhận có thể chấp nhận hoặc từ chối. Nếu khách gọi nhầm mã gói, ta vẫn có lời yêu cầu nhưng chưa thể ghi “Đã huỷ gói”. Khi trên bảng tờ nào cũng bắt đầu bằng động từ như “thu”, “gửi”, “tạo”, hãy thử hỏi việc nào đã thành công và việc nào mới có người yêu cầu.
+**Event storming là một buổi làm việc trong đó những người hiểu các phần khác nhau của nghiệp vụ cùng dán lên tường những việc đã xảy ra, xếp theo thời gian, để tìm chỗ họ hiểu khác nhau.** Cách làm này do Alberto Brandolini đưa ra năm 2013.
 
-Người thực hiện là người đưa ra lệnh, được ghi theo vai trò. Khách nhờ nhân viên thao tác hộ thì ghi cả người đề nghị và người bấm nút nếu quyền của họ khác nhau. Có thể lúc khách tự bấm, hệ thống đã khoá nút, trong khi nhân viên vẫn được thao tác. Gộp họ thành “người dùng” sẽ giấu mất câu hỏi về quyền.
+Hình dung như dựng lại một vụ việc: mỗi nhân chứng kể phần mình thấy, cả nhóm ghép thành một dòng thời gian, và chỗ hai lời kể không khớp là chỗ đáng hỏi nhất.
 
-Chính sách là quy tắc cho biết khi có một sự kiện, trong điều kiện nào ta sẽ yêu cầu làm tiếp việc gì. Thử đọc thành câu “khi thu lỗi, nếu đã đủ ba lần thì huỷ gói”. Gạch chân chữ “lần”. Ba lần thử trên cùng một kỳ và ba kỳ khác nhau cùng bị từ chối có được tính như nhau không? Ai có quyền đổi cách đếm ấy?
+Một buổi thường đi qua năm bước:
 
-Hệ thống ngoài là thành phần nằm ngoài phần việc đang khảo sát mà nhóm phải nhờ làm việc hoặc chờ trả lời. Với cửa hàng, cổng thanh toán thuộc loại này. Đặt nó cạnh kết quả thu để người kể phân biệt được “cổng đã thu” với “cửa hàng đã ghi nhận tiền”.
+1. Mỗi người dán tự do các **sự kiện**: việc đã xảy ra mà nghiệp vụ quan tâm, viết ở thì quá khứ, như "Thu kỳ 3 đã lỗi".
+2. Chọn một gói cụ thể, nhờ một người kể từ trái sang phải. Dời giấy cho đúng thứ tự thời gian.
+3. Đi ngược từ mỗi sự kiện, hỏi ai hay cái gì đã gây ra nó, rồi dán thêm các loại giấy giải thích ở bảng dưới.
+4. Chỗ nào còn bất đồng hoặc thiếu dữ kiện thì dán một **điểm nóng**, viết thành câu hỏi kiểm được.
+5. Nhìn cả bức tường, khoanh lại từng cụm giấy cùng trả lời một câu hỏi và do cùng một nhóm người giải thích, ví dụ cụm "thu tiền" và cụm "đóng túi". Đường khoanh giữa hai cụm là **ranh giới ứng viên**: một đường chia tạm, để thử xem hai cụm có giao được cho hai bên chịu trách nhiệm riêng không.
 
-Điểm nóng là chỗ còn bất đồng, thiếu dữ kiện hoặc có nguy cơ làm sai cần người trả lời. Viết thành câu hỏi kiểm được, chẳng hạn “sau lần lỗi thứ ba, kỳ đã nằm trong danh sách thu sáng nay có bị dừng không?”. Ghi thêm người có thể trả lời và một ví dụ họ có thể mở ra xem. Tờ “thanh toán có vấn đề” thường bị bỏ lại trên tường vì không ai biết phải tìm gì.
+| Loại giấy | Màu | Là gì | Ví dụ |
+|---|---|---|---|
+| Sự kiện | Cam | Việc đã xảy ra, thì quá khứ | Đã huỷ gói |
+| Lệnh | Xanh dương | Yêu cầu làm một việc, có thể bị từ chối | Huỷ gói |
+| Người thực hiện | Vàng | Vai trò đưa ra lệnh | Khách, nhân viên chăm sóc khách |
+| Chính sách | Tím | Luật "khi có sự kiện X thì làm Y" | Khi thu lỗi đủ 3 lần thì huỷ gói |
+| Hệ thống ngoài | Hồng | Bên ngoài mà tiệm phải nhờ hoặc chờ | Cổng thanh toán |
+| Điểm nóng | Đỏ | Câu hỏi còn mở, kèm người trả lời được | Kỳ còn chờ giao có bị huỷ theo không? |
 
-Màu dưới đây là quy ước của buổi thực hành. Viết cả tên loại giấy để người đọc bản chụp đen trắng vẫn lần được câu chuyện. Lúc bắt đầu chỉ phát giấy sự kiện. Khi câu chuyện đã có thứ tự mới thêm những tờ giải thích vì sao.
+Màu chỉ là quy ước, nên luôn viết thêm tên loại lên giấy.
 
-| Giấy | Màu | Ví dụ viết trên giấy |
-|---|---|---|
-| Sự kiện | Cam | Khách đã yêu cầu ngừng giao |
-| Lệnh | Xanh dương | Huỷ gói |
-| Người thực hiện | Vàng | Nhân viên hỗ trợ |
-| Chính sách | Tím | Khi thu lỗi đủ ba lần thì huỷ |
-| Hệ thống ngoài | Hồng | Cổng thanh toán |
-| Điểm nóng | Đỏ | Kỳ chờ giao có bị huỷ theo không? |
+### 1.4 Sự kiện khác lệnh thế nào
 
-Đọc hình từ trên xuống theo từng cột. Tờ cam ở cuối cùng ghi một kết quả trên gói. Chỗ trống cần hỏi tiếp nằm ngay dưới mỗi tờ ấy, nơi người kho chờ biết số phận của kỳ tiếp theo.
+Hai loại này hay bị viết lẫn vì cùng nói về một việc.
 
-<svg viewBox="0 0 360 254" role="img" aria-labelledby="arch20-a-t arch20-a-d" style="width:100%;max-width:360px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch20-a-t">Hai đường tới quyết định huỷ</title><desc id="arch20-a-d">Đọc từ trên xuống. Bên trái khách yêu cầu huỷ. Bên phải lỗi lần ba kích hoạt quy tắc huỷ.</desc>
+| Lệnh | Sự kiện |
+|---|---|
+| Một yêu cầu, chưa chắc thành: "Huỷ gói" | Một việc đã xong: "Đã huỷ gói" |
+| Có thể bị từ chối, ví dụ khách đọc nhầm mã gói | Không bị từ chối, vì nó đã xảy ra |
+| Gắn với người hoặc chính sách gửi ra | Là thứ người khác dựa vào để làm bước tiếp theo |
+
+### 1.5 Câu hỏi của bài này
+
+Làm sao biến một bức tường đầy giấy thành câu trả lời cho kho: gói huỷ do thu lỗi thì kỳ tới có đóng túi không, và ai quyết? Đường khoanh trên tường nói được gì, và chưa nói được gì, về việc chia phần mềm?
+
+## 2. Ý chính
+
+**Xếp các việc đã xảy ra theo thời gian rồi đi ngược hỏi ai quyết định từng việc: chỗ hai lời kể vênh nhau là chỗ phải hỏi, còn chỗ quyền quyết định đổi tay là ứng viên cho một ranh giới.**
+
+### 2.1 Viết sự kiện cho đúng và giữ cả hai tờ huỷ
+
+Một sự kiện tốt có chủ thể và kết quả cụ thể. "Thu kỳ 3 đã lỗi" giúp người trực biết cần gọi khách đổi thẻ. "Đã cập nhật bảng gói" cũng là việc đã xảy ra, nhưng không ai biết nên chúc mừng khách hay hỏi về thẻ.
+
+Với hai tờ "Đã huỷ gói" ở 1.2, đừng gộp. Đi ngược từ mỗi tờ, dán thêm thứ đã gây ra nó, rồi dán điều xảy ra với các kỳ còn lại. Hình dưới là kết quả, được xoay dọc cho vừa trang: thời gian chạy từ trên xuống, thay cho từ trái sang phải như trên tường.
+
+<svg viewBox="0 0 480 322" role="img" aria-labelledby="arch20-a-t arch20-a-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
+<title id="arch20-a-t">Hai đường dẫn tới Đã huỷ gói</title><desc id="arch20-a-d">Cột trái: khách gửi lệnh huỷ gói, gói huỷ, kỳ còn lại huỷ theo. Cột phải: thu lỗi lần 3, chính sách huỷ, gói huỷ, điểm nóng về kỳ còn lại.</desc>
 <g fill="currentColor" font-family="sans-serif" font-size="14" text-anchor="middle">
-<text x="91" y="19">Khách chủ động</text><text x="269" y="19">Thu tự động</text><path d="M91 153V178M269 79V104M269 153V178M180 5V245" stroke="currentColor" fill="none"/>
-<rect x="10" y="107" width="162" height="46" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="91" y="135">Lệnh · Huỷ gói</text>
-<rect x="10" y="181" width="162" height="46" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="91" y="209">Sự kiện · Đã huỷ</text>
-<rect x="188" y="33" width="162" height="46" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="269" y="61">Sự kiện · Lỗi lần 3</text>
-<rect x="188" y="107" width="162" height="46" rx="5" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="269" y="135">Luật · Đủ 3 thì huỷ</text>
-<rect x="188" y="181" width="162" height="46" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="269" y="209">Sự kiện · Đã huỷ</text><path d="M85 172l6 6 6 -6M263 98l6 6 6 -6M263 172l6 6 6 -6" stroke="currentColor" fill="none"/>
+<text x="120" y="20">Khách huỷ</text><text x="360" y="20">Huỷ do thu lỗi</text>
+<path d="M240 6V316" stroke="currentColor" stroke-dasharray="4 5" fill="none"/>
+<path d="M120 79V104M120 153V178M120 227V252M360 79V104M360 153V178M360 227V252" stroke="currentColor" fill="none"/>
+<path d="M114 98l6 6 6 -6M114 172l6 6 6 -6M114 246l6 6 6 -6M354 98l6 6 6 -6M354 172l6 6 6 -6M354 246l6 6 6 -6" stroke="currentColor" fill="none"/>
+<rect x="10" y="33" width="220" height="46" rx="5" fill="#fde047" fill-opacity="0.5" stroke="currentColor"/><text x="120" y="61">Người · Khách</text>
+<rect x="10" y="107" width="220" height="46" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="120" y="135">Lệnh · Huỷ gói</text>
+<rect x="10" y="181" width="220" height="46" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="120" y="209">Sự kiện · Đã huỷ gói</text>
+<rect x="10" y="255" width="220" height="46" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="120" y="283">Sự kiện · Đã huỷ kỳ còn lại</text>
+<rect x="250" y="33" width="220" height="46" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="360" y="61">Sự kiện · Thu lỗi lần 3</text>
+<rect x="250" y="107" width="220" height="46" rx="5" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="360" y="135">Chính sách · Đủ 3 lần thì huỷ</text>
+<rect x="250" y="181" width="220" height="46" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="360" y="209">Sự kiện · Đã huỷ gói</text>
+<rect x="250" y="255" width="220" height="46" rx="5" fill="#ef4444" fill-opacity="0.18" stroke="currentColor"/><text x="360" y="283">Điểm nóng · Kỳ còn lại?</text>
 </g>
 </svg>
 
-### 2.2 Dẫn một buổi từ tường trống tới chỗ định chia việc
+Cột phải kết thúc bằng một điểm nóng, vì luật "đủ 3 lần thì huỷ" không nói gì về kỳ còn chờ giao. Viết nó thành câu hỏi kiểm được, kèm người trả lời được (chủ tiệm) và một gói cụ thể để mở ra xem.
 
-Chọn một câu hỏi có điểm dừng. “Khi thẻ bị từ chối, đến lúc nào cửa hàng ngừng đòi tiền và kho biết ngừng giao?” đủ để mời người thu tiền, người hỗ trợ, người làm kho và người viết tác vụ thu. Nếu chỉ mời trưởng nhóm, có thể không ai biết ca tối vẫn dùng một danh sách in từ đầu ngày. Dành một góc riêng cho những chuyện như khách đổi địa chỉ để còn quay lại sau.
+> **Nguồn.** [Trang chính thức](https://www.eventstorming.com/) và [trang sách](https://www.eventstorming.com/book/) (mốc 2013). Trong [bài viết gốc](https://ziobrando.blogspot.com/2013/11/introducing-event-storming.html), Brandolini lưu ý cách tổ chức đã đổi so với lần mô tả đầu.
 
-Cho mọi người dán tự do, mỗi tờ một việc họ đã thấy. Đừng đứng cầm bút chép lại lời từng người, vì lúc đó cả phòng phải chờ bạn và mọi từ đều qua cách hiểu của bạn. Hai tờ trùng nhau cứ để nguyên. Hỏi người ít nói nhất xem chuyện gì xảy ra ngay trước lúc họ nhận việc, vì người kể từ đầu thường dừng ở bước bàn giao.
+### 2.2 Từ bức tường tới ranh giới ứng viên
 
-Khi tường đã có giấy, chọn một gói cụ thể và mời một người đi từ trái qua phải kể lại theo thời gian. Dời giấy theo lời kể, đặt việc có thể diễn ra song song ở hai hàng. Nếu chưa biết thư tới trước hay sau lúc kho in phiếu, đừng dùng khoảng cách trên tường để khẳng định thứ tự. Vẽ hai nhánh cho hai tình huống khác nhau. Khách tự huỷ và hệ thống tự huỷ không nhất thiết xảy ra nối tiếp trên cùng một gói.
+Khi dòng thời gian đã đủ, tìm chỗ một chữ đổi nghĩa. Người thu tiền nói "xong" khi cổng xác nhận đã thu. Người kho nói "xong" khi túi đã bàn giao cho bên vận chuyển. Giữa hai chữ "xong" có một **chỗ nối**: kết quả của bên thu tiền trở thành đầu vào của kho.
 
-Bây giờ đi ngược. Từ tờ “Đã huỷ gói”, hỏi ai yêu cầu, dựa vào đâu và có khi nào không được huỷ. Thêm lệnh, người, chính sách và hệ thống ngoài đúng nơi cần giải thích. Nếu kế toán bảo hết nợ mới được huỷ còn nhân viên đưa ra gói đang nợ đã huỷ, giữ ví dụ đó cạnh một điểm nóng. Đừng để cả phòng bỏ nửa buổi tranh luận về một câu có thể kiểm bằng một phiếu.
+Ở chỗ nối, kiểm ba dấu hiệu bằng một tình huống ngoại lệ. Mỗi ngày đến một giờ cố định, kho **chốt danh sách**, tức in danh sách các túi phải đóng trong ngày; kỳ nào thu xong sau giờ đó thì thường để hôm sau. Tình huống: cổng báo đã thu kỳ 2 của một gói lúc 15:05, năm phút sau giờ chốt.
 
-#### ⏸ Dừng lại — đoán trước
-
-Người thu tiền nói “xong” khi cổng xác nhận. Kho nói “xong” khi đã bàn giao túi. Cả hai đang dùng một màn. Bạn kiểm gì trước khi vẽ đường chia?
-
-- A. Màn ấy đang đọc mấy bảng để chia theo số bảng.
-- B. Ai xử lý khi đã thu mà kho chưa có phiếu và hai bên chốt việc vào những lúc nào.
-- C. Hai người có ngồi khác tầng không để tách theo phòng.
-
-Chọn B. Ranh giới ứng viên là đường chia tạm giữa hai nhóm quyết định mà ta muốn thử xem có thể giao cho hai phía chịu trách nhiệm riêng hay không. Khoanh các tờ thường được giải thích cùng nhau, viết câu hỏi chính của mỗi cụm lên trên rồi đánh dấu chỗ kết quả của cụm này trở thành đầu vào của cụm kia.
-
-Ở cửa hàng, một phía hỏi đã thu đủ cho kỳ nào, phía kia hỏi phải đóng mấy túi vào ca nào. Cụm từ “đã xong” đổi nghĩa. Người có thể quyết định thu lại khác người có thể cho in phiếu. Nhịp làm việc cũng đổi nếu cổng trả lời từng lần còn kho gom phiếu theo ca. Kiểm cả ba dấu hiệu bằng một ca ngoại lệ, chẳng hạn cổng báo tiền về ngay sau giờ kho chốt.
-
-| Hỏi tại chỗ định chia | Nghiêng về tách trách nhiệm | Nghiêng về giữ chung |
+| Hỏi tại chỗ định chia | Nghiêng về tách | Nghiêng về giữ chung |
 |---|---|---|
-| Cùng một từ có đòi hai bằng chứng khác nhau? | Một bên cần mã thu, một bên cần chữ ký nhận | Hai bên cùng kiểm một phiếu, chỉ gọi khác tên |
-| Ai được xử lý ngoại lệ? | Hai người có thể quyết định riêng và bàn giao kết quả | Cùng một người phải xét đủ hai vế mới được quyết |
-| Một bên có thể chờ bên kia tới ca sau? | Có cách giữ việc chờ và người nhận xử lý khi trễ | Hai kết quả phải cùng có trước lúc hứa với khách |
+| Chữ "xong" của kỳ 2 cần mấy bằng chứng? | Hai: thu tiền cần mã giao dịch của cổng, kho cần túi đã bàn giao cho bên vận chuyển | Một: cả hai chỉ cần biết cổng đã thu |
+| Ai quyết kỳ 2 đóng hôm nay hay hôm sau? | Người kho quyết một mình, bên thu tiền chỉ báo đã thu | Phải hỏi cả người thu tiền lẫn người kho |
+| Kỳ 2 chờ tới hôm sau được không? | Được, miễn có người theo dõi các kỳ đang chờ | Không, vì tiệm đã hứa giao trong ngày lúc thu tiền |
 
-> **Suy luận.** Bảng này dùng để chọn chỗ hỏi sâu hơn. Nếu kho được phép đợi nhưng cửa hàng phải giữ đủ hạt ngay lúc thu, hãy tách câu hỏi giữ hàng ra khỏi chuyện in phiếu theo ca. Một đường bút trên tường chưa đủ để quyết định tách dịch vụ.
+> **Suy luận.** Bảng chỉ chọn chỗ cần hỏi sâu hơn. Một đường khoanh trên tường chưa đủ để tách thành hai chương trình; Bài 21 bàn ranh giới trong phần mềm.
 
-Trước khi tan buổi, cho một người ở phía nhận kể lại ca ngoại lệ. Người ấy phải chỉ được họ nhận thông tin gì, từ ai, lúc nào thì coi là trễ và báo ai nếu thiếu. Ghi câu hỏi chưa chốt cùng tên người sẽ tìm bằng chứng, giữ riêng bản hiện trạng và bản mọi người muốn sửa.
+### 2.3 Không gom được mọi người thì bắt đầu từ đâu
 
-### 2.3 Không gom được mọi người thì bắt đầu ở đâu?
-
-Dựng bản nháp từ một mã gói và một khoảng thời gian. Đọc code để liệt kê những đường có thể chạy. Tìm nhật ký chạy (log) để biết đường nào có dấu vết trong lần đó. Đọc phiếu hỗ trợ (ticket) để biết khách nhìn thấy gì và mong đợi điều gì. Ghi nguồn nhỏ bên cạnh mỗi tờ. Một nhánh trong code chỉ chứng minh chương trình có thể đi qua đó. Một phiếu “tôi nhận hai thư” chưa nói được có hai lần huỷ.
-
-Thử xếp riêng ba câu “tác vụ đã yêu cầu gửi”, “dịch vụ thư đã nhận” và “khách đã đọc”. Nếu chỉ có log của tác vụ, đánh dấu hai câu cuối là chưa biết. Khi gặp người hỗ trợ, đưa họ đúng đoạn bảng này và hỏi “chị có thể chỉ hai thư của cùng gói, cùng ngày, cả tiêu đề lẫn giờ nhận không?”. Cuộc trao đổi ngắn có mục tiêu cụ thể hơn nhờ họ duyệt cả sơ đồ.
-
-Làm một mình dễ bỏ sót việc thủ công và lý do một ngoại lệ được cho phép. Code còn có thể chứa chính lỗi cần tìm. Giữ câu “phần mềm đã làm gì” riêng với câu “cửa hàng muốn làm gì” cho đến khi người có quyền quyết định xác nhận. Nếu chưa gặp được họ, kết thúc bằng danh sách câu hỏi và ca chạy lại được.
+Một người vẫn dựng được bản nháp cho một gói: code cho biết chương trình **có thể** đi đường nào, nhật ký chạy (log) cho biết lần đó nó **đã** đi đường nào, thư khách gửi cho biết khách thấy gì. Nhưng code có thể chứa chính lỗi cần tìm, nên giữ riêng "phần mềm đã làm gì" với "tiệm muốn làm gì" cho tới khi người có quyền quyết định xác nhận.
 
 ## 3. Con số và một phép tính thử
 
-Hãy thử dán trước khi đọc kết quả. Một khách mở gói tuần ngày 01/01/2026, sáu kỳ cách nhau bảy ngày. Từ đầu tháng chưa có lần chạy thu nào. Thẻ luôn bị từ chối. Tác vụ chỉ chạy một lần vào ngày 15 hoặc ngày 22, mỗi ca bắt đầu bằng gói mới. Luật được kể là thu lỗi lần thứ ba thì huỷ. Với mỗi ngày, ghi số lần thử, lúc gói chuyển trạng thái, số thư báo huỷ và trạng thái các kỳ còn lại.
+Mục này trả lời câu hỏi ở 1.2: vì sao gói đã huỷ vẫn có túi lên xe. Lấy một gói giao hằng tuần bắt đầu ngày 01/01/2026, nên kỳ 1 đến kỳ 4 đến hạn vào các ngày 1, 8, 15, 22. Giả sử tác vụ thu tiền bị tắt từ đầu tháng và chỉ được bật lại một lần. Xét hai tình huống, mỗi tình huống là một gói riêng như trên: tình huống A bật lại ngày 15, tình huống B bật lại ngày 22.
 
-Ngày đến hạn của kỳ thứ tư là ngày 1 + 3 × 7 = ngày 22. Vì truy vấn lấy cả ngày đang xét, ngày 15 có ba kỳ đến hạn, ngày 22 có bốn. Nếu “huỷ” đồng nghĩa với dừng mọi lần thử tiếp theo, cả hai ca phải dừng ở lần thứ ba. Giữ dự đoán của bạn rồi mở số đo.
+Tác vụ này đọc danh sách kỳ đến hạn **một lần** lúc bắt đầu, kèm trạng thái gói lúc đó, rồi thu lần lượt từng kỳ trong danh sách. Ngày 15 danh sách có 3 kỳ, ngày 22 có 4 kỳ (ngày 1 + 3 × 7 = 22). Thẻ lỗi ở kỳ 1 đến kỳ 3. Dòng cuối của bảng xét thêm trường hợp khách nạp tiền vào thẻ ngay trước lần thu kỳ 4.
 
-<details>
-<summary>So hai lần chạy trên cùng phiên bản code</summary>
-
-| Quan sát trong một lần chạy | Trước, ngày 15 | Sau, ngày 22 |
+| Quan sát trong một lần chạy | Tình huống A, ngày 15 | Tình huống B, ngày 22 |
 |---|---:|---:|
-| Kỳ đến hạn khi bắt đầu | 3 | 4 |
-| Kỳ được ghi thu lỗi | 3 | 4 |
-| Lần chuyển từ chưa huỷ sang đã huỷ | 1 | 1 |
-| Thư báo huỷ trong hộp thư giả | 1 | 2 |
-| Khoản thu thành công tại cổng giả | 0 | 0 |
+| Kỳ trong danh sách | 3 | 4 |
+| Lần thu (kỳ 1 đến 3 lỗi) | 3 | 4 |
+| Lần thu sau khi gói đã huỷ | 0 | 1 |
+| Thư báo huỷ gửi đi | 1 | 2 |
+| Kỳ còn chờ giao sau lần chạy | 3 | 2 |
+| Túi đóng sai, nếu lần thu kỳ 4 thành công | 0 | 1 |
 
-Ngày 22 có 4 − 3 = 1 lần thử sau khi gói đã chuyển sang huỷ. Có hai lần ghi giá trị `cancelled` nhưng lần thứ hai đi từ `cancelled` tới chính nó. Nếu đếm số thư để tính số gói vừa mất, riêng gói này đã bị tính thừa một lần.
+Ở tình huống B, kỳ 4 vẫn được thu vì danh sách đọc từ đầu còn ghi gói đang hoạt động. Nếu thẻ vẫn lỗi, lần lỗi thứ tư lại thoả "đủ 3 lần", nên gói bị huỷ lần nữa và khách nhận thư huỷ thứ hai. Nếu khách vừa nạp tiền, lần thu thành công, kỳ 4 thành "đã thu" và kho đóng 1 túi cho một gói đã huỷ: đó là chuyện ở 1.2.
 
-</details>
+> **Chưa đo.** Đây là phép đếm trên một gói giả định. Chưa đo số gói thật có từ 4 kỳ quá hạn trở lên trong một lần chạy.
 
-## 4. Thực hành
+## 4. Mô hình hoá từng bước
 
-Dùng Node.js từ 22.18. Lab gọi trực tiếp code `s0-crud` với SQLite trong bộ nhớ, cổng và hộp thư giả. Không cần cài thư viện. Từ gốc repo, chạy ca ngày 15. Các khối kết quả chỉ chép đầu ra chuẩn, Node có thể in thêm cảnh báo SQLite.
+Dán tình huống B (thẻ lỗi cả bốn lần) lên tường, mỗi bước một tờ, theo đúng thứ tự xảy ra:
 
-```bash
-cd labs/architecture/arch-20-event-storming
-npm run --silent truoc
-```
+| Bước | Tờ dán | Loại | Gói sau bước này | Thư gửi |
+|---:|---|---|---|---|
+| 1 | Thu kỳ 1 đã lỗi | Sự kiện | đang nợ | báo thu lỗi |
+| 2 | Thu kỳ 2 đã lỗi | Sự kiện | đang nợ | báo thu lỗi |
+| 3 | Thu kỳ 3 đã lỗi | Sự kiện | đang nợ | |
+| 4 | Đủ 3 lần thì huỷ | Chính sách | | |
+| 5 | Đã huỷ gói | Sự kiện | đã huỷ | báo huỷ |
+| 6 | Kỳ 4 đã nằm sẵn trong danh sách, ai dừng nó? | Điểm nóng | | |
+| 7 | Thu kỳ 4 đã lỗi | Sự kiện | đã huỷ | báo huỷ lần hai |
 
-```text
-Kỳ 1 thu lỗi | past_due | Thu tiền không thành công
-Kỳ 2 thu lỗi | past_due | Thu tiền không thành công
-Kỳ 3 thu lỗi | cancelled | Đã huỷ vì không thu được tiền
-Gói: cancelled | lỗi: 3 | charges: 0 | outbox: 3
-Kỳ: failed failed failed scheduled scheduled scheduled
-```
+Điểm nóng ở bước 6 chỉ hiện ra khi các tờ xếp đúng thứ tự. Nhìn mỗi kết quả cuối, gói đã huỷ, thì không thấy một lần thu xảy ra **sau** khi huỷ.
 
-Mở `trace.ts`. Sau khi tạo gói, chương trình xoá thư chào khỏi mảng `outbox` để chỉ đếm thư của tác vụ. Hai trigger, tức đoạn SQL tự chạy khi một dòng đổi, ghi số kỳ vừa lỗi và trạng thái gói sau lần ghi kế tiếp vào bảng tạm. Lab ghép các dòng này với thư theo thứ tự vì chỉ có một gói và vòng lặp chờ gửi xong từng thư. Mảng `charges` ở `../s0-crud/src/gateway.ts` chỉ nhận khoản thành công. Số 0 ở đó không đếm số lần thử.
-
-Đọc `../s0-crud/src/jobs/charge.ts`. Tìm lúc danh sách được lấy so với lúc bắt đầu vòng lặp.
-
-```ts
-  const rows = db.prepare(`
-    SELECT c.number, c.status AS cycle_status, s.*, p.price
-    FROM cycles c JOIN subscriptions s ON s.id = c.subscription_id JOIN plans p ON p.id = s.plan_id
-    WHERE c.status IN ('scheduled', 'failed') AND c.due_date <= ? ORDER BY s.id, c.number
-  `).all(today) as any[];
-  for (const r of rows) {
-    if (r.status !== "active" && r.status !== "past_due") continue;
-```
-
-Chạy lại từ đầu với ngày 22, rồi đặt từng thư ngay dưới sự kiện bạn nghĩ đã khiến nó được gửi.
-
-```bash
-npm run --silent sau
-```
-
-```text
-Kỳ 1 thu lỗi | past_due | Thu tiền không thành công
-Kỳ 2 thu lỗi | past_due | Thu tiền không thành công
-Kỳ 3 thu lỗi | cancelled | Đã huỷ vì không thu được tiền
-Kỳ 4 thu lỗi | cancelled | Đã huỷ vì không thu được tiền
-Gói: cancelled | lỗi: 4 | charges: 0 | outbox: 4
-Kỳ: failed failed failed failed scheduled scheduled
-```
-
-<details>
-<summary>So với bản dán mẫu sau khi đã đặt đủ bốn thư</summary>
-
-Dán bốn tờ cam “Thu kỳ 1 đã bị từ chối” tới “Thu kỳ 4 đã bị từ chối”. Sau hai tờ đầu đặt hai thư báo lỗi, mỗi lần một thư. Ngay sau tờ thứ ba đặt chính sách đủ ba lần thì huỷ, sự kiện “Gói đã chuyển sang huỷ” và thư báo huỷ đầu tiên. Sau tờ thứ tư chỉ thêm thư báo huỷ thứ hai. Dán điểm nóng giữa thư huỷ đầu và lần thử thứ tư. Ai phải dừng các kỳ đã chọn sẵn?
-
-`rows` đã chứa bốn dòng mang trạng thái gói lúc đầu. Ở lượt thứ tư, `r.status` vẫn là `active`. Trong khi đó code đọc lại `failed_count` từ database, cộng một thành bốn và lại đi vào nhánh `failed >= 3`. Hỏi thêm người kho vì sao kỳ 5 và 6 còn `scheduled`. Khách tự huỷ trong `routes/subscriptions.ts` có bước đổi cả các kỳ đang chờ, còn nhánh này thiếu bước đó.
-
-</details>
-
-Thử điểm nóng thứ hai. Đổi sang thẻ thu được, chỉ cho kỳ 1 đến hạn. Đặt một tờ “Cổng đã thu” và một tờ “Kỳ đã được ghi trả tiền”. Trước khi chạy, thử tách hai tờ bằng một lỗi ghi rồi dự đoán số khoản thu khi chạy lại.
-
-```bash
-npm run --silent thu
-```
-
-```text
-Gói: active | lỗi: 0 | charges: 1 | outbox: 0
-Kỳ: scheduled scheduled scheduled scheduled scheduled scheduled
-Gói: active | lỗi: 0 | charges: 2 | outbox: 1
-Kỳ: paid scheduled scheduled scheduled scheduled scheduled
-```
-
-Trong `trace.ts`, trigger `stop` chặn lần cập nhật kỳ đầu tiên rồi được gỡ trước lần chạy lại. Lần theo hai mũi tên tới cổng trên hình. Cần xem ở đâu để biết tiền đã đi dù lịch vẫn chưa đổi?
+**Đổi một chi tiết.** Giờ thẻ thu được. Tác vụ thu tiền gửi yêu cầu thu kỳ 1, cổng báo đã thu, nhưng bước ghi "kỳ 1 đã trả tiền" vào lịch, tức bảng trạng thái các kỳ của gói, bị lỗi. Lần chạy sau, lịch vẫn thấy kỳ 1 đến hạn, nên tác vụ thu tiền thu lại. Khách bị thu hai lần cho một kỳ. Bấm từng bước để xem.
 
 <step-flow>
 <svg viewBox="0 0 360 301" role="img" aria-labelledby="arch20-b-t arch20-b-d" style="width:100%;max-width:360px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch20-b-t">Một kỳ được thu hai lần</title><desc id="arch20-b-d">Theo đường thời gian xuống dưới. Hai lần tới cổng, một lần ghi kỳ thành công.</desc>
+<title id="arch20-b-t">Một kỳ bị thu hai lần</title><desc id="arch20-b-d">Thời gian đi xuống dưới. Tác vụ thu tiền tới cổng hai lần, chỉ một lần ghi vào lịch thành công.</desc>
 <g fill="currentColor" font-family="sans-serif" font-size="14" text-anchor="middle">
-<rect x="5" y="6" width="104" height="35" rx="5" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="57" y="29">Tác vụ</text><rect x="128" y="6" width="104" height="35" rx="5" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="180" y="29">Cổng</text><rect x="251" y="6" width="104" height="35" rx="5" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="303" y="29">Lịch kỳ</text><path d="M57 41V291M180 41V69M180 105V193M180 229V291M303 41V131M303 167V255" stroke="currentColor" fill="none"/>
+<rect x="0" y="6" width="114" height="35" rx="5" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="57" y="29" font-size="13">Tác vụ thu tiền</text><rect x="128" y="6" width="104" height="35" rx="5" fill="#ec4899" fill-opacity="0.15" stroke="currentColor"/><text x="180" y="29">Cổng</text><rect x="251" y="6" width="104" height="35" rx="5" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="303" y="29">Lịch</text><path d="M57 41V291M180 41V69M180 105V193M180 229V291M303 41V131M303 167V255" stroke="currentColor" fill="none"/>
 <defs><marker id="arch20-b-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="currentColor"/></marker></defs>
 <g data-step="1">
 <path d="M57 87H141" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch20-b-tip)"/>
@@ -202,11 +161,11 @@ Trong `trace.ts`, trigger `stop` chặn lần cập nhật kỳ đầu tiên r�
 </g>
 <g data-step="2">
 <path d="M57 149H264" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch20-b-tip)"/>
-<text x="99" y="140">Ghi kỳ 1</text><rect x="266" y="131" width="74" height="36" rx="5" fill="#f43f5e" fill-opacity="0.15" stroke="currentColor"/><text x="303" y="154">Lỗi ghi</text>
+<text x="99" y="140">Ghi kỳ 1</text><rect x="266" y="131" width="74" height="36" rx="5" fill="#ef4444" fill-opacity="0.15" stroke="currentColor"/><text x="303" y="154">Lỗi ghi</text>
 </g>
 <g data-step="3">
 <path d="M57 211H141" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch20-b-tip)"/>
-<text x="99" y="202">Thu lại</text><rect x="143" y="193" width="74" height="36" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="180" y="216">Đã thu</text>
+<text x="99" y="202">Thu kỳ 1</text><rect x="143" y="193" width="74" height="36" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="180" y="216">Đã thu</text>
 </g>
 <g data-step="4">
 <path d="M57 273H264" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch20-b-tip)"/>
@@ -214,96 +173,71 @@ Trong `trace.ts`, trigger `stop` chặn lần cập nhật kỳ đầu tiên r�
 </g>
 </g>
 </svg>
-<step-note data-step="1">Cổng giả giữ lần thu thành công ở bộ nhớ riêng, ngoài SQLite.</step-note>
-<step-note data-step="2">Chặn lần ghi đầu tiên khiến lịch vẫn coi kỳ 1 là đến hạn.</step-note>
-<step-note data-step="3">Tác vụ chọn lại cùng kỳ vì không thấy bằng chứng đã trả tiền trên lịch.</step-note>
-<step-note data-step="4">Lịch nay có một kỳ đã trả tiền. Muốn đếm khoản thu phải xem thêm phía cổng.</step-note>
+<step-note data-step="1">Cổng thu tiền thành công. Tiền đã rời tài khoản khách.</step-note>
+<step-note data-step="2">Ghi vào lịch bị lỗi, nên lịch vẫn coi kỳ 1 là đến hạn.</step-note>
+<step-note data-step="3">Lần chạy sau, tác vụ thu tiền chọn lại kỳ 1 vì lịch không có dấu vết đã trả tiền.</step-note>
+<step-note data-step="4">Lịch ghi một lần trả tiền, nhưng cổng đã thu hai lần. Phải đối chiếu với cổng mới thấy.</step-note>
 </step-flow>
 
-Mang câu “ai kiểm tra kết quả cũ trước khi cho thu lại?” tới người vận hành thanh toán. Cổng giả chỉ lưu số tiền và thông tin thẻ, không có mã kỳ. Ta biết hai khoản thuộc một kỳ vì đã cô lập đầu vào. Bài 26 sẽ quay lại thứ tự thu và ghi.
+Vì vậy "Cổng đã thu" và "Kỳ đã ghi trả tiền" phải là hai tờ sự kiện riêng; gộp thành "Đã thu tiền" thì không ai thấy chỗ lỗi ghi xảy ra.
 
-Cố ý làm hỏng bản dán trên bản sao.
+<details>
+<summary>Ai phải kiểm gì để lần thu lại không lấy tiền khách thêm lần nữa?</summary>
 
-```bash
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R "$LAB" "$WORK/copy"
-cp -R ../s0-crud "$WORK/"
-cd "$WORK/copy"
-pwd
-```
+Tác vụ thu tiền gửi kèm mỗi lần thu một mã cố định cho kỳ đó, ví dụ mã gói cộng số kỳ. Cổng nhớ các mã đã thu; nhận lại cùng mã thì trả kết quả lần trước thay vì thu tiếp. Mã đó gọi là **idempotency key**. Nó không phải chính sách (không có sự kiện nào kích hoạt nó) mà là quy ước giữa tác vụ thu tiền và cổng, nên người cần xác nhận là bên vận hành cổng.
 
-Kiểm tra đường dẫn kết thúc bằng `/copy`. Trong `trace.ts` thay riêng dòng `console.log` bên trong `rows.forEach` bằng `console.log("Đã UPDATE subscriptions");` rồi chạy `npm run --silent sau`.
-
-```text
-Đã UPDATE subscriptions
-Đã UPDATE subscriptions
-Đã UPDATE subscriptions
-Đã UPDATE subscriptions
-Gói: cancelled | lỗi: 4 | charges: 0 | outbox: 4
-Kỳ: failed failed failed failed scheduled scheduled
-```
-
-Tự tìm lần đầu gói bị huỷ chỉ bằng sáu dòng trên. Nếu cửa hàng huỷ ở lần thứ tư thì sáu dòng có khác không? Hai số tổng vẫn còn, nhưng mất mốc huỷ nên bạn không thể chỉ ra lần thử nào xảy ra sau đó. Khôi phục và kiểm tra hai dòng cuối của vòng lặp đều có tiêu đề thư huỷ.
-
-```bash
-cp "$LAB/trace.ts" .
-npm run --silent sau
-cd "$LAB"
-```
+</details>
 
 ## 5. Khi nào không dùng
 
-Khi chỉ sửa lỗi chính tả trong tiêu đề một thư, tìm chỗ tạo thư và kiểm nội dung đầu ra là đủ. Không có quyết định nào về lúc gửi thay đổi.
+**Sửa một việc không đổi thứ tự hay quyền quyết định.** Sửa lỗi chính tả trong thư báo huỷ thì tìm chỗ tạo thư là đủ.
 
-Khi mọi người đã thống nhất thứ tự và chỉ còn nghi một nhánh chạy sai, viết test cho đúng đầu vào ấy. Một lần chạy với bốn kỳ sẽ phân xử được điều mà thêm mười tờ giấy cũng không chứng minh được.
+**Mọi người đã thống nhất thứ tự, chỉ nghi một nhánh code chạy sai.** Viết một test với đúng đầu vào đó, ví dụ gói có 4 kỳ quá hạn. Một lần chạy test phân xử nhanh hơn mười tờ giấy.
 
-Khi cần biết câu SQL nào làm ca sáng chậm, đo thời gian từng truy vấn trước. Khoảng cách giữa hai tờ trên tường không đo được số mili giây chờ database.
-
-Ngay cả khi cần họp, nhóm vẫn mất thời gian kiểm lại những chuyện kể theo trí nhớ. Dữ liệu cũ chỉ giữ trạng thái cuối có thể thiếu hẳn lúc gói đổi trạng thái. Ghi rõ đoạn nào không dựng lại được, đừng lấy thứ tự của phiên bản hôm nay điền vào sự cố tháng trước.
+**Câu hỏi là về tốc độ.** Tác vụ thu tiền chạy chậm thì đo thời gian từng truy vấn; giấy trên tường không đo được mili giây.
 
 ## 6. Tự kiểm
 
-**1. Vì sao không gộp hai tờ huỷ ở đầu bài?**
+**1. Vì sao không gộp hai tờ "Đã huỷ gói" ở 1.2 dù chúng ghi cùng một chữ?**
 
 <details>
 <summary>Đáp án</summary>
 
-Hai đường dẫn tới cùng trạng thái gói nhưng xử lý kỳ đang chờ khác nhau. Gộp sớm sẽ làm mất câu hỏi dành cho kho.
+Hai tờ đến từ hai nguyên nhân khác nhau và để lại các kỳ còn chờ giao ở hai trạng thái khác nhau. Gộp sớm làm mất điểm nóng mà kho cần trả lời: có đóng túi kỳ tới không.
 
 </details>
 
-**2. Vì sao bốn lần thu lỗi mà `charges` rỗng?**
+**2. Ở tình huống B, thẻ lỗi cả bốn lần và gói chỉ bị huỷ một lần về mặt nghiệp vụ. Vì sao khách lại nhận hai thư báo huỷ?**
 
 <details>
 <summary>Đáp án</summary>
 
-Cổng giả trả về ngay khi thẻ bị từ chối. Mảng chỉ ghi khoản thu thành công. Muốn biết số lần thử trong ca này phải xem thêm các kỳ lỗi và vòng lặp.
+Tác vụ thu tiền đọc danh sách 4 kỳ cùng trạng thái gói một lần lúc bắt đầu. Sau khi huỷ ở kỳ 3, danh sách vẫn ghi gói đang hoạt động nên kỳ 4 bị thu. Lần lỗi thứ tư lại thoả "đủ 3 lần", và chính sách huỷ chạy lần nữa.
 
 </details>
 
-**3. Vì sao hai nhóm chốt việc khác giờ chưa đủ để tách dịch vụ?**
+**3. Người thu tiền và người kho chốt việc ở hai giờ khác nhau. Vì sao điều đó chưa đủ để tách thành hai phần riêng?**
 
 <details>
 <summary>Đáp án</summary>
 
-Kho có thể in phiếu muộn nhưng vẫn phải giữ hàng ngay lúc thu. Cần hỏi quyết định nào được phép chờ và ai chịu trách nhiệm nếu bàn giao trễ.
+Khác giờ chốt mới là một dấu hiệu. Phải hỏi thêm: kỳ đã thu có chờ tới hôm sau được không, và ai chịu trách nhiệm khi túi đi trễ. Nếu một người phải xét cả hai vế mới quyết được thì nên giữ chung.
 
 </details>
 
-**Ôn lại — Bài 19. Dùng phản ví dụ nào để kiểm nghĩa “đã thanh toán”?**
+**Ôn lại — Bài 19. Phản ví dụ là gì, và dùng phản ví dụ nào để kiểm nghĩa của "đã thu tiền"?**
 
 <details>
 <summary>Đáp án</summary>
 
-Lấy kỳ cổng đã thu nhưng lịch chưa ghi được. Hỏi kế toán và người chạy tác vụ xem họ dựa vào bằng chứng nào để cho phép thu tiếp.
+Phản ví dụ là tình huống giống hệt, chỉ đổi một chi tiết, mà có thể phải cho kết luận khác. Với "đã thu tiền", lấy tình huống cổng đã thu nhưng lịch chưa ghi được, như ở mục 4. Hỏi người thu tiền và người kho xem họ dựa vào bằng chứng nào để coi là đã thu.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[ds-21-idempotency]] — Đọc khi cần thử lại một yêu cầu mà tránh thu thêm tiền.
-- [[sd-28-payment-system]] — Đọc khi cần đối chiếu sổ cửa hàng với cổng thanh toán.
-- [[msg-14-event-driven]] — Đọc khi một bên muốn nhận tin ngay lúc bên kia hoàn tất công việc.
+- [[ds-21-idempotency]] — cách thử lại một yêu cầu mà không thu tiền thêm lần nữa.
+- [[sd-28-payment-system]] — đối chiếu sổ của tiệm với sổ của cổng thanh toán.
+- [[msg-14-event-driven]] — khi một bên muốn nhận tin ngay lúc bên kia có sự kiện mới.
 
-→ **Bài 21 — Bounded context** — Ta sẽ xác định phạm vi mà từ “gói” giữ được một nghĩa khi đi từ thu tiền sang giao hàng.
+→ **Bài 21 — Bounded context** — từ đường khoanh trên tường sang ranh giới trong phần mềm, nơi chữ "gói" giữ được một nghĩa khi đi từ thu tiền sang giao hàng.

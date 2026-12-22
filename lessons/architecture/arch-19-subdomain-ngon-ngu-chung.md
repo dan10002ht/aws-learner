@@ -1,267 +1,219 @@
 # Bài 19 — Subdomain và ngôn ngữ chung
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Cuộc họp chiều thứ sáu dừng lại ở dòng “đơn tuần này”. Người hỗ trợ khách đọc lịch hẹn và báo 120 đơn, người kho đếm phiếu cần đóng được 84, lập trình viên chạy truy vấn rồi gửi con số 96. Cả ba cùng chọn một tuần, cùng làm ở cửa hàng cà phê và đều có thể đưa ra danh sách từng khách. Người kho kéo một dòng sang cho bạn xem, khách đã trả tiền nhưng túi cà phê đã đi từ sáng sớm. Nếu chỉ được thêm một cột vào báo cáo để quyết định có gọi thêm người đóng hàng hay không, bạn sẽ ghi gì lên đầu cột?
+### 1.1 Tiệm cà phê và các việc phải làm mỗi tuần
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**. Khách mua một gói, tiệm giao cà phê 6 lần, mỗi lần gọi là một **kỳ**. Mỗi kỳ có một ngày hẹn giao, khách bận thì được bỏ kỳ. Đến hạn, tiệm thu tiền của kỳ đó.
 
-- A. Đơn hợp lệ, lấy số kỳ đã thu tiền vì cổng có lưu bằng chứng.
-- B. Đơn cần đóng, kèm điều kiện để một đơn được tính vào ca này và lúc nó rời danh sách.
-- C. Tổng đơn tuần này, lấy số lớn nhất để không bỏ sót khách.
+Sau khi thu, mọi việc đi theo ba luật:
 
-## 2. Cơ chế
+- Mỗi kỳ thu tiền thành công sinh đúng một **đơn giao**.
+- Kho chỉ đóng túi cho đơn giao đã có, tức là cho kỳ đã thu tiền.
+- Kho in nhãn, đóng túi, rồi bàn giao túi cho bên vận chuyển. Từ lúc đó túi không còn nằm trong việc của kho.
 
-Chọn B. Người kho phải bố trí người cho phần việc còn lại. Một túi đã giao cho bên vận chuyển có mặt trong lịch hẹn lẫn sổ thu tiền nhưng không còn chiếm chỗ trên bàn đóng hàng. Nếu đổi câu hỏi thành “cần báo cho bao nhiêu khách về việc dời lịch?”, ta lại phải xem cả những kỳ chưa thu.
+### 1.2 Ba người, ba con số cho cùng một câu hỏi
 
-Nhìn dọc từng cột trong ví dụ thu nhỏ dưới đây. Ba kỳ của ba khách đều có hẹn trong tuần. Kho đã bàn giao túi của khách thứ hai, còn khách thứ ba chưa trả tiền. Giả sử mỗi kỳ thu thành công sinh một đơn và kho chỉ đóng hàng sau khi thu.
+Chiều thứ sáu, tiệm họp để quyết định ca thứ bảy cần mấy người đóng túi. Ca thứ bảy là ca cuối tuần: kho phải đóng hết mọi túi còn lại của tuần trong ca đó. Câu hỏi trên bảng là "tuần này có bao nhiêu đơn?".
+
+1. Nhân viên chăm sóc khách mở lịch hẹn, đếm các kỳ có ngày giao trong tuần: 120.
+2. Lập trình viên chạy truy vấn đếm kỳ đã thu tiền trong tuần: 96.
+3. Người kho đếm túi còn phải đóng: 84, vì 12 túi đã bàn giao cho bên vận chuyển từ sáng.
+
+Cả ba đều đếm đúng, nhưng dùng một chữ "đơn" cho ba thứ khác nhau.
+
+Hình dưới thu nhỏ tình huống còn ba khách: khách 3 chưa trả tiền, túi của khách 2 đã bàn giao. Đếm từng hàng ra 3, 2 và 1.
 
 <svg viewBox="0 0 360 205" role="img" aria-labelledby="arch19-a-t arch19-a-d" style="width:100%;max-width:360px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch19-a-t">Đếm trên cùng một lịch</title><desc id="arch19-a-d">Ba kỳ có hẹn trong tuần, hai kỳ đã thu, một đơn cần đóng. Mỗi cột theo một kỳ.</desc>
+<title id="arch19-a-t">Ba cách đếm trên cùng một lịch</title><desc id="arch19-a-d">Ba kỳ có hẹn trong tuần, hai kỳ đã thu tiền, một túi còn phải đóng. Mỗi cột là một khách.</desc>
 <g fill="currentColor" font-family="sans-serif" font-size="14" text-anchor="middle">
 <text x="145" y="23">Khách 1</text><text x="225" y="23">Khách 2</text><text x="305" y="23">Khách 3</text>
 <text x="53" y="62">Có hẹn</text><rect x="113" y="36" width="64" height="40" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="145" y="62">Thứ hai</text><rect x="193" y="36" width="64" height="40" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="225" y="62">Thứ tư</text><rect x="273" y="36" width="64" height="40" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="305" y="62">Thứ sáu</text>
 <text x="53" y="116">Đã thu</text><rect x="113" y="90" width="64" height="40" rx="5" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="145" y="116">Đã thu</text><rect x="193" y="90" width="64" height="40" rx="5" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="225" y="116">Đã thu</text>
-<text x="53" y="170">Cần đóng</text><rect x="113" y="144" width="64" height="40" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="145" y="170">Chờ</text>
+<text x="53" y="170">Cần đóng</text><rect x="113" y="144" width="64" height="40" rx="5" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="145" y="170">1 túi</text>
 </g>
 </svg>
 
-Ba người có thể đồng ý hết về từng khách mà vẫn đếm khác nhau. Khi một câu dẫn đến ba phép đếm, người thiết kế phải tìm xem ai đang dùng con số để quyết định việc gì. Đó cũng là đầu mối để biết chỗ nào đáng dành thời gian tìm hiểu luật riêng của cửa hàng.
+### 1.3 Subdomain và ngôn ngữ chung là gì
 
-### 2.1 Cửa hàng làm tốt hơn đối thủ ở việc nào?
+**Domain** là lĩnh vực mà phần mềm phục vụ, ở đây là bán cà phê theo gói. **Subdomain** là một phần của lĩnh vực đó có bài toán riêng, nói được kết quả cần đạt. Xếp lịch giao, thu tiền, đóng túi, gửi thư cho khách là bốn subdomain của tiệm.
 
-Domain là lĩnh vực hoạt động mà phần mềm phục vụ. Ở đây ta xét việc bán cà phê đặt định kỳ, từ lúc khách chọn mua tới khi có cà phê để pha. Subdomain là một phần của lĩnh vực ấy có bài toán riêng đủ rõ để nói được kết quả cần đạt. Xếp lịch cho khách là một phần như thế. Hãy thử mô tả nó cả khi mất điện, nhân viên phải dùng sổ. Họ vẫn phải biết kỳ nào được bỏ và ngày nào còn phải giao. “Quản lý bảng `cycles`” thì mất nghĩa ngay khi cất máy tính đi.
+Phép thử: mất điện, nhân viên làm bằng sổ giấy mà vẫn phải biết ai đã trả tiền, túi nào còn phải đóng, nên đó là bài toán của nghiệp vụ. Còn "quản lý bảng `cycles` trong database" mất nghĩa ngay khi cất máy tính đi, nên nó không phải một subdomain.
 
-Mô hình nghiệp vụ là cách chọn ra những khái niệm và quan hệ cần thiết để giải một bài toán. Muốn tính số túi cần đóng, ta cần biết một đơn có bao nhiêu túi. Muốn biết khách có được bỏ kỳ kế tiếp, ta cần thứ tự các kỳ đã bỏ. Thiết kế hướng miền, hay Domain-Driven Design (DDD), là cách phát triển phần mềm trong đó người làm nghiệp vụ và người viết code cùng xây dựng mô hình, tập trung công sức vào phần tạo ra giá trị riêng của doanh nghiệp.
+Muốn phần mềm giải bài toán, ta phải chọn ra những khái niệm và luật cần thiết, ví dụ "kỳ có số thứ tự và ngày hẹn", "mỗi kỳ thu thành công sinh một đơn giao". Tập lựa chọn đó gọi là **mô hình** (model).
 
-**Để quyết định đầu tư vào đâu, hãy tách từng bài toán theo kết quả người làm nghiệp vụ cần, hỏi lợi thế nằm ở luật nào rồi dùng cùng một tên cho từng khái niệm từ cuộc họp tới code.**
+**Ngôn ngữ chung** (ubiquitous language) là bộ từ mà người làm nghiệp vụ và lập trình viên cùng dùng với đúng một nghĩa, trong cuộc họp, trong tài liệu và trong tên biến. Cuộc họp ở 1.2 hỏng vì chữ "đơn" chưa nằm trong ngôn ngữ chung: mỗi người tự gán cho nó một nghĩa.
 
-Phần cốt lõi (core subdomain) là phần mà làm tốt hơn đối thủ đem lại lợi thế cho doanh nghiệp. Giả sử khách chọn cửa hàng vì có thể báo đi công tác sát ngày rang mà vẫn nhận đúng lượng cà phê tươi khi về. Lúc ấy cách xếp lại lịch theo ngày rang và các kỳ đã bỏ đáng để người phụ trách sản phẩm ngồi cùng lập trình viên thử từng ca. Nếu mua một hệ thống chỉ biết dời cả lịch bảy ngày, bạn có thể mất đúng lý do khách chọn mình.
+Cách thường dùng để tạo ngôn ngữ chung gồm ba bước:
 
-Phần hỗ trợ (supporting subdomain) là việc phải làm theo cách riêng để cửa hàng vận hành nhưng làm giỏi hơn ở đó ít giúp cửa hàng thắng đối thủ. Chẳng hạn kho đòi một bảng chia phiếu theo hai bàn đóng túi và một ca trực riêng. Viết truy vấn cùng vài điều kiện phân bàn có thể rẻ hơn ép kho đổi ca. Trước khi dành cả tháng xây bộ lập lịch nhân sự, hãy hỏi liệu quy tắc ấy có thay đổi lần nào trong năm qua.
+1. Gặp một chữ dùng lẫn, như "đơn", thì hỏi mỗi người họ dùng con số đó để quyết định việc gì.
+2. Đặt cho mỗi nghĩa một tên riêng: "kỳ có hẹn", "kỳ đã thu", "túi cần đóng".
+3. Dùng đúng các tên đó trong báo cáo, test và code, để người đọc code hiểu như người kho hiểu.
 
-Phần phổ thông (generic subdomain) là bài toán đã có lời giải dùng chung trên thị trường mà cửa hàng có thể chấp nhận. Chuyển thư tới hộp thư người nhận có thể cần cả đội vận hành chuyên trách. Cửa hàng có thể thuê dịch vụ chuyển thư và vẫn tự quyết định khi nào báo khách đã huỷ gói. Nếu gộp hai việc vào một mục “email”, ta dễ mua luôn quyền quyết định mà cửa hàng cần giữ.
+Hai khái niệm này đến từ **DDD** (Domain-Driven Design, thiết kế hướng miền): cách làm phần mềm trong đó người làm nghiệp vụ và lập trình viên cùng xây mô hình bằng ngôn ngữ chung.
 
-> **Nguồn.** Eric Evans dành mục Core Domain cho việc tập trung người và công sức, mục Generic Subdomains cho việc tách phần dùng chung. Cách gọi ba loại ở đây theo ví dụ phân tích nghiệp vụ của Microsoft. [DDD Reference, tr. 40–41](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) · [Domain analysis](https://learn.microsoft.com/en-us/azure/architecture/microservices/model/domain-analysis)
+### 1.4 Subdomain khác bounded context thế nào
 
-Hãy đánh giá độ khó của nghiệp vụ bằng cách bỏ hạ tầng ra khỏi cuộc nói chuyện. Đưa cùng một lịch cho hai nhân viên lâu năm, hỏi “nếu đổi ngày rang sau khi khách đã bỏ hai kỳ thì sao?”. Nếu họ phải lật thoả thuận với khách, xem giờ kho chốt và tính lại những kỳ sau, phần khó ấy vẫn còn trên giấy. Nếu họ trả lời ngay nhưng code phải gọi qua năm dịch vụ để tìm ngày, bạn vừa tìm ra chi phí kỹ thuật. Chi phí ấy cần xử lý riêng.
+Bài 21 sẽ học **bounded context**: một vùng trong phần mềm mà bên trong nó một mô hình và bộ từ giữ đúng một nghĩa. Hai khái niệm hay bị nhầm vì đều chia thành vùng, nhưng chia hai thứ khác nhau.
 
-Đọc bảng từ trên xuống khi cân nhắc một đề nghị mua phần mềm. Hai dòng đầu giúp phân loại, dòng cuối quyết định mức công sức khi phải tự viết.
-
-| Câu hỏi | Nếu có | Nếu không |
+| | Subdomain | Bounded context |
 |---|---|---|
-| Thay bằng cách làm giống đối thủ có mất một lý do khách chọn ta hoặc một lợi thế chi phí riêng? | Xét là cốt lõi, giữ quyền thử và đổi luật | Kiểm xem thị trường đã giải được chưa |
-| Sản phẩm sẵn có vượt qua cả ca ngoại lệ với chi phí chuyển đổi chấp nhận được? | Có thể mua phần phổ thông, thử cả đường lấy dữ liệu ra | Nếu việc chỉ phục vụ vận hành, tự làm phần hỗ trợ còn thiếu |
-| Một ngoại lệ có làm đổi quyết định ở nhiều thao tác? | Thử gom dữ liệu và luật vào mô hình như Bài 11 | Bắt đầu bằng thủ tục cho từng việc rồi đo lại khi luật đổi |
+| Thuộc về | Bài toán của doanh nghiệp | Lời giải, tức phần mềm ta viết |
+| Có sẵn chưa | Có sẵn trước khi viết code, ta chỉ phát hiện ra | Do nhóm thiết kế quyết định |
+| Trả lời câu hỏi | Tiệm phải làm tốt những việc gì | Trong phần code này, chữ "gói" nghĩa là gì |
+| Phép thử | Vẫn mô tả được khi làm bằng sổ giấy | Mất đi khi không có phần mềm |
+| Ví dụ ở tiệm | Thu tiền, đóng túi | Phần code Thu tiền, phần code Đóng túi |
 
-Một luật mới tạo khác biệt có thể chỉ dài một dòng. Hãy đầu tư vào thử nghiệm với khách và đo kết quả trước khi thêm lớp vào code. Ngược lại, phần hỗ trợ có nhiều ngoại lệ liên quan nhau vẫn đáng dùng mô hình. Với màn sửa một dòng biết tự lưu, cách active record ở Bài 11 có thể đủ. Chỉ cân nhắc lưu chuỗi thay đổi làm nguồn dữ liệu chính khi thật sự cần dựng lại diễn biến và chấp nhận chi phí đọc lại lịch sử.
+Thường mỗi subdomain có một bounded context, nhưng không bắt buộc. Lúc tiệm chuyển từ phần mềm cũ sang mới, subdomain thu tiền có thể có hai bounded context song song: bản cũ chỉ ghi tổng dư nợ, bản mới ghi từng kỳ.
 
-> **Suy luận.** Bảng trên là cách áp dụng cho quyết định mua hay viết. [Core Domain Charts](https://github.com/ddd-crew/core-domain-charts) gợi ý thảo luận riêng về lợi thế, độ khó vốn có của nghiệp vụ và độ phức tạp do cách cài đặt. Không thể suy ra nhãn cốt lõi từ số file hay số người trực hệ thống.
+### 1.5 Câu hỏi của bài này
 
-Ghi ngày và giả thiết bên cạnh nhãn. Nếu sang năm mọi nhà cung cấp đều xếp được lịch theo mẻ rang và khách ở lại vì chất lượng hạt, hãy chạy lại vài lịch khó nhất qua sản phẩm có sẵn. Khi kết quả khớp, phần từng đáng tự viết có thể chuyển thành phổ thông. Phí chuyển lịch cũ vẫn có thể khiến nhóm giữ code thêm một năm.
+Tiệm có bốn subdomain. Phần nào đáng tự viết và đầu tư người giỏi, phần nào nên mua sẵn? Khi một chữ như "đơn" hay "trạng thái" mang nhiều nghĩa, làm sao phát hiện ra trước khi nó gây sai trong code?
 
-### 2.2 Một từ đi từ cuộc họp vào code thế nào?
+## 2. Ý chính
 
-Ngôn ngữ chung (ubiquitous language) là bộ từ và cách nói mà người làm nghiệp vụ cùng người phát triển dùng nhất quán trong một phạm vi công việc, kể cả khi đặt tên trong code. Trong phạm vi xếp lịch, “kỳ” chỉ một vị trí có số thứ tự và ngày đến hạn trong lịch của một gói. Lần thử thu lại vẫn thuộc kỳ cũ. Nếu hôm qua thu không được và hôm nay thử lại, hỏi số kỳ có tăng không là cách kiểm tra hai người có đang dùng cùng nghĩa.
+**Chia nghiệp vụ thành các subdomain theo kết quả mà người làm nghiệp vụ cần, dồn công sức tự viết vào phần tạo lợi thế cho tiệm, và trong mỗi phần giữ một tên cho đúng một nghĩa từ cuộc họp tới code.**
 
-Nhóm nói tiếng Việt và viết TypeScript bằng tiếng Anh có thể chốt một cặp tên cho mỗi nghĩa. Khi nói “bỏ qua kỳ” thì tìm `skipCycle`, “tạm dừng gói” thì tìm `pauseSubscription`. Dùng đúng cặp ấy trong yêu cầu, tên test và lúc đọc code cùng nhau. Nếu một màn gọi kỳ là `Order`, màn sau gọi là `Cycle`, người mới có thể viết thêm thao tác tạo đơn mỗi lần thử thu. Hãy đòi một ca mà hai tên cho kết quả khác nhau trước khi giữ cả hai.
+### 2.1 Ba loại subdomain
 
-> **Nguồn.** Trong [DDD Reference, mục Ubiquitous Language](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf), Evans yêu cầu dùng ngôn ngữ ấy cả khi nói, vẽ và viết code. Bảng song ngữ ở lab là cách nhóm thực hành việc đó.
+Mỗi kỳ, tiệm rang một mẻ hạt riêng vài ngày trước ngày giao; ngày đó gọi là **ngày rang**. Giả sử tiệm hơn đối thủ ở một điểm: khách sắp đi công tác có thể báo cho tiệm, kể cả sát ngày rang, và tiệm dời kỳ đó sang sau chuyến đi, rang mẻ mới để khách về vẫn có cà phê tươi. Với giả thiết đó, ba subdomain xếp lịch giao, đóng túi và gửi thư rơi vào ba loại khác nhau.
 
-Có một dấu hiệu khó thấy hơn hai tên khác nhau. Mở `s2-hexagonal/src/app/subscriptions.ts`, nhìn điều kiện trong `skipCycle`.
+**Phần cốt lõi** (core subdomain) là phần mà làm tốt hơn đối thủ thì tiệm thắng. Ở đây là xếp lịch giao: dời kỳ theo ngày rang và theo các kỳ khách đã bỏ. Phần này đáng để người phụ trách sản phẩm ngồi cùng lập trình viên thử từng tình huống. Nếu mua một hệ thống chỉ biết dời cả lịch đi bảy ngày, tiệm mất đúng lý do khách chọn mình.
+
+**Phần hỗ trợ** (supporting subdomain) là việc phải làm theo cách riêng của tiệm, nhưng làm giỏi hơn không giúp tiệm thắng. Đóng túi là ví dụ: kho muốn chia phiếu đóng túi cho hai bàn theo một mẫu riêng, nên phải tự viết. Nhưng một truy vấn và vài điều kiện là đủ, không đáng đầu tư như phần cốt lõi.
+
+**Phần phổ thông** (generic subdomain) là bài toán thị trường đã giải sẵn, tiệm chấp nhận dùng chung lời giải. Gửi thư tới hộp thư khách là ví dụ: việc này khó vận hành, nhưng thuê dịch vụ gửi thư là xong. Riêng quyết định *khi nào* báo khách là gói đã huỷ vẫn là luật của tiệm, nên tách nó ra khỏi phần mua.
+
+> **Nguồn.** Evans, [DDD Reference, tr. 40–41](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf): dồn người giỏi vào Core Domain, tách Generic Subdomains. Ba tên core, supporting, generic theo [Domain analysis của Microsoft](https://learn.microsoft.com/en-us/azure/architecture/microservices/model/domain-analysis).
+
+### 2.2 Một chữ đi từ cuộc họp vào code
+
+Ngôn ngữ chung phải đi đến tận tên biến. Tiệm chốt: "kỳ" là một vị trí trong lịch của gói, có số thứ tự và ngày hẹn; thu lỗi rồi thử lại vẫn là kỳ cũ. Trong code, "kỳ" là `Cycle`, "bỏ kỳ" là `skipCycle`.
+
+Chỗ khó thấy hơn là khi tên biến nói một nghĩa, dữ liệu bên trong mang nghĩa khác. Hàm thu tiền lấy danh sách kỳ đến hạn với kiểu sau:
 
 ```ts
-    if (cycle.status !== SCHEDULED) return { error: "cycle is " + cycle.status };
+type DueCycle = Subscription & { number: number; price: number };
+
+for (const cycle of dueCycles) {
+  if (cycle.status !== "active" && cycle.status !== "past_due") continue;
+  // ... thu tiền kỳ cycle.number
+}
 ```
 
-Giờ đọc điều kiện đầu vòng lặp trong `app/charge.ts`.
+Dấu `&` nghĩa là `DueCycle` có mọi trường của `Subscription` (gói), cộng thêm số kỳ và giá. Vì vậy `cycle.status` là trạng thái của **gói**: `active` là đang hoạt động, `past_due` là đang nợ. Nhưng biến lại tên `cycle`, nên người đọc dễ tưởng đó là trạng thái kỳ, như trong hàm bỏ kỳ, nơi kiểu `Cycle` thật có `status` là `scheduled` (chờ giao) hay `skipped` (đã bỏ).
 
-```ts
-      if (cycle.status !== ACTIVE && cycle.status !== PAST_DUE) continue;
-```
-
-#### ⏸ Dừng lại — đoán trước
-
-Một gói đang hoạt động có kỳ đầu đã lên lịch và đến hạn. Nếu cả hai hàm cùng đọc dữ liệu trước lúc thu, `cycle.status` ở hai điều kiện trên lần lượt là gì?
-
-- A. Cả hai đều là `scheduled`.
-- B. Lần đầu là `scheduled`, lần sau là `active`.
-- C. Lần đầu là `active`, lần sau là `scheduled`.
-
-Chọn B. Lần theo kiểu trả về của hai hàm đọc trong `app/ports.ts`. Bên trái hình lấy cả dòng kỳ. Bên phải lấy dữ liệu gói rồi ghép thêm số kỳ và giá.
+Hậu quả đến ở lần sửa sau. Giả sử danh sách đến hạn bắt đầu lấy cả kỳ khách đã bỏ, và người sửa thêm dòng `if (cycle.status === "skipped") continue;` để bỏ qua chúng. Trạng thái gói không bao giờ là `skipped`, nên điều kiện không bao giờ đúng, và kỳ khách đã bỏ vẫn bị thu tiền. Nếu `status` khai báo là `string`, TypeScript cũng không báo lỗi.
 
 <svg viewBox="0 0 360 217" role="img" aria-labelledby="arch19-b-t arch19-b-d" style="width:100%;max-width:360px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch19-b-t">Hai đường dẫn tới status</title><desc id="arch19-b-d">Nhánh trái trả về Cycle. Nhánh phải trả về DueCycle, nhận status từ Subscription.</desc>
+<title id="arch19-b-t">Cùng chữ status, hai chủ thể</title><desc id="arch19-b-d">Hàm bỏ kỳ đọc kiểu Cycle nên status là trạng thái kỳ. Hàm thu tiền đọc kiểu DueCycle nên status là trạng thái gói.</desc>
 <g fill="currentColor" font-family="sans-serif" font-size="14" text-anchor="middle">
 <path d="M88 49V85M88 128V164M272 49V85M272 128V164" stroke="currentColor" fill="none"/>
-<rect x="7" y="6" width="162" height="43" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="88" y="33">orderedCycles</text>
+<rect x="7" y="6" width="162" height="43" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="88" y="33">Hàm bỏ kỳ</text>
 <rect x="7" y="85" width="162" height="43" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="88" y="112">Cycle</text>
 <rect x="7" y="164" width="162" height="43" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="88" y="191">Kỳ · scheduled</text><text x="125" y="147">status</text>
-<rect x="191" y="6" width="162" height="43" rx="5" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="272" y="33">dueCycles</text>
+<rect x="191" y="6" width="162" height="43" rx="5" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="272" y="33">Hàm thu tiền</text>
 <rect x="191" y="85" width="162" height="43" rx="5" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="272" y="112">DueCycle</text>
 <rect x="191" y="164" width="162" height="43" rx="5" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="272" y="191">Gói · active</text><text x="309" y="147">status</text>
 </g>
 </svg>
 
-```ts
-export type DueCycle = Subscription & { number: number; price: number };
-```
+Không đổi được tên trường `status`, vì nó đến từ `Subscription &`. Cách sửa là để gói thành một trường riêng: `type DueCycle = { subscription: Subscription; number: number; price: number }`. Code phải viết `cycle.subscription.status`, nên không ai đọc nhầm chủ thể.
 
-Dấu `&` giữ các trường của `Subscription`, gồm cả `status`. Trong `adapters/sqlite.ts`, truy vấn bên phải lấy `c.number, s.*, p.price`. Nó dùng trạng thái kỳ để lọc nhưng không trả trường ấy về. Nếu đổi tên biến bên phải thành `dueCycle` mà vẫn đọc là “trạng thái kỳ”, lần sửa tiếp theo vẫn có thể so nhầm. Một cách sửa đáng thử là đặt tên trường kết quả theo chủ thể, chẳng hạn `subscriptionStatus`, rồi kiểm các nơi dùng kiểu trả về. Lab chỉ đọc code này.
+> **Nguồn.** Trong [DDD Reference, mục Ubiquitous Language](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf), Evans yêu cầu dùng cùng ngôn ngữ khi nói, khi vẽ và khi viết code.
 
-### 2.3 Hỏi sao để nghe được luật mà người trong nghề coi là hiển nhiên?
+### 2.3 Hỏi thế nào để nghe ra luật
 
-Thay câu “đơn là gì?” bằng “chị chỉ giúp em đơn cuối cùng vừa gạch khỏi danh sách sáng nay được không?”. Ghi mã đơn, ai gạch, lúc nào và việc nào người đó làm ngay sau khi gạch. Nếu người kho bảo “giao rồi”, hỏi tiếp là vừa giao cho bên vận chuyển hay khách đã nhận. Hai mốc có thể cách nhau nhiều ngày.
-
-Phản ví dụ là một ca trông giống trường hợp vừa xét nhưng phải cho kết luận khác. Giữ nguyên khách, ngày và số túi, chỉ thay việc bàn giao bằng việc in nhãn. “Nhãn đã in nhưng túi còn nằm trên bàn thì còn tính không?” Nếu người kho hỏi lại “đã đóng chưa?”, bạn vừa phát hiện thiếu một mốc. Hãy tách “cần đóng” khỏi “chờ bàn giao” rồi nhờ người ấy phân lại hai túi.
-
-Cuối buổi, đọc ngược từ tên code thành lời và nhờ người làm ca sau lấy một trường hợp chưa ai dùng để thử. Trong app mẫu, đơn giao được tạo với `preparing`. Chưa có bằng chứng từ trạng thái đó để biết túi đã đóng hay mới chờ đóng. Ghi rõ dữ kiện còn thiếu vào yêu cầu báo cáo. Đổi nhãn cột mà vẫn đếm mọi dòng `preparing` sẽ khiến kho tiếp tục gọi thừa người.
+Hỏi "đơn là gì?" thường nhận về một định nghĩa chung chung. Tốt hơn là đưa ra một **phản ví dụ**: một tình huống giống hệt tình huống vừa xét, chỉ đổi một chi tiết, mà có thể phải cho kết luận khác: "nhãn đã in nhưng túi còn nằm trên bàn thì còn tính là cần đóng không?". Nếu người kho hỏi lại "đã đóng chưa?", ta vừa phát hiện thiếu một mốc. Lúc đó tách "cần đóng" khỏi "chờ bàn giao" thành hai tên riêng.
 
 ## 3. Con số và một phép tính thử
 
-Trở lại 120 lịch hẹn. Giả sử trong tuần này mỗi kỳ tương ứng một túi, 96 kỳ đã thu đều có đơn, 12 đơn đã bàn giao và không có túi đã đóng nằm chờ. Các số ở cuộc họp là tình huống giả định. Số túi còn phải đóng là 96 − 12 = 84. Lấy lịch hẹn làm số túi cần đóng sẽ thừa 120 − 84 = 36 túi, gồm 24 kỳ chưa thu và 12 túi đã đi.
+Quay lại cuộc họp ở 1.2. Giả sử mỗi kỳ là một túi, 96 kỳ đã thu đều đã có đơn giao, 12 túi đã bàn giao.
 
-Nếu một người đóng được 30 túi mỗi ca, 84 túi cần ba người còn 96 túi cần bốn. Chênh 12 túi đủ làm đổi quyết định vì ba người chỉ đóng được 90 túi. Thử đổi một giả thiết, mỗi đơn có thể mua hai túi. Lúc đó phải cộng số lượng trên từng đơn còn việc, phép đếm dòng vừa dùng mất tác dụng.
+- Túi còn phải đóng: 96 − 12 = 84.
+- Nếu lấy số lịch hẹn làm số túi cần đóng thì thừa 120 − 84 = 36 túi: 24 kỳ chưa thu và 12 túi đã đi.
 
-Trong lab, ta đo việc nhỏ hơn mà code thật trả lời được. Bảng mô tả có gọi đúng tên các kiểu dữ liệu và trạng thái hiện có không? Ba kiểu cộng chín giá trị trạng thái cho 12 tên riêng biệt. Bản đầu có 11 tên, một tên không khớp nên chỉ có 10 tên chung. Số tên code bị bỏ sót là 12 − 10 = 2.
+Một người đóng được 30 túi trong một ca. Ca thứ bảy phải đóng 84 túi, nên ba người là đủ vì 3 × 30 = 90. Nếu lấy nhầm con số 96, ba người thiếu 6 túi và tiệm gọi thêm người thứ tư không cần thiết. Chọn sai nghĩa chữ "đơn" làm đổi hẳn quyết định thuê người.
 
-| Cùng yêu cầu đối chiếu từ dùng khi đặt và thu | Trước | Sau |
-|---|---:|---:|
-| Tên trong bảng tìm thấy ở code | 10/11 | 12/12 |
-| Tên trong code thiếu lời giải thích | 2 | 0 |
-| Nghĩa đã được người kho xác nhận | Chưa đo | Chưa đo |
+> **Chưa đo.** Các con số trên là tình huống giả định, chưa lấy từ dữ liệu bán hàng thật.
 
-## 4. Thực hành
+## 4. Mô hình hoá từng bước
 
-Dùng Node.js từ 22.18, không cần cài thư viện. Trước khi mở bảng, tự chia ba việc sau vào ba loại vừa học. Viết thêm một lý do có thể khiến bạn đổi ý cho từng việc. Cửa hàng giả định giữ khách nhờ đổi lịch sát ngày rang, kho có mẫu chia bàn riêng và dịch vụ chuyển thư có sẵn đáp ứng mọi yêu cầu gửi.
+Thu nhỏ tuần về năm kỳ của năm khách, mỗi kỳ một túi. Mỗi hàng ghi trạng thái của một kỳ, ba cột cuối ghi người đó có đếm kỳ ấy không.
 
-<details>
-<summary>Đối chiếu sau khi đã quyết định tự viết hay mua</summary>
+| Kỳ của khách | Có hẹn tuần này | Đã thu tiền | Đã bàn giao | Chăm sóc khách đếm | Lập trình viên đếm | Kho đếm |
+|---|---|---|---|---|---|---|
+| An | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ |
+| Bình | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ |
+| Chi | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ |
+| Dũng | ✓ | ✗ (thẻ lỗi) | ✗ | ✓ | ✗ | ✗ |
+| Lan | ✓ | ✗ (chưa tới hạn) | ✗ | ✓ | ✗ | ✗ |
+| **Tổng** | | | | **5** | **3** | **2** |
 
-Xếp lại lịch theo mẻ rang là phần cốt lõi vì bỏ quyền đổi lịch sát giờ sẽ mất khách theo giả thiết. Giữ người hiểu luật để thử ca mới. Chia bàn là phần hỗ trợ vì mẫu riêng cần code nhưng chỉ phục vụ kho. Một truy vấn có thể đủ. Chuyển thư là phần phổ thông vì dịch vụ đã đáp ứng được. Vẫn giữ quyết định gửi thư nào sau lần thu lỗi ở cửa hàng. Nếu chính cách chia bàn giúp giao trong ngày với nửa chi phí của đối thủ, hãy xét lại nhãn hỗ trợ.
+Ba số 5, 3, 2 trả lời ba câu hỏi: báo bao nhiêu khách nếu dời lịch, đã thu bao nhiêu kỳ, còn phải đóng bao nhiêu túi. Đặt ba tên "kỳ có hẹn", "kỳ đã thu", "túi cần đóng" thì mỗi người đọc đúng cột của mình.
 
-</details>
-
-Từ gốc repo, chạy bản trước rồi mở `truoc.md`. Tìm dòng có nghĩa đúng nhưng tên code sai và thử tìm xem phần mềm còn biết việc gì sau khi đã thu.
-
-```bash
-cd labs/architecture/arch-19-ngon-ngu
-npm run --silent truoc
-```
-
-```text
-Tên riêng biệt trong bảng / code: 11 / 12
-Chỉ trong bảng: Order
-Chỉ trong code: Cycle, preparing
-```
-
-Đọc `check.ts`. Hai biểu thức sau chỉ lấy tên kiểu được xuất từ `types.ts` và giá trị chuỗi của hằng trong `status.ts`. Chúng dựa vào cách xuống dòng và dấu nháy hiện tại.
-
-```ts
-const types = read(app + "types.ts").matchAll(/^export type (\w+) =/gm);
-const states = read(app + "status.ts").matchAll(/^export const \w+ = "(\w+)";/gm);
-```
-
-Đối chiếu `recordPayment` trong `../s2-hexagonal/src/adapters/sqlite.ts`. Kỳ được ghi `paid` và một dòng khác được thêm vào `deliveries` với `PREPARING`. Vì vậy bản sau đổi tên kỳ thành `Cycle` và thêm một dòng cho đơn đang chuẩn bị. So hai bảng rồi chạy lại.
-
-```bash
-diff -u truoc.md sau.md
-npm run --silent sau
-```
-
-```text
-Tên riêng biệt trong bảng / code: 12 / 12
-Chỉ trong bảng: không
-Chỉ trong code: không
-```
-
-Cố ý làm hỏng nghĩa của “đã huỷ”. Sao chép cả lab lẫn thư mục nguồn bên cạnh để đường dẫn tương đối vẫn đúng.
-
-```bash
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R "$LAB" "$WORK/copy"
-cp -R ../s2-hexagonal "$WORK/"
-cd "$WORK/copy"
-pwd
-```
-
-Kiểm tra đường dẫn kết thúc bằng `/copy`. Trong `sau.md` ở đó, thay ô nghĩa của `cancelled` bằng “Gói và mọi kỳ đều đã huỷ”. Giữ nguyên cột tên và chạy `npm run --silent sau`. Kết quả vẫn là 12 / 12, hai dòng cuối vẫn báo “không”.
-
-Tự tìm một gói có thể bác bỏ câu vừa viết. Trong `app/subscriptions.ts` tìm `cancelSubscription` rồi lần theo `cancelScheduled` tới câu SQL. Một kỳ đã thanh toán trước khi khách huỷ sẽ ra sao?
+**Đổi một chi tiết.** Chi mua 2 túi mỗi kỳ thay vì 1. Cột "Kho đếm" vẫn ra 2 dòng, nhưng túi cần đóng là 1 + 2 = 3. Phép đếm dòng không còn đúng. Phải cộng số túi trên từng đơn giao. Nghĩa là "túi cần đóng" không đồng nghĩa với "đơn giao chưa bàn giao", và ngôn ngữ chung phải giữ hai tên này riêng.
 
 <details>
-<summary>Đối chiếu điều kiện ghi</summary>
+<summary>Chia bốn subdomain của tiệm vào ba loại, với các giả thiết ở mục 2.1.</summary>
 
-```ts
-      db.prepare("UPDATE cycles SET status = ? WHERE subscription_id = ? AND status = ?").run(CANCELLED, id, SCHEDULED);
-```
-
-Chỉ kỳ đang ở `scheduled` mới bị đổi theo yêu cầu này. Kỳ `paid` vẫn là `paid`. Cùng chữ `cancelled` gắn vào hai chủ thể, còn script chỉ lưu một tên trong tập hợp. Nó không đọc lời giải nghĩa, không kiểm hai từ đồng nghĩa và cũng không nhìn thấy `DueCycle` trong `ports.ts`. Muốn kiểm câu vừa sửa phải lấy một lịch có cả kỳ đã thu lẫn kỳ chưa thu và hỏi kết quả từng dòng.
+- Xếp lịch giao: cốt lõi, vì là lý do khách chọn tiệm.
+- Đóng túi: hỗ trợ, vì theo mẫu riêng nhưng chỉ phục vụ kho.
+- Gửi thư: phổ thông, trừ quyết định gửi thư nào, khi nào.
+- Thu tiền: phần nối với cổng thanh toán là phổ thông. Luật khi nào thử thu lại và khi nào huỷ gói là của tiệm, xếp vào hỗ trợ.
 
 </details>
-
-Khôi phục bảng trên bản sao. Đọc lại ô nghĩa sau khi chạy, vì output không thể xác nhận bước khôi phục này.
-
-```bash
-cp "$LAB/sau.md" .
-npm run --silent sau
-grep cancelled sau.md
-cd "$LAB"
-```
 
 ## 5. Khi nào không dùng
 
-Nếu màn chỉ đổi một ghi chú, cả người nhập lẫn người đọc đều gọi nó là ghi chú và không có luật nào dựa vào nội dung, hãy giữ cùng một tên trên màn và trong test. Làm cả bảng phân loại riêng cho trường ấy sẽ không thay đổi quyết định mua hay viết.
+**Trường không có luật nào dựa vào.** Ô "ghi chú" mà không luật nào đọc thì giữ một tên ở màn hình và code là đủ.
 
-Nếu khác biệt chỉ nằm ở tên trường do nhà cung cấp ấn định, tìm xem tên đó có thoát khỏi đoạn chuyển đổi dữ liệu không. Khi chỉ một hàm đọc tên ngoài và toàn bộ phần còn lại đã dùng một tên, giữ phép dịch cùng một test ở hàm đó. Đổi từ của cả cửa hàng theo mỗi nhà cung cấp sẽ buộc người dùng học lại vô ích.
+**Tên lạ chỉ nằm ở chỗ nối với bên ngoài.** Cổng thanh toán gọi tiền đã thu là `captured`. Nếu chỉ một hàm đọc chữ đó rồi dịch sang "đã thu", giữ phép dịch và một test ở hàm đó. Đổi từ của cả tiệm theo từng nhà cung cấp chỉ bắt mọi người học lại.
 
-Nếu hai báo cáo cố ý đếm theo ngày thu và ngày giao, đừng ép cả hai dùng một định nghĩa “tuần”. Ghi mốc thời gian ngay ở tiêu đề và thử một đơn thu chủ nhật, giao thứ hai. Một dòng mẫu đó đủ giữ khác biệt khi các bên đã đồng ý về cách tính.
-
-Ngay cả khi cần đổi tên, dữ liệu cũ vẫn mang nghĩa cũ. Nếu trước đây `preparing` bao gồm cả túi đã đóng lẫn chưa đóng, thêm hai tên mới không giúp chia lại lịch sử. Phải tìm phiếu kho để đối chiếu hoặc ghi “chưa rõ” cho những dòng không còn bằng chứng. Tính cả chi phí giữ báo cáo cũ đọc được khi quyết định đổi.
+**Hai báo cáo cố ý đếm khác mốc.** Báo cáo doanh thu đếm "tuần" theo ngày thu, báo cáo kho theo ngày bàn giao, và hai bên đã đồng ý như vậy. Đừng ép một định nghĩa chung, chỉ cần ghi mốc ở tiêu đề mỗi báo cáo.
 
 ## 6. Tự kiểm
 
-**1. Vì sao chuyển thư khó vận hành vẫn có thể là phần phổ thông?**
+**1. Gửi thư khó vận hành, cần cả đội trực. Vì sao nó vẫn có thể là phần phổ thông?**
 
 <details>
 <summary>Đáp án</summary>
 
-Có nhà cung cấp giải được việc chuyển thư theo điều kiện cửa hàng cần. Hãy tách phần quyết định lúc nào khách phải nhận thư ra để xét riêng vì đó có thể là luật riêng của cửa hàng.
+Loại subdomain đo bằng lợi thế cho tiệm, không đo bằng độ khó vận hành. Thị trường đã có dịch vụ đáp ứng được, và gửi thư giỏi hơn không khiến khách chọn tiệm.
 
 </details>
 
-**2. Vì sao hỏi một đơn đã in nhãn lại hữu ích hơn xin định nghĩa “đã giao”?**
+**2. Vì sao hỏi về một nhãn đã in mà túi còn trên bàn lại hữu ích hơn xin định nghĩa "đã đóng"?**
 
 <details>
 <summary>Đáp án</summary>
 
-Ca ấy tách lúc in nhãn khỏi lúc bàn giao. Người kho phải cho biết còn tính túi đó vào việc của ca hay không, nên ta biết cần lưu mốc nào.
+Tình huống đó tách hai mốc mà định nghĩa chung chung gộp lại: in nhãn và đóng túi xong. Người kho phải nói túi đó còn tính vào việc của ca hay không, nên ta biết cần lưu thêm mốc nào và cần thêm tên nào vào ngôn ngữ chung.
 
 </details>
 
-**3. Vì sao bảng có đủ 12 tên vẫn không ngăn được so sánh sai trong hàm thu?**
+**3. Vì sao subdomain "thu tiền" vẫn tồn tại khi tiệm bỏ phần mềm, còn bounded context "phần code Thu tiền" thì không?**
 
 <details>
 <summary>Đáp án</summary>
 
-Phép so tập tên không giữ chủ thể của trạng thái. Lần theo `DueCycle` tới dữ liệu gói mới biết vì sao hàm thu phải xét `active` dù biến mang tên `cycle`.
+Subdomain là bài toán của doanh nghiệp: dù dùng sổ giấy, tiệm vẫn phải thu đúng tiền từng kỳ. Bounded context là ranh giới trong lời giải, tức trong phần mềm ta viết, nên bỏ phần mềm thì nó mất theo.
 
 </details>
 
-**Ôn lại — Bài 11. Khi nào nên chuyển từ thủ tục riêng cho từng thao tác sang mô hình có hành vi?**
+**Ôn lại — Bài 11. Khi nào nên chuyển từ viết một thủ tục riêng cho từng thao tác (mỗi route tự đọc, tự kiểm luật, tự lưu) sang một mô hình có hành vi, tức gom dữ liệu và luật vào một đối tượng, ví dụ đối tượng gói có hàm `skip` tự kiểm luật bỏ kỳ?**
 
 <details>
 <summary>Đáp án</summary>
 
-Khi cùng một luật dựa trên nhiều dữ kiện phải sửa đồng thời ở nhiều thủ tục, thử đưa quyết định về đối tượng có đủ dữ kiện rồi kiểm các đường gọi. Một nhãn cốt lõi tự nó chưa cho biết luật đã phức tạp đến mức ấy chưa.
+Khi cùng một luật, dựa trên nhiều dữ kiện, phải sửa ở nhiều thủ tục cùng lúc. Lúc đó gom dữ liệu và luật về một đối tượng có đủ dữ kiện. Nhãn "cốt lõi" một mình chưa cho biết luật đã phức tạp đến mức ấy chưa.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[sd-27-hotel-reservation]] — Thử tách nghĩa của giữ chỗ và đặt phòng khi khách chưa trả tiền.
-- [[sd-22-email-service]] — Đọc khi cần ước lượng phần việc phải nhận nếu tự vận hành chuyển thư.
-- [[msg-16-cqrs]] — Đọc khi kho cần danh sách theo ca còn phần ghi vẫn xử lý từng gói.
+- [[arch-21-bounded-context]] — ranh giới trong phần mềm nơi một mô hình giữ một nghĩa, phía lời giải của bảng ở mục 1.4.
+- [[sd-22-email-service]] — những gì phải tự lo nếu tiệm tự vận hành gửi thư thay vì mua dịch vụ.
+- [[msg-16-cqrs]] — khi kho cần một danh sách đọc riêng theo ca, còn phần ghi vẫn xử lý từng gói.
 
-→ **Bài 20 — Event storming** — Khi hai người cùng nói “đã huỷ”, đặt lời kể của họ lên một trục thời gian để tìm lúc hai câu bắt đầu khác nghĩa.
+→ **Bài 20 — Event storming** — khi hai người cùng nói "đã huỷ", xếp lời kể của họ lên một trục thời gian để tìm chỗ hai nghĩa tách nhau.
