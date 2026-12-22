@@ -1,84 +1,48 @@
-# Bài 16
+# Bài 16 — Kiểm tra bản viết lại
 
-## Gate
+Phần chữ có 12921 ký tự sau khi bỏ SVG. Đã render từng hình bằng `rsvg-convert -b white` và xem PNG (hai tab theo tầng / theo tính năng, thanh số dòng thêm và xoá).
 
-Theo thứ tự gate-arch.py, check-visuals.py, check-emoji.py, git diff --check. Đã render từng SVG bằng rsvg-convert -b white và xem từng PNG.
+## Kết quả bốn gate
 
-~~~text
-arch-16-vertical-slice.md: 17736 ký tự, 3 svg, 4 nhãn -> PASS
-exit=0
+Theo thứ tự gate-arch, check-visuals, check-emoji và git diff --check.
+
+~~~
+arch-16-vertical-slice.md: 12921 ký tự, 3 svg -> PASS
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 1, icon dùng 0
-exit=0
 OK: 1 file sạch emoji
-exit=0
-diff exit=0
+git diff --check (bài và report này) — exit 0, không có output
+git diff --check (cả repo) — exit 2, chỉ do trailing whitespace ở arch-20-event-storming.md dòng 130, ngoài phạm vi
 ~~~
 
-## Lab trên Node 22.23.4
+## Thuật ngữ
 
-Theo thứ tự truoc, sau, do, git diff --no-index --numstat, test, đổi ngưỡng preview lên 3 ở bản sao tạm rồi chạy sau và test, khôi phục rồi chạy lại. Trích stdout, bỏ thời gian và stack.
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| gói đăng ký | 7 | 7 |
+| kỳ | 7 | 7 |
+| luật không bỏ quá 2 kỳ liền nhau | 7 | 7 |
+| gom theo tầng, tầng | 15 | 15 |
+| SQLite | 15 | 15 |
+| interface `Store` | 15 | 15 |
+| vertical slice, slice | 1 | 31 |
+| hexagonal | 75 | 75 |
+| change locality | 87 | 87 |
+| transaction script | 95 | 95 |
+| transaction | 95 | 95 |
+| cổng thanh toán | 97 | 97 |
+| màn xem trước | 103 | 103 |
+| hàm quyết định | 110 | 110 |
+| phiên bản (`version`) | 192 | 197 |
 
-~~~text
-tang: ok, kỳ 2=skipped, lý do=—
-tang: lý do trống ở kỳ 4 → ok
-slice: ok, kỳ 2=skipped, lý do=—
-slice: lý do trống ở kỳ 4 → ok
-đã bỏ 1 và 3, thử kỳ 2: xem trước=limit, lưu=limit
-tang: ok, kỳ 2=skipped, lý do=đi vắng
-tang: lý do trống ở kỳ 4 → invalid
-slice: ok, kỳ 2=skipped, lý do=đi vắng
-slice: lý do trống ở kỳ 4 → invalid
-đã bỏ 1 và 3, thử kỳ 2: xem trước=limit, lưu=limit
-tang: 5 file, +10 -7, tổng 17
-slice: 2 file, +5 -2, tổng 7
-3	1	{truoc => sau}/tang/adapters/http.ts
-3	3	{truoc => sau}/tang/adapters/sqlite.ts
-1	1	{truoc => sau}/tang/app/ports.ts
-2	2	{truoc => sau}/tang/app/subscriptions.ts
-1	0	{truoc => sau}/tang/schema.sql
-1	0	{truoc => sau}/slice/schema.sql
-4	2	{truoc => sau}/slice/skip/post.ts
-ok 1 - tang giữ nguyên kỳ khi lý do sai, lưu lý do đã cắt khoảng trắng
-ok 2 - slice giữ nguyên kỳ khi lý do sai, lưu lý do đã cắt khoảng trắng
-ok 3 - xem trước và lưu cùng áp dụng giới hạn hai kỳ
-# pass 3
-# fail 0
-tang: ok, kỳ 2=skipped, lý do=đi vắng
-tang: lý do trống ở kỳ 4 → invalid
-slice: ok, kỳ 2=skipped, lý do=đi vắng
-slice: lý do trống ở kỳ 4 → invalid
-đã bỏ 1 và 3, thử kỳ 2: xem trước=ok, lưu=limit
-ok 1 - tang giữ nguyên kỳ khi lý do sai, lưu lý do đã cắt khoảng trắng
-ok 2 - slice giữ nguyên kỳ khi lý do sai, lưu lý do đã cắt khoảng trắng
-not ok 3 - xem trước và lưu cùng áp dụng giới hạn hai kỳ
-    'ok' !== 'limit'
-# pass 2
-# fail 1
-tang: ok, kỳ 2=skipped, lý do=đi vắng
-tang: lý do trống ở kỳ 4 → invalid
-slice: ok, kỳ 2=skipped, lý do=đi vắng
-slice: lý do trống ở kỳ 4 → invalid
-đã bỏ 1 và 3, thử kỳ 2: xem trước=limit, lưu=limit
-ok 1 - tang giữ nguyên kỳ khi lý do sai, lưu lý do đã cắt khoảng trắng
-ok 2 - slice giữ nguyên kỳ khi lý do sai, lưu lý do đã cắt khoảng trắng
-ok 3 - xem trước và lưu cùng áp dụng giới hạn hai kỳ
-# pass 3
-# fail 0
-~~~
+## Ghi chú
 
-## Đối chiếu nguồn
+- Giữ hai hình của bản cũ (ab-toggle theo tầng / theo tính năng, thanh +/−); đổi nhãn "Slice" trong hình thanh thành "Theo tính năng" cho khớp tên dùng trong bảng.
+- Con số 5 file / 17 dòng và 2 file / 7 dòng là phép đếm của bản lab cũ, giữ lại như phép đếm trên code mẫu; bài nói rõ phần lớn chênh lệch đến từ bỏ bước chuyển tiếp qua interface, không từ chuyển thư mục.
 
-| Mệnh đề | Trích nguyên văn tiếng Anh | URL |
-|---|---|---|
-| Đơn vị tổ chức là từng yêu cầu | I treat each request as a distinct use case in how to approach its code. | https://www.jimmybogard.com/vertical-slice-architecture/ |
-| Giảm phụ thuộc giữa slice | Minimize coupling between slices, and maximize coupling in a slice. | https://www.jimmybogard.com/vertical-slice-architecture/ |
-| Có thể chọn cách viết nghiệp vụ theo từng yêu cầu | no longer need to be an application-wide choice. | https://www.jimmybogard.com/vertical-slice-architecture/ |
-| Đòi hỏi năng lực refactor | it does assume that your team understands code smells and refactoring. | https://www.jimmybogard.com/vertical-slice-architecture/ |
+## Lượt sửa theo đọc thử (22/12)
 
-## Đề nghị OPENINGS.md
-
-| 16 | Sổ tay ngày đầu nhận việc, ghi thứ tự mở file | Đưa lý do bỏ kỳ từ đầu vào đến câu ghi, màn xem trước và lưu lệch luật |
-
-## Giới hạn và chỗ chưa chắc
-
-Hai bản rút gọn từ s2, gọi trực tiếp hàm bằng dữ liệu mẫu nội bộ, không chạy HTTP hay đo cạnh tranh. Bản slice gọi trực tiếp SQLite, không thể quy hết chênh lệch cho cách gom thư mục. Chưa đo thời gian làm việc. Việc kết hợp cổng riêng với slice là suy luận của bài. mr-pattern-scan trên origin/master và origin/main thấy 0 file vì các file mới chưa được Git theo dõi, đã soát riêng các bản sao có chủ ý.
+- Details §4: đổi ví dụ người khác bỏ kỳ 3 (vốn đã bỏ) thành bỏ kỳ 4 sau khi khách xem trước kỳ 5; kỳ 3, 4, 5 thành 3 kỳ liền nên bị từ chối.
+- Câu change locality viết lại theo đề xuất.
+- "trả lại một phần chi phí" thành "phải chịu lại một phần số dòng".
+- "Tên to" thành "Một mảng rộng".
+- Hai ab-note nói rõ đếm khung tím: theo tầng ba khung, theo tính năng một khung.

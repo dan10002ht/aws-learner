@@ -1,60 +1,60 @@
-# Bài 17
+# Bài 17 — Kiểm tra bản viết lại
 
-## Gate và hình
+Phần chữ có 12866 ký tự sau khi bỏ SVG. Đã render từng hình bằng `rsvg-convert -b white` và xem PNG (hai đường ghi/đọc trên một database, kỳ 2 và kỳ 3 đổi chỗ khi xếp theo ngày).
 
-```text
-arch-17-cqrs-trong-code.md: 16443 ký tự, 2 svg, 3 nhãn -> PASS
-exit 0
+## Kết quả bốn gate
+
+Theo thứ tự gate-arch, check-visuals, check-emoji và git diff --check.
+
+~~~
+arch-17-cqrs-trong-code.md: 12866 ký tự, 2 svg -> PASS
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 0, icon dùng 0
-exit 0
 OK: 1 file sạch emoji
-exit 0
-git diff --check exit 0
-```
+git diff --check (bài và report này) — exit 0, không có output
+git diff --check (cả repo) — exit 2, chỉ do trailing whitespace ở arch-20-event-storming.md dòng 130, ngoài phạm vi
+~~~
 
-Đã render rsvg-convert -b white và xem hai PNG tĩnh ở §2.1 (hai đường chung SQLite) và §2.3 (hai thứ tự ngược nhau). Không mở trình duyệt.
+## Thuật ngữ
 
-## Lab
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| gói đăng ký | 7 | 7 |
+| kỳ | 7 | 7 |
+| dời ngày giao | 7 | 7 |
+| `Subscription` | 9 | 9 |
+| job thu tiền | 12 | 12 |
+| `store`, `adminTotalRounded` | 20, 25 (code) | 30 |
+| CQRS | 1 | 45 |
+| command, query | 36 | 40, 41 |
+| CQS | 43 | 43 |
+| mô hình | 45 | 45 |
+| đường ghi, đường đọc, màn đọc | 45 | 45 |
+| event sourcing | 69 | 75 |
+| bảng đọc | 75 | 75 |
+| truy vấn con | 91 | 91 |
+| `scheduled` | 91 | 91 |
+| `admin_total`, `quantity`, `discount_percent` | 95 (code) | 102 |
+| `skipped` | 106 | 106 |
+| transaction | 120 | 120 |
+| N+1 truy vấn | 127 | 127 |
+| p95 | 129 | 129 |
+| kế hoạch thực thi, chỉ mục | 137 | 137 |
 
-Node 22.23.4, stdout theo thứ tự npm run -s truoc, npm run -s sau, npm test -s. Đếm get/all riêng, 10 lượt làm nóng, 100 mẫu. So deepEqual và chuỗi JSON tại cả ba cỡ. SQLite có cảnh báo thử nghiệm trên stderr.
+## Ghi chú
 
-```text
-v22.23.4 darwin arm64 Apple M4
-N p50_ms p95_ms queries
-10 0.090 0.103 21
-100 0.836 3.002 201
-1000 8.576 17.261 2001
-v22.23.4 darwin arm64 Apple M4
-N p50_ms p95_ms queries
-10 0.025 0.031 1
-100 0.135 0.210 1
-1000 1.216 1.369 1
-nextDue 2031-02-01 2031-02-01
-{"id":"s1","email":"an0@example.com","status":"active","total":14.18,"nextDue":"2031-02-01"}
-Khớp từng trường và thứ tự.
-```
+- Mục 1.4 có bảng 3 cột: CQRS trong code / tách database đọc và ghi / event sourcing.
+- Bảng p95 giữ số đo của bản lab cũ (SQLite trong bộ nhớ, Node 22); bỏ tên máy, hộp "Chưa đo" nêu phần chưa đo.
 
-Bản sao tạm, thêm skipped vào điều kiện rồi thử độc lập sắp theo ngày. Cả hai làm assert.deepEqual đỏ. Khôi phục xanh rồi patch -p1 < column.patch, node verify.ts --column kiểm [1,0,0]. Trích stdout.
+## Lượt sửa theo đọc thử (22/12)
 
-```text
-nextDue 2031-02-01 2031-01-06
-nextDue 2031-02-01 2031-01-20
-+++ copy/truoc/app/ports.ts
-+++ copy/truoc/app/admin.ts
-+++ copy/truoc/adapters/sqlite.ts
-+++ copy/sau/list.ts
-nextDue 2031-02-01 2031-02-01
-{"id":"s1","email":"an0@example.com","status":"active","total":14.18,"nextDue":"2031-02-01","skippedCount":1}
-Khớp từng trường và thứ tự.
-```
-
-## Nguồn và giới hạn
-
-- [Fowler, CQS](https://martinfowler.com/bliki/CommandQuerySeparation.html) — Meyer, mức phương thức, ngoại lệ pop.
-- [Fowler, CQRS](https://martinfowler.com/bliki/CQRS.html) — hai model có thể chung DB, event sourcing tuỳ chọn, chỉ dùng cục bộ khi lợi ích xứng đáng. Trích dẫn ở tmp/sources/arch-17.md.
-- s2-hexagonal/src/app và adapters/sqlite.ts chép vào truoc, chỉ thêm ORDER BY rowid ở all. Đoạn đếm và lấy hạng từ arch-02-quality-scenario/measure.ts.
-- Chưa đo tải đồng thời hay HTTP. Gói phải có plan. SQL gốc không cam kết thứ tự nên cố định rowid cả hai bản trong lab. Giữ cách làm tròn admin khác job. Ba file so với một là số file trong patch cụ thể, không tính UI. Bảy giây là giả thiết.
-
-## OPENINGS.md
-
-| 17 | Đặt con trỏ vào kiểu dữ liệu để thêm cột | Nhân viên muốn đếm kỳ đã bỏ nhưng kiểu gói còn dùng cho job thu tiền |
+- 2.2: ví dụ đổi thành gói bỏ 1, 3, 5 (bỏ thêm kỳ 6 được) và 1, 4, 5 (bị chặn vì 4, 5, 6).
+- Luật dời ngày giao giới thiệu ở 1.1. §4 nói nghĩa "kỳ chờ có số nhỏ nhất" do bản cũ và test chốt, thừa nhận 20/01 nghe hợp lý hơn, và tách đổi nghĩa thành yêu cầu riêng. Thêm ngày gốc 13/01 của kỳ 2.
+- So sánh JOIN: gói còn 5 kỳ ra 5 dòng, gói đã huỷ biến mất; truy vấn con trả một giá trị hoặc null.
+- "giảm 2.001 lần" thành "từ 2.001 xuống 1".
+- Câu "kết quả của thời điểm đã qua" chuyển vào gạch đầu dòng cập nhật sau.
+- SVG arch17-due thêm nhãn "Xếp theo số kỳ" (viewBox cao 223), đã render lại.
+- Định nghĩa màn đọc viết lại; câu dẫn danh sách 3 mục đổi thành "hai đường đi riêng nhưng gặp nhau ở database".
+- Giải thích `adminTotalRounded` ở 1.2, `admin_total` = hàm đó đăng ký với SQLite, giải thích `quantity`/`discount_percent`.
+- Chốt một tên "bảng đọc" cho 1.4, 1.5, 2.3 và Đi sâu.
+- Bỏ chữ "ba cột" ở mục 5.
+- Để vừa 13.000 ký tự: bỏ câu N+1 ở 1.2 (mục 3 đã có), rút gọn details §4, câu ghi đè ở 2.2, hộp Chưa đo.
