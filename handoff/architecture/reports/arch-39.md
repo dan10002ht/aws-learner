@@ -1,77 +1,54 @@
-# Bài 39
+# Báo cáo bài 39
+
+Phần chữ có 12965 ký tự sau khi bỏ SVG (dưới trần 13.000). Hai hình giữ từ bản cũ: "cùng 12.000 ... hai cách đến" và thanh p95 900 / 230 / ngưỡng 300 ms, đổi "ảnh" thành "nhãn". Đã render từng hình bằng `rsvg-convert -b white` và xem PNG. Lượt sửa đọc thử không đổi SVG.
+
+Ba tình huống của bản cũ (lớp học, định giá–kho, kết xuất ảnh) được đặt vào chuỗi cà phê: nhóm bán gói (50 suất, bán thành 51), nhóm kho (giá cuối trên phiếu, 7/10 lần đổi giá phải sửa), nhóm nhãn (tạo nhãn chạy chung máy với màn tra cứu). Giữ nguyên các phép tính bài tập và ba nguồn Segment, Prime Video, Shopify kèm phạm vi không suy ra được. Bỏ lab check.ts và lệnh chạy; còn một ADR mẫu rút gọn trong details ở mục 4.
 
 ## Gate
 
 ```text
-$ python3 handoff/architecture/gate-arch.py lessons/architecture/arch-39-chon-kien-truc.md
-arch-39-chon-kien-truc.md: 17074 ký tự, 2 svg, 5 nhãn -> PASS
-exit 0
-$ python3 handoff/architecture/tools/check-visuals.py lessons/architecture/arch-39-chon-kien-truc.md
+python3 handoff/architecture/gate-arch.py lessons/architecture/arch-39-chon-kien-truc.md (exit 0)
+arch-39-chon-kien-truc.md: 12965 ký tự, 2 svg -> PASS
+python3 handoff/architecture/tools/check-visuals.py lessons/architecture/arch-39-chon-kien-truc.md (exit 0)
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 0, icon dùng 0
-exit 0
-$ python3 handoff/aws-hub/check-emoji.py lessons/architecture/arch-39-chon-kien-truc.md
+python3 handoff/aws-hub/check-emoji.py lessons/architecture/arch-39-chon-kien-truc.md (exit 0)
 OK: 1 file sạch emoji
-exit 0
-$ git diff --check
-exit 0
+git diff --check (exit 0)
 ```
 
-Đã render cả hai SVG bằng `rsvg-convert -b white` và xem PNG.
+## Thuật ngữ
 
-## Lab trên Node 22.23.4
+Tính từ dòng tiêu đề, kể cả các dòng SVG.
 
-```bash
-cd labs/architecture/arch-39-chon/
-node check.ts truoc/A.md
-node check.ts sau/*.md
-WORK=$(mktemp -d)
-mkdir "$WORK/test"
-cp check.ts package.json sau/A.md "$WORK/test/"
-cd "$WORK/test"
-sed -n '/^## Decision$/,/^## Status$/p' A.md | head -n 2 > loi.md
-node check.ts loi.md
-echo $?
-cp A.md loi.md
-node check.ts loi.md
-```
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| Gói đăng ký, kỳ, chuỗi nhiều quán | 7 | 7 |
+| Suất | 9 | 9 |
+| Phát hành | 13 | 13 |
+| Microservices, service | 17 | 17 |
+| Lực | 23 (tiêu đề mục) | 25 |
+| Giao dịch | 42 | 42 |
+| Module | 43 | 43 |
+| Cụm máy | 44 | 44 |
+| API | 58 | 58 |
+| Định luật Conway | 60 | 60 |
+| Thử tải, kịch bản chất lượng, p95, ms | 62 | 62 |
+| Hàng chờ | 79 | 79 |
+| Đích nhận | 87 | 87 |
+| Modular monolith | 89 | 89 |
+| ADR | 95 | 95 |
 
-```text
-truoc/A.md: 1/6 mục, thiếu Context, Status, Consequences, Loại, Xem lại
-sau/A.md: 6/6 mục
-sau/B.md: 6/6 mục
-sau/C.md: 6/6 mục
-loi.md: 1/6 mục, thiếu Context, Status, Consequences, Loại, Xem lại
-1
-loi.md: 6/6 mục
-```
+## Lượt sửa theo đọc thử (22/12)
 
-## Đối chiếu nguồn
+- Lỗi bán 51 suất gán lại đúng nguyên nhân (hai lần mua chen nhau): bảng 1.4 hàng giao dịch ("trừ suất có điều kiện và ghi đơn trong cùng một lần, kể cả khi hai lần mua chen nhau"), bảng mục 4 hàng 1, đáp án tự kiểm 3 theo câu gợi ý.
+- 1.1 thêm bối cảnh quy mô: tiệm đã thành chuỗi nhiều quán (Bài 33), gói 50 suất nhiều khách cùng chờ giờ mở bán, đầu tháng các quán cùng khuyến mãi nên đợt tạo nhãn chung dồn 12.000 nhãn trong một phút. Phép tính giữ nguyên.
+- Ví dụ xe ở 1.3 thay bằng "40 thùng là bắt buộc, ít xăng chỉ là lực".
+- ADR mẫu: quyết định có điều kiện "chọn cụm riêng chỉ khi phép thử giới hạn CPU trượt", nói rõ vẫn cùng chương trình, chỉ chạy thêm một bản trên cụm riêng nhận việc tạo nhãn; giới hạn CPU chuyển sang "Chưa loại". Ô kết luận cột Nhãn đổi thành "thử giới hạn CPU trước; trượt thì chạy trên cụm riêng".
+- Câu mở mục 4 viết lại theo gợi ý (hàng 1 cần giao dịch thì giữ chung).
+- Mục 3: 180 giây "vừa chạm ngưỡng 3 phút, chậm thêm một chút là trượt".
+- Kịch bản chất lượng ở 2.1, đoạn Conway viết lại theo gợi ý; hàng 4 bảng mục 4 nêu rõ nhóm nào trả chi phí.
+- "Kho": người thì "nhóm kho", code thì "phần kho" (1.1, 1.2, 2.1, bảng, mục 5, tự kiểm 2).
+- Mục 5 bỏ "dời dữ liệu sang database khác", thay bằng lý do "một chỗ gọi sai sửa trong một buổi".
+- Để giữ ≤13.000: bỏ câu "ba chuyện ba nguyên nhân", câu tổng kết sau bảng 1.4, đoạn "hỏi thứ gì bị tính tiền" ở 2.2, rút gọn đoạn "đổi một chi tiết" và vài câu ở mục 3.
 
-| Mệnh đề | Trích nguyên văn tiếng Anh | URL |
-|---|---|---|
-| Conway và kênh liên lạc | designs which are copies of the communication structures of these organizations. | https://www.melconway.com/Home/Committees_Paper.html |
-| Kịch bản chất lượng | can formulate scenarios for given qualities with context, stimulus, response, and measurement | https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html |
-| Segment gộp dịch vụ | consolidate the now over 140 services into a single service. | https://segment.com/blog/goodbye-microservices/ |
-| Trực khi tăng tải | get paged to deal with load spikes. | https://segment.com/blog/goodbye-microservices/ |
-| Thư viện chung | deploy 140+ services for a change to one of the shared libraries. | https://segment.com/blog/goodbye-microservices/ |
-| Thời gian phát hành | One engineer can deploy the service in a matter of minutes. | https://segment.com/blog/goodbye-microservices/ |
-| Phạm vi lỗi | the service will crash for all destinations. | https://segment.com/blog/goodbye-microservices/ |
-| Chi phí điều phối | Our service performed multiple state transitions for every second of the stream, so we quickly reached account limits. | https://web.archive.org/web/20230504223922/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90 |
-| Chi phí lưu ảnh | the high number of Tier-1 calls to the S3 bucket was expensive. | https://web.archive.org/web/20230504223922/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90 |
-| Cùng tiến trình | we moved all components into a single process to keep the data transfer within the process memory | https://web.archive.org/web/20230504223922/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90 |
-| Phân bộ dò | parametrizing each copy with a different subset of detectors. | https://web.archive.org/web/20230504223922/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90 |
-| Chi phí hạ tầng VQA | Moving our service to a monolith reduced our infrastructure cost by over 90%. | https://web.archive.org/web/20230504223922/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90 |
-| Quy mô | we’re able to handle thousands of streams | https://web.archive.org/web/20230504223922/https://www.primevideotech.com/video-streaming/scaling-up-the-prime-video-audio-video-monitoring-service-and-reducing-costs-by-90 |
-| Ảnh hưởng ngoài ý muốn | Making a seemingly innocuous change could trigger a cascade of unrelated test failures. | https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity |
-| Chọn module | We chose to evolve Shopify into a modular monolith | https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity |
-| Quy mô khối chính | Shopify’s core monolith has over 2.8 million lines of Ruby code and 500,000 commits. | https://shopify.engineering/shopify-monolith |
-| Đồ thị dày | every component depended on over half of all the other components. We also had lots of circular dependencies. | https://shopify.engineering/shopify-monolith |
-| Bối cảnh ADR | Context This section describes the forces at play | https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions |
-
-## Dòng đề nghị cho OPENINGS.md
-
-| 39 | Ba nhóm cùng hỏi có nên dùng microservices trong một tuần | Trùng suất cuối, đổi giá kéo theo sửa kho, kết xuất ảnh làm chậm tra cứu |
-
-## Giới hạn và chỗ chưa chắc
-
-Ba hồ sơ và chi phí là giả định. Script chỉ đếm mục có nội dung. URL Prime Video gốc hiện chuyển trang, đã lấy bản lưu HTML gốc ngày 04/05/2023 bằng Wayback với hậu tố id_. Segment chuyển về Twilio. Đã kiểm từng trích đoạn trong văn bản gốc sau khi chuẩn hoá khoảng trắng. Các file đối chiếu ở tmp/sources/arch-39-src và arch-shared-src.
+Không sửa: giữ chữ "giao dịch" (đã định nghĩa ở 1.4) thay cho "transaction" trong câu gợi ý, để một thứ một tên trong bài.

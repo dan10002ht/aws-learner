@@ -1,74 +1,49 @@
-# Bài 40
+# Báo cáo bài 40
+
+Phần chữ có 12953 ký tự sau khi bỏ SVG (dưới trần 13.000). Hai hình giữ từ bản cũ: "ba kỳ đã thu, ba đơn nhưng giao sai" và "quỹ mười ngày công". Đã render từng hình bằng `rsvg-convert -b white` và xem PNG. Lượt sửa đọc thử không đổi SVG.
+
+Mục 3 đếm thứ đếm được (việc xin chốt, phương án, mục RFC, rủi ro có người dừng, phản biện đã lường trước) rồi giữ hai phép tính của bản cũ (18 giờ chờ; 7 và 13 ngày công trên quỹ 10; 720 USD, 24 giờ trực). Năm câu phản biện thành bảng từng lượt ở mục 4; RFC mẫu trong details. Bỏ check.ts, giới hạn 300 đơn vị và mọi lệnh chạy.
 
 ## Gate
 
 ```text
-$ python3 handoff/architecture/gate-arch.py lessons/architecture/arch-40-trinh-bay-bao-ve.md
-arch-40-trinh-bay-bao-ve.md: 16891 ký tự, 2 svg, 3 nhãn -> PASS
-exit 0
-$ python3 handoff/architecture/tools/check-visuals.py lessons/architecture/arch-40-trinh-bay-bao-ve.md
+python3 handoff/architecture/gate-arch.py lessons/architecture/arch-40-trinh-bay-bao-ve.md (exit 0)
+arch-40-trinh-bay-bao-ve.md: 12953 ký tự, 2 svg -> PASS
+python3 handoff/architecture/tools/check-visuals.py lessons/architecture/arch-40-trinh-bay-bao-ve.md (exit 0)
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 0, icon dùng 0
-exit 0
-$ python3 handoff/aws-hub/check-emoji.py lessons/architecture/arch-40-trinh-bay-bao-ve.md
+python3 handoff/aws-hub/check-emoji.py lessons/architecture/arch-40-trinh-bay-bao-ve.md (exit 0)
 OK: 1 file sạch emoji
-exit 0
-$ git diff --check
-exit 0
+git diff --check (exit 0)
 ```
 
-Đã render cả hai SVG bằng `rsvg-convert -b white` và xem PNG.
+## Thuật ngữ
 
-## Lab trên Node 22.23.4
+Tính từ dòng tiêu đề, kể cả các dòng SVG.
 
-```bash
-cd labs/architecture/arch-40-rfc/
-node check.ts truoc.md
-node check.ts mau.md
-node check.ts sau.md
-WORK=$(mktemp -d)
-cp check.ts package.json sau.md "$WORK/"
-cd "$WORK"
-sed '/^## Chi phí$/,/^$/d' sau.md > loi.md
-node check.ts loi.md
-echo $?
-cat sau.md sau.md > dai.md
-node check.ts dai.md
-echo $?
-cp sau.md loi.md
-node check.ts loi.md
-```
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| Gói đăng ký, kỳ | 7 | 7 |
+| Module, phát hành | 9 | 9 |
+| Service, ngày công | 11 | 11 |
+| RFC | 21 (tiêu đề mục) | 23 |
+| ADR | 36 (tiêu đề mục) | 38 |
+| iSAQB | 62 | 62 |
+| Đối soát | 64 | 64 |
+| Ba loại phản biện: dữ kiện, giá trị, rủi ro | 87 | 91–93 |
+| Giờ trực, người trực | 119 | 119 |
+| Trưởng kho | 125 | 125 |
+| Trưởng ca | 132 | 132 |
 
-```text
-truoc.md: 1/6 mục, 18/300 đơn vị
-Thiếu Vấn đề, Chi phí, Rủi ro, Cách đảo lại, Câu hỏi mở
-mau.md: 0/6 mục, 19/300 đơn vị
-Thiếu Vấn đề, Phương án, Chi phí, Rủi ro, Cách đảo lại, Câu hỏi mở
-sau.md: 6/6 mục, 234/300 đơn vị
-loi.md: 5/6 mục, 197/300 đơn vị
-Thiếu Chi phí
-1
-dai.md: 6/6 mục, 468/300 đơn vị
-Vượt 168 đơn vị
-1
-loi.md: 6/6 mục, 234/300 đơn vị
-```
+## Lượt sửa theo đọc thử (22/12)
 
-## Đối chiếu nguồn
+- Câu 4 / ràng buộc một đơn mỗi cặp: nói rõ bảng đơn của module kho hiện nay chưa có, chỉ bản tách ở Bài 38 có; phép thử lượt 4 chạy sau khi thêm ràng buộc (sửa cả ô trả lời lượt 4). Bài 38 sửa tương ứng.
+- RFC mẫu, mục Phương án: 2 ngày dựng service kho tối thiểu và khung giờ riêng; thời gian chờ đo bằng 8 lần phát hành thật trong 2 tuần, 100 kỳ giả chỉ kiểm đủ đơn. Lượt 2 bỏ chữ "thử".
+- 1.1 thêm câu "Bài này siết luật trước giờ xe chạy của Bài 38 thành 5 phút để có mốc đo" và câu nhân viên kho phải xử lý tay lỗi trong lúc chờ.
+- Bảng Đếm: "1 (Phương án, chỉ nêu lợi ích)". Giữ bảng vì brief yêu cầu mục 3 đếm thứ đếm được.
+- Tiêu đề ở 2.1 và tiêu đề RFC mẫu thống nhất: "Xin 2 ngày công thử xem có giảm thời gian chờ bản sửa kho xuống tối đa 1 giờ được không".
+- Lượt 1 trả lời theo gợi ý (8 bản, hai mốc); "kỳ chưa rõ" → "kỳ không biết đã có đơn hay chưa"; mục 5 "chờ viết RFC sáu mục rồi xin ý kiến".
+- Bảng mục 4 thêm cột "Người hỏi" (trưởng nhóm 1–3, trưởng kho 4, người trực 5); trưởng kho được giải thích là người phụ trách kho hàng.
+- "Kho": người thì "nhóm kho" / "nhân viên kho" / "trưởng kho", code thì "phần kho".
+- Để giữ ≤13.000: bỏ câu cuối 1.4, câu cuối 2.3, câu "bản đề xuất chỉ là bước giữa", rút gọn 1.2, "đổi một chi tiết".
 
-| Mệnh đề | Trích nguyên văn tiếng Anh | URL |
-|---|---|---|
-| Làm rõ yêu cầu | clarify and scrutinize the requirements and constraints. | https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html |
-| Quyết định ranh giới | decide how to decompose the system into building blocks, while determining dependencies and interfaces between the building blocks | https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html |
-| Truyền đạt | communicate and document software architecture based on views, architectural patterns, cross-cutting concerns, and technical concerns | https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html |
-| Theo dõi thực hiện | review and ensure the consistency of source code and software architecture | https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html |
-| Giải thích hệ quả | identify, highlight, and justify the consequences of architectural decisions to other stakeholders | https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html |
-| Trạng thái ADR | Status A decision may be "proposed" if the project stakeholders haven't agreed with it yet, or "accepted" once it is agreed. | https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions |
-| Hệ quả ADR | Consequences This section describes the resulting context, after applying the decision. | https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions |
-
-## Dòng đề nghị cho OPENINGS.md
-
-| 40 | Đề xuất đúng kỹ thuật bị bác sau cuộc họp mười phút | Tách Delivery để kho phát hành riêng nhưng chưa nói phải lùi việc gì và giảm chờ bao lâu |
-
-## Giới hạn và chỗ chưa chắc
-
-Đã đối chiếu s4-modular/src/subscriptions/app/events.ts (lưu trước, CyclePaid gọi deliver), subscriptions/api.ts (nối delivery với afterCommit) và delivery/api.ts (id là khoá chính, không có unique theo cặp). Số liệu cuộc họp là giả định, không phải kết quả benchmark. RFC sáu mục, cách phân loại phản biện và 300 đơn vị là quy ước bài tập, không đo trang in hay chấm đúng sai. Script không chạy dịch vụ giao hàng. mr-pattern-scan dùng origin/main vì repo không có origin/master, không có file JS thuộc phạm vi scanner.
+Không sửa: không cắt bảng Đếm ở mục 3 (lý do ở trên).
