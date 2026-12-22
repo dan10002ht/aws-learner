@@ -1,304 +1,238 @@
 # Bài 31 — Contract giữa các phần
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Sáng thứ hai, màn chăm sóc khách trắng trang ngay khi nhân viên mở đơn giao cà phê. Chiều thứ sáu, nhóm Delivery vừa đổi tên trường `status` thành `state` trong phản hồi tra đơn. Tất cả test của Delivery đều xanh, kể cả test vừa sửa để kiểm tra tên mới. Nhân viên kho dùng màn mới vẫn tra được chính đơn ấy. Làm cách nào để lần sau người đổi tên nhìn thấy lỗi ngay trong lúc kiểm tra bản sửa của mình?
+### 1.1 Màn chăm sóc khách hỏi kho
 
-## ⏸ Dừng lại — đoán trước
+Tiệm cà phê bán gói đăng ký gồm sáu lần giao, mỗi lần gọi là một **kỳ**. Mỗi kỳ thu tiền thành công phải có đúng một đơn giao, nhưng từ lúc thu tiền tới lúc kho mở đơn có thể cách nhau vài phút.
 
-Bạn được thêm một phép thử vào quy trình phát hành Delivery. Phép thử nào sẽ báo đỏ đúng lúc màn cũ còn cần `status`?
+Kho có một **hàm tra đơn**: nhận mã gói và số kỳ, trả về `{ "status": "preparing" }` nếu đơn đã có và kho đang chuẩn bị hàng, hoặc `null` nếu kỳ đó chưa có đơn. Hai màn hình dùng hàm này. **Màn chăm sóc khách** do nhóm quản lý gói làm, để nhân viên trả lời khách "đơn của chị đang được chuẩn bị" hay "chưa có đơn". **Màn kho** do chính nhóm kho làm, cho nhân viên đóng hàng.
 
-- A. Kiểm tra mọi phản hồi đều khớp mô tả mới nhất do Delivery phát hành.
-- B. Chạy kỳ vọng của bản màn chăm sóc khách đang dùng trên phản hồi thật của Delivery sắp phát hành.
-- C. Kiểm tra số dòng trong bảng đơn trước và sau khi đổi tên trường bằng nhau.
+### 1.2 Đổi tên một trường, màn cũ trắng trang
 
-## 2. Cơ chế
+1. Chiều thứ Sáu, nhóm kho đổi tên trường `status` thành `state` trong câu trả lời của hàm tra đơn, cho khớp với màn kho mới. Họ sửa luôn test của mình; mọi test đều xanh.
+2. Màn kho mới đọc `state` và chạy tốt.
+3. Sáng thứ Hai, Lan gọi hỏi đơn kỳ 2. Màn chăm sóc khách vẫn đọc `status` ra `undefined`, code dùng tiếp giá trị đó nên ném lỗi và trang trắng.
 
-B bắt được lỗi vì người quyết định khi nào bỏ phép thử là người còn dùng tên cũ. Với A, người đổi tên có thể sửa cả mô tả lẫn code trong cùng một lần. Với C, ta thậm chí có thể bỏ hết trường trong phản hồi mà số đơn vẫn đúng.
+Đơn của Lan vẫn nằm nguyên trong kho, không dữ liệu nào bị mất. Thứ duy nhất thay đổi là hình dạng câu trả lời, nhưng màn chăm sóc khách đã dựa vào hình dạng đó.
 
-**Contract là những cam kết mà bên gọi dựa vào để xử lý kết quả, kể cả khi lời gọi thất bại hoặc không trả lời kịp.**
+### 1.3 Contract là gì
 
-### 2.1 Khi nào được nói với khách rằng đã có đơn?
+**Contract là những điều bên trả lời hứa với bên hỏi: gửi gì, nhận lại gì, mỗi giá trị nghĩa là gì, lỗi được báo ra sao và trả lời trong bao lâu. Bên hỏi viết code dựa trên những lời hứa đó.**
 
-Mở `labs/architecture/s4-modular/src/subscriptions/app/events.ts` và đọc hai dòng trong hàm mà `afterCommit` trả về. Ở đây Subscriptions là bên tiêu thụ (consumer), Delivery là bên cung cấp (provider). Hãy nhìn thứ tự gọi trước khi nhìn kiểu dữ liệu.
+Bên trả lời gọi là **provider** (bên cung cấp), ở đây là kho. Bên hỏi gọi là **consumer** (bên dùng), ở đây là hai màn hình.
 
-```ts
-    if (event.type === "CyclePaid") deliver(id, event.number);
-    await notify(email, subject(event));
-```
+Hình dung nhà cung cấp sữa hẹn với tiệm: mỗi sáng đặt thùng ở cửa sau, ngày hết hạn ghi trên nắp. Một hôm họ chuyển nhãn xuống thân thùng. Sữa vẫn tốt, nhưng nhân viên quen nhìn nắp sẽ tưởng thùng không có hạn và bỏ đi.
 
-Khi đã thu tiền, Subscriptions đưa mã gói và số kỳ cho Delivery. Hàm `deliver` ghi đơn ngay trong lời gọi rồi trả về `void`, nghĩa là bên gọi không nhận một đối tượng kết quả. Nếu SQLite từ chối ghi, lỗi thoát ra trước dòng gửi thư. Việc lưu kỳ đã hoàn tất trước đó. Bởi vậy nhân viên thấy kỳ đã thu tiền cũng chưa thể hứa với khách rằng đơn đã vào kho.
+Với hàm tra đơn, contract gồm bốn phần:
 
-Tình huống đầu bài thêm một nhu cầu vào bản sao của s4. Nhân viên muốn tra đơn theo gói và kỳ để biết kho đang chuẩn bị hay chưa. Ta thêm hàm `lookup` cho tình huống mỗi cặp có tối đa một đơn. Đó là giả thiết của bộ dữ liệu thực hành. Bảng gốc có khoá chính trên mã đơn riêng, vẫn cho ghi hai đơn của cùng một cặp. Nếu sản phẩm cho phép tách một kỳ thành nhiều kiện, phải hỏi lại nhân viên muốn xem kiện nào trước khi quyết định trả một đối tượng.
+| Phần của contract | Với hàm tra đơn |
+|---|---|
+| Hình dạng | Nhận mã gói và số kỳ; trả đối tượng có trường `status` kiểu chuỗi, hoặc `null` |
+| Ý nghĩa | `preparing` là kho đã nhận đơn và đang chuẩn bị; `null` là chưa có đơn |
+| Lỗi khác kết quả rỗng | Kho không đọc được dữ liệu thì báo lỗi, không trả `null` |
+| Thời gian | Trả lời trong một hạn chờ hai bên đã thống nhất |
 
-Thử viết điều mà hai nhóm cần thống nhất dưới dạng bốn câu hỏi. Cột cuối cho thấy vì sao chỉ chia sẻ kiểu TypeScript vẫn thiếu thông tin nếu sau này chuyển sang gọi một dịch vụ qua mạng.
+Nhóm kho ở mục 1.2 chỉ nhìn phần thứ nhất, và chỉ nhìn từ phía mình.
 
-| Cần biết gì? | Hàm tra trong bản sao | Nếu tách thành dịch vụ |
-|---|---|---|
-| Dữ liệu có hình dạng nào? | Nhận mã gói và số kỳ, trả đối tượng có `status` dạng chuỗi hoặc `null` | Quy định cách mã hoá số kỳ và trường bắt buộc trong phản hồi thành công |
-| Giá trị nói lên điều gì? | `preparing` là kho đang chuẩn bị, `null` là chưa tìm thấy đơn | Giữ nghĩa ấy khi đổi tên, kể cả lúc kho chưa giao cho hãng vận chuyển |
-| Lỗi khác kết quả rỗng thế nào? | Lỗi truy vấn thoát ra ngoài hàm | Phân biệt lỗi tạm thời với trả lời thành công rằng chưa có đơn |
-| Chờ tới khi nào? | Đọc SQLite đồng bộ, hàm không đặt hạn riêng | Thoả thuận hạn chờ và cách màn hình báo chưa xác minh được |
+### 1.4 Thay đổi tương thích khác thay đổi phá vỡ thế nào
 
-Giả sử màn hình dành 800 ms cho cả lượt tra, trong đó cần chừa 200 ms để dựng trang. Nếu cho phép hai lần gọi, mỗi lần 400 ms và nghỉ 100 ms ở giữa, riêng phần gọi đã tốn tối đa 900 ms. Muốn giữ hai lần gọi bằng nhau, mỗi lần chỉ còn tối đa (800 − 200 − 100) / 2 = 250 ms nếu bỏ qua chi phí khác. Hết giờ là hết ngân sách chờ của màn hình. Kho có thể vẫn đang xử lý. Hiển thị “chưa có đơn” lúc này dễ khiến nhân viên bấm tạo bù.
+Một thay đổi là **tương thích** (backward compatible) nếu bên dùng cũ, không sửa dòng nào, vẫn chạy đúng. Thay đổi là **phá vỡ** (breaking) nếu bên dùng cũ phải sửa mới chạy đúng.
 
-Trong tương tác đồng bộ, bước tiếp theo cần câu trả lời của bên kia. Dù code dùng `await`, nếu màn phải đợi kho xác nhận mới hiện trạng thái thì hai bên vẫn cần gặp nhau đúng lúc. Với tương tác bất đồng bộ, có thể nhận yêu cầu trước rồi báo kết quả sau. Khi ấy phải chỉ ra tín hiệu nào có nghĩa “đã nhận”, tín hiệu nào có nghĩa “đã tạo”, ghép chúng bằng mã nào và làm gì khi quá hạn vẫn chưa thấy kết quả. Sự kiện nội bộ ở Bài 26 trong s4 vẫn dẫn tới lời gọi trực tiếp trên đây. Không có hàng đợi nằm giữa hai dòng code.
+| Thường tương thích | Phá vỡ |
+|---|---|
+| Thêm trường mới `state` bên cạnh `status` | Đổi tên hoặc bỏ trường `status` |
+| Nhận thêm một tham số không bắt buộc | Bắt buộc thêm một tham số mới |
+| Trả lời nhanh hơn | Số kỳ đổi từ kiểu số sang kiểu chuỗi |
+| | Giữ chữ `preparing` nhưng trả nó sớm hơn, trước khi kho nhận đơn |
+| | Trả `{}` thay vì `null` cho "chưa có đơn" |
 
-> **Chưa đo.** Các mốc thời gian là ngân sách giả định để tập chia hạn chờ. Lab không chạy dịch vụ tra cứu qua mạng và không đo độ trễ của kho.
+Cột trái ghi "thường" vì tương thích còn tuỳ cách bên dùng đọc. Một bên dùng từ chối mọi trường lạ sẽ vỡ ngay khi kho thêm `state`.
 
-### 2.2 Có thể bỏ qua trường nào?
+### 1.5 Câu hỏi của bài này
 
-Schema là mô tả cấu trúc dữ liệu, chẳng hạn trường nào bắt buộc và kiểu nào được phép. Một bộ đọc kiểm rất chặt có thể yêu cầu đúng một khoá `status` và từ chối mọi khoá khác. Khi Delivery thêm `state`, bộ đọc ấy hỏng ngay cả lúc `status` còn nguyên. Đầu kia của vấn đề là bộ đọc nhận mọi thứ rồi biến cả lỗi thiếu trường thành một câu trả lời có vẻ hợp lệ.
+Kho muốn đổi `status` thành `state`, làm thế nào để màn chăm sóc khách không vỡ ngày nào? Và trước khi phát hành, kho làm sao biết thay đổi của mình phá vỡ ai?
 
-Cách đọc dung nạp (tolerant reader) đặt ranh giới ngay tại quyết định của bên tiêu thụ. Màn cũ cần phân biệt chưa có đơn với có đơn đang chuẩn bị. Nó chấp nhận `null` theo thoả thuận, kiểm tra trường nó cần trên đối tượng có đơn và bỏ qua những trường khác. Đặt việc đọc ở một nơi để cả phần tiêu đề và phần chi tiết không tự nghĩ ra hai cách chữa dữ liệu thiếu.
+## 2. Ý chính
 
-> **Nguồn.** Trong [Tolerant Reader](https://martinfowler.com/bliki/TolerantReader.html), Martin Fowler vận dụng nguyên tắc Postel, bên gửi cẩn trọng với dữ liệu mình gửi và bên nhận rộng rãi với phần mình có thể tiếp nhận. Ian Robinson gọi việc giới hạn kiểm tra vào dữ liệu phục vụ chức năng của bên nhận là kiểm tra vừa đủ trong [Consumer-Driven Contracts](https://martinfowler.com/articles/consumerDrivenContracts.html).
+**Contract là lời hứa với từng bên đang dùng, nên thay đổi phá vỡ phải đi từng bước: thêm cái mới, chờ mọi bên chuyển, rồi mới bỏ cái cũ; và phép kiểm chặn bản phát hành nên do chính bên dùng viết.**
 
-Giả sử kho thêm trạng thái `held` khi cần kiểm địa chỉ. Màn chỉ in mã có thể hiện nguyên chuỗi mới. Màn có nút “cho xuất kho” lại phải tắt nút khi gặp mã chưa hiểu. Cùng đọc một trường kiểu chuỗi, hai màn phải chấp nhận tập giá trị khác nhau vì hậu quả của việc đoán sai khác nhau. Quy tắc bỏ qua trường lạ cũng không cho phép bên nhận lệnh ghi tự động lưu mọi thuộc tính người gửi đưa vào.
+### 2.1 Bên dùng nên đọc chặt tới đâu
 
-#### ⏸ Dừng lại — đoán trước
+**Schema** là bản mô tả hình dạng dữ liệu: trường nào bắt buộc, kiểu nào được phép. Bên dùng có thể đọc theo hai cực, và cả hai đều có hại.
 
-Màn cũ bỏ qua mọi khoá lạ. Bản mới của màn kho chỉ đọc `state`. Có nên phát hành màn kho trước, rồi cuối ngày mới cho Delivery trả thêm `state`?
+- Đọc quá chặt: yêu cầu câu trả lời có đúng một trường `status`, từ chối mọi trường khác. Kho thêm `state`, màn vỡ dù `status` vẫn còn.
+- Đọc quá lỏng: thiếu `status` thì coi như "chưa có đơn". Màn không vỡ, nhưng nhân viên báo sai cho Lan và có thể bấm tạo đơn bù, thành hai đơn.
 
-<details>
-<summary>Xem đáp án</summary>
+Cách ở giữa gọi là **tolerant reader** (bên đọc dễ tính): kiểm đúng những trường mình cần, bỏ qua những trường khác. Màn chăm sóc khách chấp nhận `null`, với đối tượng có đơn thì đòi trường `status`, và không quan tâm kho thêm gì.
 
-Chưa được. Trong mấy giờ đầu, màn kho sẽ gặp phản hồi chỉ có `status`. Có thể đảo thứ tự phát hành hoặc dạy màn kho đọc được tên cũ trong giai đoạn chuyển tiếp. Trường hợp thứ hai phải kiểm cả dữ liệu có hai tên nhưng hai giá trị mâu thuẫn.
+Mức "dễ tính" còn tuỳ hậu quả. Giả sử kho thêm trạng thái mới `held` khi cần kiểm lại địa chỉ. Màn chăm sóc khách chỉ in chữ, nên in nguyên `held` là đủ. Màn kho có nút "cho xuất kho" thì phải khoá nút khi gặp trạng thái nó chưa hiểu, vì đoán sai ở đây là gửi hàng đi.
 
-</details>
+> **Nguồn.** Trong [Tolerant Reader](https://martinfowler.com/bliki/TolerantReader.html), Martin Fowler dựa vào nguyên tắc Postel: cẩn trọng với thứ mình gửi, rộng rãi với thứ mình nhận. Ian Robinson, trong [Consumer-Driven Contracts](https://martinfowler.com/articles/consumerDrivenContracts.html), gọi việc chỉ kiểm phần dữ liệu mình thật sự dùng là kiểm tra vừa đủ.
 
-Đổi tab để theo đường đi từ từng trường tới đúng màn dùng nó. Cả hai cách đều đã trả `state`.
+### 2.2 Đổi phá vỡ theo ba bước
+
+Cách đổi tên an toàn gọi là **expand/contract** (mở rộng rồi thu hẹp). Bấm tab để so với cách đổi thẳng.
 
 <ab-toggle data-labels="Đổi thẳng|Giữ hai tên">
-<svg viewBox="0 0 480 168" role="img" aria-labelledby="arch31-a-t arch31-a-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch31-a-t">Hai màn tra cùng đơn</title><desc id="arch31-a-d">Trường state nối tới màn mới. Màn cũ mất dữ liệu.</desc>
-<defs><marker id="arch31-a-m" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="currentColor"/></marker></defs>
-<path d="M171 126H264" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#arch31-a-m)"/>
-<g fill="currentColor" font-size="15" font-family="sans-serif" text-anchor="middle">
-<rect x="9" y="20" width="162" height="44" rx="8" stroke="currentColor" fill="#f43f5e" fill-opacity="0.15"/><text x="90" y="47">Thiếu status</text>
-<rect x="9" y="104" width="162" height="44" rx="8" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="90" y="131">state</text>
-<rect x="266" y="20" width="205" height="44" rx="8" stroke="currentColor" fill="#f43f5e" fill-opacity="0.15"/><text x="368.5" y="47">Màn cũ · lỗi</text>
-<rect x="266" y="104" width="205" height="44" rx="8" stroke="currentColor" fill="#10b981" fill-opacity="0.15"/><text x="368.5" y="131">Màn mới · PREPARING</text>
+<svg viewBox="0 0 480 190" role="img" aria-labelledby="arch31-a-t arch31-a-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
+<title id="arch31-a-t">Kho đổi thẳng tên trường</title><desc id="arch31-a-d">Kho chỉ còn trả state. Màn kho đọc được, màn chăm sóc khách không còn trường status để đọc.</desc>
+<defs><marker id="arch31-a-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
+<g fill="currentColor" font-family="sans-serif" font-size="15" text-anchor="middle">
+<text x="95" y="24">Kho trả</text><text x="370" y="24">Bên dùng</text>
+<rect x="20" y="40" width="150" height="44" rx="7" fill="none" stroke="currentColor" stroke-dasharray="5 4"/><text x="95" y="67" opacity="0.5">status (đã bỏ)</text>
+<rect x="20" y="120" width="150" height="44" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="95" y="147">state</text>
+<rect x="270" y="40" width="200" height="44" rx="7" fill="#ef4444" fill-opacity="0.15" stroke="currentColor"/><text x="370" y="67">Màn chăm sóc khách ✗</text>
+<rect x="270" y="120" width="200" height="44" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="370" y="147">Màn kho ✓</text>
+<path d="M170 142H268" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch31-a-m)"/>
 </g>
 </svg>
-<svg viewBox="0 0 480 168" role="img" aria-labelledby="arch31-b-t arch31-b-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch31-b-t">Hai màn tra cùng đơn</title><desc id="arch31-b-d">Trường state nối tới màn mới. Màn cũ vẫn nhận status.</desc>
-<defs><marker id="arch31-b-m" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="currentColor"/></marker></defs>
-<path d="M171 42H264" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#arch31-b-m)"/>
-<path d="M171 126H264" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#arch31-b-m)"/>
-<g fill="currentColor" font-size="15" font-family="sans-serif" text-anchor="middle">
-<rect x="9" y="20" width="162" height="44" rx="8" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="90" y="47">status</text>
-<rect x="9" y="104" width="162" height="44" rx="8" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="90" y="131">state</text>
-<rect x="266" y="20" width="205" height="44" rx="8" stroke="currentColor" fill="#10b981" fill-opacity="0.15"/><text x="368.5" y="47">Màn cũ · PREPARING</text>
-<rect x="266" y="104" width="205" height="44" rx="8" stroke="currentColor" fill="#10b981" fill-opacity="0.15"/><text x="368.5" y="131">Màn mới · PREPARING</text>
+<svg viewBox="0 0 480 190" role="img" aria-labelledby="arch31-b-t arch31-b-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
+<title id="arch31-b-t">Kho trả cả hai tên</title><desc id="arch31-b-d">Kho trả status và state cùng một giá trị. Màn chăm sóc khách đọc status, màn kho đọc state.</desc>
+<defs><marker id="arch31-b-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
+<g fill="currentColor" font-family="sans-serif" font-size="15" text-anchor="middle">
+<text x="95" y="24">Kho trả</text><text x="370" y="24">Bên dùng</text>
+<rect x="20" y="40" width="150" height="44" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="95" y="67">status</text>
+<rect x="20" y="120" width="150" height="44" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="95" y="147">state</text>
+<rect x="270" y="40" width="200" height="44" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="370" y="67">Màn chăm sóc khách ✓</text>
+<rect x="270" y="120" width="200" height="44" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="370" y="147">Màn kho ✓</text>
+<path d="M170 62H268" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch31-b-m)"/>
+<path d="M170 142H268" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch31-b-m)"/>
 </g>
 </svg>
-<ab-note>Đơn vẫn tồn tại. Đường đọc của màn cũ đứt ngay khi Delivery bỏ tên mà màn ấy dùng.</ab-note>
-<ab-note>Hai tên cùng lấy từ một giá trị nên có thể phát hành từng màn riêng.</ab-note>
+<ab-note>Đơn vẫn còn, nhưng màn chăm sóc khách mất đúng trường nó đọc.</ab-note>
+<ab-note>Hai tên lấy từ cùng một giá trị, nên mỗi màn chuyển sang tên mới vào lúc của mình.</ab-note>
 </ab-toggle>
 
-Cách đổi này gọi là expand/contract, mở rộng giao diện rồi thu hẹp sau khi người dùng đã chuyển hết. Đầu tiên Delivery thêm trường mới mà màn cũ không buộc phải hiểu. Một khi Delivery cam kết luôn trả `state` cho đơn tìm thấy, màn mới có thể yêu cầu trường ấy. Trong thời gian chuyển, tạo cả hai từ cùng một giá trị. Đổi tên biến trong bộ nhớ không đòi hỏi sao chép cả cột trong database.
+1. **Mở rộng.** Kho trả cả `status` lẫn `state`, cùng một giá trị. Màn chăm sóc khách vẫn đọc `status`, bỏ qua `state`, nên không vỡ.
+2. **Chuyển.** Từng bên dùng phát hành bản đọc `state`, vào lúc của mình. Kho kiểm kê ai còn đọc `status`: bản màn nào đang chạy, việc nào chỉ chạy cuối tháng, bản cũ nào có thể được bật lại khi có sự cố.
+3. **Thu hẹp.** Khi không còn bên nào đọc `status`, kho bỏ nó.
 
-Tiếp theo, phát hành từng bên đọc và ghi nhận phiên bản nào còn hoạt động. Nhật ký cho thấy máy chủ đã gửi hai trường không cho biết trình duyệt đã đọc trường nào. Phải đối chiếu phiên bản màn với code đọc của phiên bản đó, tìm cả tác vụ chạy theo tháng và bản có thể được bật lại khi có sự cố. Cuối cùng mới bỏ tên cũ. Nếu phải lùi Delivery khi màn mới đang chạy, đích lùi an toàn là bản trả cả hai tên.
+Thứ tự phát hành quan trọng. Màn kho đọc `state` chỉ được phát hành sau khi kho đã trả `state`. Trong bước 2, nếu bản phát hành mới của kho lỗi phải lùi lại, chỉ được lùi về bản trả cả hai tên; lùi xa hơn về bản chỉ có `status` sẽ làm vỡ màn kho đã đọc `state`.
 
-Đừng tận dụng lần đổi tên để đổi luôn nghĩa. Giả sử trước đây `preparing` chỉ xuất hiện sau khi kho nhận đơn, nay Delivery trả nó ngay khi tiếp nhận yêu cầu dù kho có thể từ chối. Mọi phép kiểm kiểu và phép so chuỗi đều qua. Muốn phát hiện, phải thử một yêu cầu đã tiếp nhận nhưng kho chưa xác nhận, rồi kiểm tra màn có hứa sai với khách không. Nếu cần biểu diễn cả hai mốc, hãy đặt tên riêng cho từng mốc.
+Đừng tận dụng lần đổi tên để đổi luôn nghĩa. Nếu `preparing` cần tách thành "kho đã nhận yêu cầu" và "đang đóng hàng", hãy đặt hai giá trị riêng. Khi một nghĩa cũ không còn diễn đạt được nữa, ví dụ một kỳ giờ có thể tách thành nhiều kiện hàng nên không còn một trạng thái đại diện, thì cần một **phiên bản** contract mới: bên dùng chọn rõ đọc bản cũ hay bản mới, còn kho phục vụ cả hai trong thời gian đã hẹn.
 
-### 2.3 Ai giữ ví dụ khiến bản sửa bị chặn?
+### 2.3 Để bên dùng viết phép kiểm
 
-Kiểm thử hợp đồng do bên tiêu thụ dẫn dắt (consumer-driven contract test) bắt đầu bằng một ví dụ bên tiêu thụ có thể xác nhận. Nhóm chăm sóc khách mô tả gói S7 có đơn kỳ 2 đang chuẩn bị, kỳ 3 chưa có đơn. Họ chỉ yêu cầu đọc được `status` ở kỳ 2 và nhận `null` ở kỳ 3. Nhóm kho gửi một kỳ vọng tương tự cho `state`. Delivery dựng dữ liệu đầu vào rồi chạy từng kỳ vọng với hàm sắp bàn giao.
+Test của kho ở mục 1.2 xanh vì chính người đổi tên đã sửa nó. Muốn bắt lỗi, phép kiểm phải do bên còn đọc `status` giữ. Cách làm này gọi là **consumer-driven contract test** (kiểm contract do bên dùng dẫn dắt).
 
-<svg viewBox="0 0 480 226" role="img" aria-labelledby="arch31-c-t arch31-c-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch31-c-t">Ai kiểm tra ai?</title><desc id="arch31-c-d">Hai bên tiêu thụ gửi kỳ vọng vào bộ kiểm của Delivery. Bộ kiểm gọi bản sắp phát hành và nhận phản hồi để đối chiếu.</desc>
-<defs><marker id="arch31-c-m" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="currentColor"/></marker></defs>
-<path d="M100 54V112H134" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#arch31-c-m)"/>
-<path d="M380 54V112H346" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#arch31-c-m)"/>
-<path d="M198 134V168" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#arch31-c-m)"/>
-<path d="M282 170V136" stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#arch31-c-m)"/>
-<g fill="currentColor" font-size="15" font-family="sans-serif" text-anchor="middle">
-<rect x="8" y="10" width="184" height="44" rx="8" stroke="currentColor" fill="#8b5cf6" fill-opacity="0.15"/><text x="100" y="37">Kỳ vọng màn cũ</text>
-<rect x="288" y="10" width="184" height="44" rx="8" stroke="currentColor" fill="#8b5cf6" fill-opacity="0.15"/><text x="380" y="37">Kỳ vọng màn mới</text>
-<rect x="136" y="90" width="208" height="44" rx="8" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="240" y="117">Bộ kiểm của Delivery</text>
-<rect x="136" y="170" width="208" height="44" rx="8" stroke="currentColor" fill="#10b981" fill-opacity="0.15"/><text x="240" y="197">Hàm lookup thật</text>
+1. Nhóm chăm sóc khách viết **kỳ vọng**: với gói của Lan có đơn kỳ 2 đang chuẩn bị, kỳ 3 chưa có đơn, thì kỳ 2 phải có `status` bằng `preparing`, kỳ 3 phải là `null`. Họ chỉ ghi đúng hai điều mình dựa vào.
+2. Nhóm kho viết kỳ vọng tương tự cho `state`.
+3. Trước mỗi lần phát hành, bộ kiểm của kho dựng dữ liệu của Lan, gọi hàm tra đơn **thật** của bản sắp phát hành và chạy cả hai kỳ vọng.
+
+<svg viewBox="0 0 480 236" role="img" aria-labelledby="arch31-c-t arch31-c-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
+<title id="arch31-c-t">Ai kiểm tra ai</title><desc id="arch31-c-d">Hai bên dùng gửi kỳ vọng vào bộ kiểm của kho. Bộ kiểm gọi hàm tra đơn thật của bản sắp phát hành và đối chiếu câu trả lời.</desc>
+<defs><marker id="arch31-c-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
+<g fill="currentColor" font-family="sans-serif" font-size="15" text-anchor="middle">
+<rect x="10" y="14" width="200" height="52" rx="7" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="110" y="36" font-size="14">Kỳ vọng của</text><text x="110" y="56" font-size="14">màn chăm sóc khách</text>
+<rect x="270" y="14" width="200" height="52" rx="7" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="370" y="36" font-size="14">Kỳ vọng của</text><text x="370" y="56" font-size="14">màn kho</text>
+<rect x="140" y="100" width="200" height="44" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="240" y="127">Bộ kiểm của kho</text>
+<rect x="110" y="176" width="260" height="52" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="240" y="198" font-size="14">Hàm tra đơn thật</text><text x="240" y="218" font-size="14">của bản sắp phát hành</text>
+<path d="M110 66V122H138" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch31-c-m)"/>
+<path d="M370 66V122H342" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch31-c-m)"/>
+<path d="M210 144V174" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch31-c-m)"/>
+<path d="M270 176V146" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch31-c-m)"/>
 </g>
 </svg>
 
-Đọc hình từ hai góc trên xuống. Mũi tên đi lên ở đáy là phản hồi thật để đối chiếu. Nếu thay nó bằng một đối tượng mẫu viết sẵn ở bộ kiểm, xoá `status` trong code sản phẩm sẽ chẳng làm phép thử thất bại. Nếu dùng phép so bằng toàn bộ đối tượng, chính phép thử của màn cũ lại vô tình cấm nhóm kho thêm trường.
+Bản đổi thẳng ở mục 1.2 bị chặn ngay khi bộ kiểm chạy, vì kỳ vọng của màn chăm sóc khách không tìm thấy `status`. Nó chỉ qua khi chính nhóm chăm sóc khách gỡ kỳ vọng đó, tức là khi họ đã chuyển xong.
 
-> **Nguồn.** [Ian Robinson](https://martinfowler.com/articles/consumerDrivenContracts.html) phân biệt phần nhà cung cấp công bố với phần từng bên tiêu thụ thật sự dựa vào. [Fowler](https://martinfowler.com/bliki/TolerantReader.html) đề xuất chuyển bộ đọc cùng test cho bên gửi chạy khi xây dựng bản phát hành.
-
-Khi hai nhóm có kho mã riêng, gắn kỳ vọng với phiên bản đã phát hành của từng bên đọc. Lúc duyệt thay đổi Delivery, chạy tập đang dùng và tập sắp dùng trong đợt đó. Nếu chỉ lấy nhánh mới nhất của màn hỗ trợ, một bản sửa chưa đến tay nhân viên cũng có thể làm biến mất phép kiểm cuối cùng bảo vệ họ. Lab dùng đối số dòng lệnh để bạn tự chọn tập này, nên bạn cũng có thể tự chứng minh hậu quả của việc chọn sai.
+Hai lỗi hay gặp làm phép kiểm vô dụng. Nếu bộ kiểm dùng một câu trả lời viết sẵn thay cho hàm thật, xoá `status` trong code kho sẽ không làm phép kiểm đỏ. Nếu kỳ vọng so bằng toàn bộ đối tượng, chính màn chăm sóc khách lại cấm kho thêm trường. Ngoài ra, kỳ vọng phải lấy từ bản màn **đang chạy**, vì nhân viên đang dùng bản đó. Bản trên nhánh chưa phát hành có thể đã bỏ `status`, nên kỳ vọng của nó không bắt được lỗi cho bản đang chạy.
 
 ## 3. Con số và một phép tính thử
 
-Hai màn nhân ba hình dạng phản hồi cho sáu cặp cần xét. Chạy `node demo.ts` ở mục 4, mỗi cặp được thử ở kỳ có đơn trước; chỉ cặp nào qua được kỳ đó mới được thử tiếp với kỳ chưa có đơn, nên hai cặp hỏng chỉ in một lỗi. Bảng ghi kết quả cho kỳ 2, nơi hai màn cần đọc tên trường.
+**Hạn chờ.** Khi màn hình đợi câu trả lời mới làm tiếp, gọi là gọi **đồng bộ**, thì contract phải có hạn chờ. Giả sử màn chăm sóc khách có 800 ms cho cả lượt tra, trong đó 200 ms để dựng trang, và được gọi kho tối đa hai lần, nghỉ 100 ms giữa hai lần. Mỗi lần gọi được chờ tối đa:
 
-| Delivery trả về | Màn cũ | Màn mới | Số màn đọc được kỳ 2 |
-|---|---|---|---|
-| Chỉ `status` | PREPARING | Thiếu hoặc sai state | 1/2 |
-| Cả hai tên | PREPARING | PREPARING | 2/2 |
-| Chỉ `state` | Thiếu hoặc sai status | PREPARING | 1/2 |
+(800 − 200 − 100) / 2 = 250 ms
 
-Có bốn cặp dùng được trong sáu cặp. Đừng diễn giải 4/6 thành xác suất một nhân viên gặp lỗi. Nếu sáng thứ hai tất cả nhân viên vẫn ở màn cũ và máy chủ đã bỏ `status`, toàn bộ lượt tra có đơn của họ đều rơi vào cùng một ô hỏng. Trình tự phát hành an toàn đi qua đúng bốn ô thành công, kể cả lúc hai màn đang cùng hoạt động.
+Nếu đặt mỗi lần 400 ms, riêng phần gọi đã tới 400 + 100 + 400 = 900 ms, vượt cả 800. Hết hạn chờ không có nghĩa là chưa có đơn, vì kho có thể vẫn đang xử lý. Màn phải hiện "chưa xác minh được", không hiện "chưa có đơn", để nhân viên không bấm tạo đơn bù.
 
-> **Suy luận.** Nếu máy chủ còn hai phiên bản sau bộ phân tải, màn mới có thể gặp máy chỉ trả tên cũ. Trước khi bật màn mới, cần xác nhận cả máy cuối cùng đã trả được hai tên hoặc bảo đảm màn đó chỉ đi tới máy phù hợp.
+Khi gọi **bất đồng bộ**, tức gửi yêu cầu rồi nhận kết quả sau, contract còn phải nói tín hiệu nào nghĩa là "đã nhận", tín hiệu nào là "đã tạo", và quá hạn thì làm gì.
 
-Khi rà một thay đổi ở hệ khác, dùng ba câu hỏi dưới đây để quyết định có cần duy trì một phiên bản giao diện riêng hay không. Phiên bản riêng có nghĩa bên gọi chọn rõ cách hiểu cũ hay mới, còn nhà cung cấp phải phục vụ và kiểm tra cả hai trong thời gian đã hẹn.
+**Đếm tổ hợp.** Hai màn và ba dạng câu trả lời cho 2 × 3 = 6 cặp. Bảng ghi màn nào đọc được kỳ 2.
 
-| Câu hỏi khi xem bản sửa | Có thể giữ cùng phiên bản | Nghiêng về tách phiên bản |
+| Kho trả | Màn chăm sóc khách, đọc `status` | Màn kho, đọc `state` |
 |---|---|---|
-| Dữ liệu cũ còn diễn đạt đúng sự thật? | Hai tên cùng chỉ trạng thái kho | Một đơn nay tách thành nhiều kiện, không có một trạng thái đại diện đúng |
-| Bên đọc đang chạy nhận thêm trường được không? | Đã thử bộ đọc cũ với phản hồi mở rộng | Bộ đọc ngoài quyền cập nhật từ chối khoá lạ |
-| Có kiểm soát được lúc ngừng hỗ trợ? | Thống kê được từng bản và có lịch chuyển | Đối tác có thời hạn hỗ trợ riêng, cần chọn giao diện trong thời gian dài |
+| Chỉ `status` | ✓ | ✗ |
+| Cả hai tên | ✓ | ✓ |
+| Chỉ `state` | ✗ | ✓ |
 
-## 4. Thực hành
+Bốn trong sáu cặp chạy được. Đừng đọc 4/6 thành xác suất một nhân viên gặp lỗi: nếu sáng thứ Hai mọi nhân viên còn dùng màn chăm sóc khách bản cũ mà kho đã chỉ trả `state`, thì 100% lượt tra của họ lỗi. Ba bước ở mục 2.2 là con đường chỉ đi qua các ô ✓.
 
-Dùng Node từ 22.18, không cần cài thư viện. Từ gốc repo chạy hai lệnh kiểm bên cung cấp trước khi chạy bất kỳ màn nào. Lệnh thứ hai cố ý bỏ qua giai đoạn mở rộng nên trả mã thoát 1.
+> **Chưa đo.** Các mốc thời gian là giả định để tập chia hạn chờ. Chưa đo thời gian trả lời thật của kho.
 
-```sh
-cd labs/architecture/arch-31-contract
-export NODE_NO_WARNINGS=1
-node verify.ts before old
-node verify.ts final old
-```
+## 4. Mô hình hoá từng bước
 
-```text
-before old PASS
-final old FAIL S7/2 cần status=preparing
-```
+Đi qua ba bước, mỗi dòng là một lần phát hành; bước chuyển gồm hai lần phát hành (dòng 2, 3). Cả hai màn lúc đầu đọc `status`; bản mới của cả hai đọc `state`.
 
-Mở `api.ts` để thấy hàm ghi chép từ s4 vẫn chỉ ghi đơn. Trong `provider.ts`, `fixture` dựng một database trong bộ nhớ, gọi `deliver("S7", 2)` rồi trả hàm tra cứu. Đoạn dưới nằm ngay sau câu truy vấn. Bản `final` chính là bản đổi vỡ nếu đưa ra quá sớm.
+| Lần | Phát hành | Kho trả | Màn chăm sóc khách | Màn kho |
+|---:|---|---|---|---|
+| 1 | Kho bản mở rộng | `status`, `state` | Bản cũ ✓ | Bản cũ ✓ |
+| 2 | Màn kho đọc `state` | `status`, `state` | Bản cũ ✓ | Bản mới ✓ |
+| 3 | Màn chăm sóc khách đọc `state` | `status`, `state` | Bản mới ✓ | Bản mới ✓ |
+| 4 | Kho bỏ `status` | `state` | Bản mới ✓ | Bản mới ✓ |
 
-```ts
-      if (!row) return null;
-      const status = row.status;
-      switch (version) {
-        case "before": return { status };
-        case "expand": return { status, state: status };
-        case "final": return { state: status };
-        default: throw new Error("before | expand | final");
-      }
-```
+Ở mỗi dòng, mọi bên dùng đang chạy đều ở ô ✓.
 
-Tìm đoạn do phía màn cũ viết trong `consumer-contract.ts`. Phép thử đưa đúng hàm tra cứu vào, nên dòng đầu tiên cũng bắt được trường hợp tra kỳ có đơn mà nhận `null`.
+**Đổi một chi tiết.** Đảo dòng 1 và 2: màn kho đọc `state` được phát hành trước. Trong khoảng giữa hai lần phát hành, kho vẫn chỉ trả `status`, nên màn kho gặp ô ✗. Một chi tiết khác: ở dòng 4, một máy ở quầy vẫn mở màn chăm sóc khách bản cũ từ thứ Sáu, chưa tải lại trang. Máy đó vỡ dù nhóm đã phát hành bản mới.
 
-```ts
-  old(lookup: Lookup) {
-    assert.equal(lookup("S7", 2)?.status, "preparing", "S7/2 cần status=preparing");
-    assert.equal(lookup("S7", 3), null);
-  },
-```
+<details>
+<summary>Trước dòng 4, kho làm sao biết không còn ai đọc `status`?</summary>
 
-Giờ chạy theo đúng lịch phát hành, rồi cho hai màn thử cả những tổ hợp ta chủ động tránh. Bốn dòng đầu dưới đây là phần kết quả của `npm test`.
+Log của kho chỉ cho biết kho đã gửi trường nào, không cho biết bên dùng đọc trường nào. Cần cho mỗi bên dùng gửi kèm phiên bản của mình trong từng lời gọi, rồi đối chiếu phiên bản đó với code đọc của nó. Phải tìm cả việc chạy theo tháng và bản cũ có thể bật lại khi sự cố. Với trang đang mở lâu như máy ở quầy, cần bắt trang tải lại khi phát hiện phiên bản quá cũ.
 
-```sh
-npm test
-node demo.ts
-```
-
-```text
-before old PASS
-expand old PASS
-expand new PASS
-final new PASS
-before {"status":"preparing"}
-old PREPARING / Chưa có đơn
-new Thiếu hoặc sai state
-expand {"status":"preparing","state":"preparing"}
-old PREPARING / Chưa có đơn
-new PREPARING / Chưa có đơn
-final {"state":"preparing"}
-old Thiếu hoặc sai status
-new PREPARING / Chưa có đơn
-```
-
-**Cố ý làm hỏng.** Giữ nguyên cửa sổ terminal. Chép lab ra thư mục tạm và thay chỗ báo thiếu trường trong `clients.ts` bằng câu trả lời mặc định. Lệnh dùng Node để sửa cùng một đoạn trên macOS và Linux.
-
-```sh
-LAB=$PWD
-D=$(mktemp -d)
-cp *.ts package.json "$D"
-cd "$D"
-node -e 'const fs=require("node:fs"), f="clients.ts"; fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace(/throw new Error.*;/, "return \"Chưa có đơn\";"))'
-node demo.ts | tail -3
-```
-
-```text
-final {"state":"preparing"}
-old Chưa có đơn / Chưa có đơn
-new PREPARING / Chưa có đơn
-```
-
-**Tự tìm.** Bên trái dấu gạch là kỳ 2, bên phải là kỳ 3. Tìm hai nhánh trong `read` vừa trả cùng một chuỗi cho hai dữ kiện khác nhau. Chạy `node verify.ts final old`. Vì sao dòng báo lỗi vẫn còn trong khi màn đã thôi ném lỗi? Bộ kiểm dùng kỳ vọng viết riêng, nên việc sửa màn để che lỗi không sửa được phản hồi của Delivery. Chiều ngược lại cũng đáng nhớ, phép kiểm bên cung cấp không tự bắt được mọi lỗi do chính người viết màn đưa vào.
-
-**Khôi phục.** Chép lại bộ đọc và kiểm tra cả tình huống bị chặn lẫn bản có thể phát hành khi còn hai màn.
-
-```sh
-cp "$LAB/clients.ts" .
-node demo.ts | tail -3
-node verify.ts expand both
-cd "$LAB"
-```
-
-```text
-final {"state":"preparing"}
-old Thiếu hoặc sai status
-new PREPARING / Chưa có đơn
-expand old PASS
-expand new PASS
-```
+</details>
 
 ## 5. Khi nào không dùng
 
-**Hai bên luôn thay cùng nhau.** Nếu tìm hết chỗ gọi mà chỉ thấy một hàm nội bộ trong cùng gói triển khai, không có dữ liệu tuần tự hoá lưu lại và không thể chạy lẫn hai bản, đổi tên bằng công cụ refactor rồi chạy test tích hợp thường đủ. Giữ hai tên lúc ấy tạo thêm một câu hỏi vô ích cho người viết hàm kế tiếp.
+**Hai bên luôn được phát hành cùng nhau.** Nếu hàm tra đơn chỉ được gọi trong cùng một app, không có dữ liệu nào lưu lại theo hình dạng cũ (bộ nhớ đệm, tin trong hàng đợi, bản ghi đã lưu) và không lúc nào hai bản chạy lẫn, đổi tên bằng công cụ refactor rồi chạy test tích hợp là đủ.
 
-**Dữ liệu chỉ dùng để trang trí.** Nếu màn có thể bỏ màu nhãn mà nhân viên vẫn quyết định đúng, dùng màu mặc định khi thiếu màu. Ghi màu bắt buộc trong mọi kỳ vọng sẽ khiến thay đổi giao diện chặn phát hành cả luồng tra đơn. Ngược lại, đừng dùng mặc định ấy để suy ra trạng thái kho.
+**Dữ liệu chỉ để trang trí.** Giả sử kho trả thêm màu nhãn cho mỗi trạng thái. Nếu thiếu màu thì màn vẫn đúng, dùng màu mặc định và đừng ghi màu vào kỳ vọng. Ghi vào sẽ khiến đổi giao diện kho chặn phát hành cả việc tra đơn. Nhưng đừng dùng mặc định kiểu này để đoán trạng thái đơn.
 
-**Không biết hết bên đọc.** Một tệp xuất công khai được nhiều đối tác tự tải không có danh sách đầy đủ các chương trình đang đọc. Duy trì mô tả công khai, tệp mẫu và thời hạn hỗ trợ phiên bản cũ. Chỉ dựa vào vài đối tác chịu gửi test sẽ để những người còn lại biến mất khỏi quyết định ngừng hỗ trợ.
-
-Ngay cả khi biết đủ các bên, vẫn tốn công giữ ví dụ đúng với màn thật, chạy nhiều bản và dọn dữ liệu cũ. Một phản hồi được lưu trong bộ nhớ đệm từ hôm qua có thể chỉ mang `status`. Phải chờ nó hết hạn, xoá đúng mục hoặc duy trì bộ đọc được cả hai dạng. Nếu thông điệp được lưu để phát lại nhiều năm, ngày tắt máy chủ cũ chưa nói được ngày bỏ bộ đọc cũ.
+**Không biết hết bên dùng.** Một tệp xuất công khai mà nhiều đối tác tự tải không có danh sách đầy đủ người đọc, nên không gom được kỳ vọng của mọi bên. Thay vào đó, công bố schema, tệp mẫu và thời hạn hỗ trợ phiên bản cũ.
 
 ## 6. Tự kiểm
 
-**1. Vì sao thêm một trường tuỳ chọn vẫn có thể làm màn cũ hỏng?**
+**1. Vì sao thêm một trường mới vẫn có thể làm một màn cũ vỡ?**
 
 <details>
-<summary>Xem đáp án</summary>
+<summary>Đáp án</summary>
 
-Tuỳ chọn nói rằng bên gửi có thể bỏ trường ấy. Một bộ đọc từ chối mọi khoá ngoài danh sách vẫn lỗi khi khoá xuất hiện. Thử chính bản đang chạy với phản hồi đã thêm trường mới biết nó chấp nhận hay không.
+Màn đó có thể đọc quá chặt, từ chối mọi trường không có trong danh sách của nó. Muốn biết, phải chạy chính bản màn đang dùng với câu trả lời đã thêm trường.
 
 </details>
 
-**2. Vì sao không nên đổi thời điểm trả `preparing` dù cả hai màn đều in được chữ ấy?**
+**2. Vì sao không được trả `preparing` sớm hơn dù cả hai màn vẫn in đúng chữ ấy?**
 
 <details>
-<summary>Xem đáp án</summary>
+<summary>Đáp án</summary>
 
-Nhân viên có thể dùng chữ ấy để xác nhận kho đã nhận đơn. Trả sớm hơn sẽ thay đổi lời hứa với khách. Cần thử khoảng thời gian giữa lúc nhận yêu cầu và lúc kho nhận đơn.
+Nhân viên dùng chữ ấy để nói với khách rằng kho đã nhận đơn. Trả sớm hơn là đổi nghĩa, tức một thay đổi phá vỡ mà phép kiểm kiểu dữ liệu (schema) không bắt được.
 
 </details>
 
-**3. Vì sao `final new PASS` chưa đủ cho phép bỏ `status`?**
+**3. Kho chạy kỳ vọng của màn kho mới trên bản chỉ trả `state` và thấy qua. Vì sao chưa đủ để bỏ `status`?**
 
 <details>
-<summary>Xem đáp án</summary>
+<summary>Đáp án</summary>
 
-Lệnh đó chỉ chọn bên đọc mới. Màn cũ đang mở hoặc được khôi phục sau sự cố vẫn cần tên cũ. Phải kiểm kê bên đọc còn được hỗ trợ trước khi loại kỳ vọng của nó.
+Phép kiểm đó chỉ đại diện cho màn kho. Màn chăm sóc khách bản cũ, trang đang mở lâu, hay bản cũ có thể bật lại khi sự cố vẫn cần `status`. Phải kiểm kê mọi bên dùng còn được hỗ trợ trước khi gỡ kỳ vọng của họ.
 
 </details>
 
-**Ôn lại — Bài 30. Ai nên viết truy vấn lấy trạng thái đơn khi màn của Subscriptions cần hiển thị nó?**
+**Ôn lại — Bài 30. Màn chăm sóc khách cần trạng thái đơn. Ai nên viết câu truy vấn đọc trạng thái đó?**
 
 <details>
-<summary>Xem đáp án</summary>
+<summary>Đáp án</summary>
 
-Delivery sở hữu dữ liệu đơn và cách diễn giải trạng thái. Subscriptions có thể gọi API của Delivery rồi ghép kết quả theo mã gói và kỳ. Nếu hiển thị nhiều gói, cân nhắc API lấy theo lô để tránh gọi một lần cho mỗi dòng.
+Kho, vì kho sở hữu dữ liệu đơn và cách hiểu trạng thái. Màn chăm sóc khách gọi API của kho, tức hàm kho mở cho bên khác gọi như hàm tra đơn, rồi ghép kết quả theo mã gói và số kỳ. Nếu cần nhiều gói một lúc, hỏi kho theo lô thay vì gọi một lần cho mỗi dòng.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[be-05-testing]] để đặt phép kiểm hợp đồng cạnh test tích hợp và test toàn luồng.
-- [[msg-12-schema-registry]] khi phải kiểm tra phiên bản nào đọc được thông điệp đã lưu.
-- [[be-04-async-jobs]] khi bên gọi có thể tiếp tục trước lúc kho hoàn tất công việc.
+- [[be-05-testing]] — Đặt phép kiểm contract cạnh test tích hợp và test toàn luồng.
+- [[msg-12-schema-registry]] — Kiểm phiên bản nào đọc được thông điệp đã lưu từ lâu.
+- [[be-04-async-jobs]] — Khi bên gọi đi tiếp trước lúc kho làm xong việc.
 
-→ **Bài 32 — Kiến trúc multi-tenant** — Nếu hai cửa hàng cùng có gói S7, làm sao bảo đảm người tra chỉ thấy đơn của cửa hàng mình?
+→ **Bài 32 — Kiến trúc multi-tenant** — Nếu hai tiệm cùng có gói mang cùng mã, làm sao bảo đảm người tra chỉ thấy đơn của tiệm mình?

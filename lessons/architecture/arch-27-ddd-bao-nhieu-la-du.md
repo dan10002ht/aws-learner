@@ -1,283 +1,235 @@
 # Bài 27 — DDD bao nhiêu là đủ
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Bạn mới vào nhóm gửi một bản sửa tự nguyện mang tên “Cho màn danh sách admin dùng aggregate giống phần còn lại”. Trước đây mỗi hàng trên màn hình lấy năm trường để nhân viên tra gói cà phê. Bây giờ chương trình đọc đủ sáu kỳ, dựng lại gói rồi mới tìm ngày giao tiếp theo. Bạn ấy mở hai cửa sổ đặt cạnh nhau, các hàng giống hệt, kể cả ô để trống ở gói đã huỷ. Nếu muốn từ chối bản sửa mà vẫn thuyết phục được bạn ấy giữ aggregate cho nút bỏ kỳ ngay trên hàng đó, bạn sẽ chứng minh điều gì?
+### 1.1 Màn danh sách và nút bỏ kỳ
 
-## ⏸ Dừng lại — đoán trước
+Tiệm cà phê bán **gói đăng ký**: khách mua một gói, tiệm giao 6 lần, mỗi lần gọi là một **kỳ**. Khách hoặc nhân viên được bỏ một kỳ, nhưng tiệm đặt hai luật:
 
-Bạn có thời gian viết thêm một phép thử trước khi quyết định. Phép thử nào phân biệt được trách nhiệm của hai phần trên màn hình?
+> Chỉ bỏ được kỳ còn đang chờ giao, khi gói đang hoạt động. Một gói không được bỏ quá 2 kỳ liền nhau.
 
-- A. Đếm số trường của hàng và số trường của gói, dùng kiểu nào có nhiều trường hơn.
-- B. Đối chiếu cả năm trường khi thay cách đọc, rồi thử bỏ một kỳ nối hai đoạn đã bỏ và kiểm lịch sau khi lưu.
-- C. Kiểm tra cả danh sách lẫn nút bỏ kỳ có gọi cùng một repository hay không.
+Nhân viên dùng **màn danh sách admin**. Mỗi hàng là một gói, có năm ô: mã gói, email khách, trạng thái gói, ngày giao kế tiếp và số tiền mỗi kỳ. Cạnh mỗi hàng có nút **Bỏ kỳ**, cho chọn nhiều kỳ một lúc. Với lô nhiều kỳ, tiệm quy định cả lô cùng được nhận hoặc cùng bị từ chối, để nhân viên không phải đoán kỳ nào đã lưu.
 
-## 2. Cơ chế
+Ở các bài trước, nhóm đã gom gói và sáu kỳ của nó thành một **aggregate**: một khối dữ liệu mà app luôn đọc chung, kiểm luật chung và lưu chung. Muốn đổi lịch, code phải gọi hàm `skip` của gói, và hàm này kiểm cả hai luật trên trước khi đổi.
 
-Chọn B. Một hàng có thể hiển thị chính xác dù người viết màn hình chưa từng biết cửa hàng giới hạn số kỳ được bỏ liên tiếp. Nhưng ngay khi nhân viên chọn kỳ muốn bỏ, giới hạn đó quyết định câu trả lời. Nếu bỏ qua nó, màn hình lần sau vẫn có thể hiển thị rất chính xác một lịch mà cửa hàng không cho phép tồn tại.
+### 1.2 Hai đề xuất ngược nhau
 
-**Chọn mức áp dụng DDD cho từng phần việc bằng cách tìm những luật phải cùng được giữ khi dữ liệu thay đổi, xem chúng đổi thường xuyên đến đâu và cân nhắc giá trị của việc tự làm chủ các luật ấy.**
+Một bạn mới vào nhóm gửi bản sửa "cho danh sách dùng aggregate giống phần còn lại". Code làm ba bước:
 
-### 2.1 Hàng chỉ có dữ liệu có phải là mô hình thiếu hành vi?
+1. Lấy danh sách mã gói, một lần.
+2. Với từng gói, đọc dòng gói, đọc sáu kỳ, đọc giá, rồi dựng lại aggregate gói.
+3. Hỏi aggregate ngày giao kế tiếp và số tiền mỗi kỳ.
 
-Mở `s3-domain/src/app/admin.ts`. Cùng một hàm `administration` trả ra hai thao tác. Đọc phần lấy danh sách trước. Để ý cả chỗ còn dùng một khái niệm nghiệp vụ từ chương này.
+Màn hình ra y hệt bản cũ, kể cả ô ngày để trống ở gói đã huỷ. Nhưng với ba gói, app chạy 10 câu truy vấn thay vì 1.
 
-```ts
-  function listSubscriptions() {
-    return store.list().map(row => ({
-      id: row.id, email: row.customer_email, status: row.status, nextDue: row.nextDue,
-      total: new Money(row.price_cents).total(row.quantity, row.discount_percent).cents / 100,
-    }));
-  }
-```
+Cùng tuần, một người khác đề xuất điều ngược lại: bỏ aggregate khỏi nút Bỏ kỳ, cho nút này chạy thẳng một câu `UPDATE` trên các kỳ đang chờ giao, "cho gọn". Ai đúng?
 
-Một hàng ở đây là bản chiếu (projection), tức tập dữ liệu được chọn và tính sẵn cho một nhu cầu đọc. Ngày `nextDue` là ngày của kỳ đầu tiên còn `scheduled` theo thứ tự số kỳ. Khi không có kỳ nào như vậy, truy vấn trả `null`. Màn hình chỉ cho biết trên lịch còn hẹn ngày nào. Muốn biết hôm nay có được thu tiền hay không phải xét thêm trạng thái gói. Một gói đang tạm dừng vẫn có thể hiện ngày hẹn.
+### 1.3 DDD là gì
 
-Martin Fowler dùng tên *anemic domain model* cho mô hình trông như có đủ đối tượng nghiệp vụ nhưng các đối tượng ấy chỉ cho lấy và gán dữ liệu, còn các service bên ngoài làm hết việc tính toán, kiểm luật và thay đổi chúng. Giả sử bạn đã dựng đủ gói và lịch, rồi để cả màn khách lẫn admin tự đếm kỳ, tự gán trạng thái và chuyển gói về để lưu. Bây giờ bạn vừa phải viết code dựng lại gói từ bảng, vừa phải dò từng nơi được quyền gán để biết luật có được giữ hay không. Đó là chi phí Fowler phê bình.
+**DDD (domain-driven design, thiết kế hướng nghiệp vụ) là cách viết code sao cho luật nghiệp vụ nằm trong các đối tượng mang tên nghiệp vụ, như gói, kỳ, tiền, và mỗi đối tượng tự kiểm luật của mình trước khi đổi dữ liệu.**
 
-> **Nguồn.** Trong [Anemic Domain Model](https://martinfowler.com/bliki/AnemicDomainModel.html), Fowler gọi việc rút hết hành vi khỏi mô hình như trên là một phản mẫu. Ông cũng nói có những bài toán dùng domain model không phù hợp. Phần phân biệt hàng chỉ đọc với đối tượng có quyền đổi lịch dưới đây là cách áp dụng nhận xét ấy vào lab.
+Hình dung quầy tiệm có hai thứ. Tấm bảng dán tường ghi tóm tắt các gói cho ai đi qua cũng đọc được, nhưng không ai sửa lịch trên bảng. Quyển sổ lịch thì do một người giữ. Ai muốn bỏ kỳ phải đưa yêu cầu cho người giữ sổ, người này mở đủ sáu kỳ, kiểm luật rồi mới ghi.
 
-Một thủ tục kiểm tên hiển thị rồi ghi một cột có thể diễn đạt trọn yêu cầu. Khi chủ động chọn transaction script như Bài 11, bạn dùng bản ghi trực tiếp và tránh được cả hai hàm chuyển đổi giữa dòng dữ liệu và đối tượng.
+DDD không phải công tắc bật hoặc tắt cho cả app. Với từng thao tác, có thể chọn một trong ba mức:
 
-Quay lại giá trên hàng. Gỡ việc dựng cả gói vẫn giữ được `Money` vì phần này thực sự có một quyết định dùng chung. Gói giá 1.890 cent giảm 25% cho một túi ra 1.417,5 cent. Nếu danh sách tự cắt phần lẻ, người hỗ trợ sẽ đọc 14,17 trong khi phép tính ở cổng cho ra 14,18. Vì thế lựa chọn của ta có thể nhỏ đến mức giữ một đối tượng giá trị ngay giữa một hàm trả dữ liệu thuần.
+1. **Truy vấn hoặc thủ tục ngắn** (transaction script): một hàm đọc dòng, kiểm, ghi, theo đúng thứ tự công việc. Không dựng đối tượng nghiệp vụ.
+2. **Đối tượng giá trị**: một kiểu nhỏ như `Money` gói một phép tính mà nhiều nơi phải tính giống nhau, ví dụ cách làm tròn tiền.
+3. **Aggregate**: dựng cả khối dữ liệu mà một luật cần, để luật chỉ nằm một chỗ.
 
-Đổi tab để xem phần nào biến mất khỏi đường đọc. Cả hai cách vẫn lấy giá và vẫn cần lịch trên đường ghi. Hình lược phần truy vấn để bạn tập trung vào đối tượng nào phải dựng trong ứng dụng.
+### 1.4 Hàng chỉ có dữ liệu khác mô hình thiếu hành vi thế nào
 
-<ab-toggle data-labels="Qua gói|Đọc thẳng">
-<svg viewBox="0 0 480 245" role="img" aria-labelledby="arch27-0-t arch27-0-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch27-0-t">Đọc và dựng lại lịch để vẽ từng hàng</title><desc id="arch27-0-d">Đường trên là danh sách. Đường dưới vẫn buộc thao tác bỏ kỳ đi qua gói.</desc>
-<defs><marker id="arch27-0-tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
-<g fill="currentColor" font-size="15" text-anchor="middle">
-<rect x="6" y="14" width="110" height="50" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6"/><text x="61" y="44">Danh sách</text>
-<rect x="6" y="177" width="110" height="50" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6"/><text x="61" y="207">Bỏ kỳ</text>
-<rect x="176" y="150" width="142" height="85" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><text x="247" y="178">Subscription</text><rect x="185" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="206" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="227" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="248" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="269" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="290" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/>
-<rect x="363" y="14" width="113" height="50" rx="6" fill="#10b981" fill-opacity="0.15" stroke="#10b981"/><text x="419" y="44">Money</text>
-<path d="M116 202H176" stroke="currentColor" fill="none" marker-end="url(#arch27-0-tip)"/><path d="M61 64V112H211V150" stroke="currentColor" fill="none" marker-end="url(#arch27-0-tip)"/><path d="M283 150V112H419V64" stroke="currentColor" fill="none" marker-end="url(#arch27-0-tip)"/><text x="131" y="101">nạp lịch</text><text x="355" y="101">tính tổng</text>
-<text x="246" y="135">× 3</text>
+Martin Fowler đặt tên **anemic domain model** (mô hình thiếu hành vi) cho kiểu code có đủ lớp Gói, Kỳ, nhưng các lớp này chỉ cho lấy và gán dữ liệu. Việc đếm kỳ đã bỏ, gán trạng thái, quyết định có lưu hay không đều do các hàm bên ngoài làm. Hàng của màn danh sách cũng chỉ có dữ liệu, nên dễ bị nhầm là cùng một lỗi.
+
+| Hàng của màn danh sách | Mô hình thiếu hành vi |
+|---|---|
+| Là **bản chiếu** (projection): dữ liệu được chọn và tính sẵn cho một màn hình. | Là đối tượng nghiệp vụ được dùng để sửa lịch. |
+| Không ai dùng nó để ghi, nên không có luật nào để giữ. | Luật "2 kỳ liền" nằm rải ở mọi hàm được quyền gán trạng thái. |
+| Không phải lỗi. | Fowler gọi là phản mẫu (cách làm hay gặp nhưng có hại): tốn công dựng đối tượng, nhưng luật vẫn nằm rải rác ở nhiều hàm. |
+
+Vậy câu hỏi không phải "hàng này có phương thức không", mà là "ai được dùng nó để đổi dữ liệu".
+
+> **Nguồn.** Martin Fowler, [Anemic Domain Model](https://martinfowler.com/bliki/AnemicDomainModel.html): rút hết hành vi khỏi mô hình là phản mẫu. Ông cũng nói có những bài toán không hợp với domain model.
+
+### 1.5 Câu hỏi của bài này
+
+Danh sách có cần aggregate không? Nút Bỏ kỳ có bỏ được aggregate không? Và khi đã chọn mức cho từng thao tác, đặt test ở đâu để bắt đúng lỗi mà mức đó có thể gây ra?
+
+## 2. Ý chính
+
+**Mức DDD của mỗi thao tác do luật nó phải giữ quyết định: chỉ đọc thì dùng truy vấn, phép tính dùng chung thì dùng đối tượng giá trị, còn thao tác ghi phải giữ luật trên nhiều dữ liệu thì dùng aggregate.**
+
+### 2.1 Danh sách: bỏ aggregate nhưng giữ Money
+
+Ngày giao kế tiếp là ngày của kỳ đầu tiên còn chờ giao, xếp theo số kỳ. Gói không còn kỳ nào chờ thì để trống. Một câu SQL làm được việc này cho cả danh sách, không cần dựng sáu kỳ trong bộ nhớ.
+
+Số tiền thì khác. Gói giá 1.890 cent (18,90), giảm 25%, ra 1.417,5 cent. Nếu danh sách tự cắt phần lẻ, nhân viên đọc 14,17, trong khi lúc thu tiền app dùng `Money` làm tròn lên 14,18. Vì phép làm tròn phải giống nhau ở mọi nơi, đường đọc vẫn gọi `Money` dù không dựng gói. Bấm tab để so hai cách.
+
+<ab-toggle data-labels="Dựng gói|Đọc thẳng">
+<svg viewBox="0 0 480 255" role="img" aria-labelledby="arch27-v0-t arch27-v0-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
+<title id="arch27-v0-t">Danh sách dựng lại gói</title><desc id="arch27-v0-d">Danh sách đọc gói, lịch và giá cho từng hàng rồi hỏi gói ngày giao và số tiền. Nút Bỏ kỳ cũng đi qua gói.</desc>
+<defs><marker id="arch27-v0-a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
+<g fill="currentColor" font-family="sans-serif" font-size="15" text-anchor="middle">
+<rect x="10" y="20" width="150" height="44" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="85" y="47">Danh sách admin</text>
+<rect x="170" y="93" width="140" height="50" rx="7" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="240" y="123">Gói · 6 kỳ</text>
+<rect x="330" y="20" width="140" height="44" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="400" y="47">Money</text>
+<rect x="10" y="168" width="150" height="44" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="85" y="195">Nút Bỏ kỳ</text>
+<path d="M160 42H240V91" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch27-v0-a)"/>
+<path d="M310 118H400V66" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch27-v0-a)"/>
+<path d="M160 190H240V145" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch27-v0-a)"/>
+<text x="248" y="72" text-anchor="start" font-size="14">dựng lại × 3</text>
+<text x="405" y="100" text-anchor="start" font-size="14">tính tiền</text>
+<text x="248" y="182" text-anchor="start" font-size="14">kiểm luật</text>
+<text x="240" y="243">3 gói: 10 câu truy vấn</text>
 </g>
 </svg>
-<svg viewBox="0 0 480 245" role="img" aria-labelledby="arch27-1-t arch27-1-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch27-1-t">Giữ Money ở đường đọc</title><desc id="arch27-1-d">Đường trên là danh sách. Đường dưới vẫn buộc thao tác bỏ kỳ đi qua gói.</desc>
-<defs><marker id="arch27-1-tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
-<g fill="currentColor" font-size="15" text-anchor="middle">
-<rect x="6" y="14" width="110" height="50" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6"/><text x="61" y="44">Danh sách</text>
-<rect x="6" y="177" width="110" height="50" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6"/><text x="61" y="207">Bỏ kỳ</text>
-<rect x="176" y="150" width="142" height="85" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><text x="247" y="178">Subscription</text><rect x="185" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="206" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="227" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="248" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="269" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><rect x="290" y="193" width="18" height="24" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/>
-<rect x="363" y="14" width="113" height="50" rx="6" fill="#10b981" fill-opacity="0.15" stroke="#10b981"/><text x="419" y="44">Money</text>
-<path d="M116 202H176" stroke="currentColor" fill="none" marker-end="url(#arch27-1-tip)"/><path d="M116 39H363" stroke="currentColor" fill="none" marker-end="url(#arch27-1-tip)"/><text x="237" y="30">hàng truy vấn</text>
-
+<svg viewBox="0 0 480 255" role="img" aria-labelledby="arch27-v1-t arch27-v1-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
+<title id="arch27-v1-t">Danh sách đọc thẳng</title><desc id="arch27-v1-d">Danh sách lấy năm ô bằng một câu truy vấn và chỉ gọi Money để tính tiền. Nút Bỏ kỳ vẫn đi qua gói.</desc>
+<defs><marker id="arch27-v1-a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
+<g fill="currentColor" font-family="sans-serif" font-size="15" text-anchor="middle">
+<rect x="10" y="20" width="150" height="44" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="85" y="47">Danh sách admin</text>
+<rect x="170" y="93" width="140" height="50" rx="7" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="240" y="123">Gói · 6 kỳ</text>
+<rect x="330" y="20" width="140" height="44" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="400" y="47">Money</text>
+<rect x="10" y="168" width="150" height="44" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="85" y="195">Nút Bỏ kỳ</text>
+<path d="M160 42H328" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch27-v1-a)"/>
+<path d="M160 190H240V145" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch27-v1-a)"/>
+<text x="245" y="34" font-size="14">tính tiền</text>
+<text x="248" y="182" text-anchor="start" font-size="14">kiểm luật</text>
+<text x="240" y="243">3 gói: 1 câu truy vấn</text>
 </g>
 </svg>
-<ab-note>Muốn hiện ngày kế tiếp cho ba gói, đường trên đi qua ba lịch. Đường dưới cần lịch để xét cả chuỗi kỳ đã bỏ.</ab-note>
-<ab-note>Truy vấn chọn ngày kế tiếp. Phép tính tổng vẫn dùng <code>Money</code>, còn đường ghi giữ nguyên cả sáu kỳ.</ab-note>
+<ab-note>Mỗi hàng phải dựng lại cả gói chỉ để đọc một ngày và một số tiền.</ab-note>
+<ab-note>Danh sách không còn dựng gói. Nút Bỏ kỳ vẫn đi qua gói vì luật cần đủ sáu kỳ.</ab-note>
 </ab-toggle>
 
-### 2.2 Đếm quyết định, rồi mở lịch sử sửa
+### 2.2 Nút Bỏ kỳ: giữ aggregate
 
-Thử dùng lại cách phân tích này khi bạn nhận một module lạ. Bắt đầu bằng một yêu cầu người dùng đã làm được. Ghi ra các cặp đầu vào nhìn giống nhau nhưng người phụ trách nghiệp vụ muốn kết quả khác nhau. Mỗi cặp giúp gọi tên một điều kiện cần bảo vệ. Chỉ đếm câu `if` sẽ bỏ sót điều kiện trong SQL và đếm thừa các lần kiểm cùng một luật ở nhiều nơi.
+Luật "không bỏ quá 2 kỳ liền nhau" không trả lời được nếu chỉ nhìn kỳ đang bỏ, vì phải nhìn cả kỳ hai bên. Một câu `UPDATE ... WHERE status = 'chờ giao'` chỉ kiểm được kỳ đang chờ giao; nó không kiểm gói đang hoạt động, cũng không kiểm luật 2 kỳ liền. Mục 4 cho thấy nó để lọt chuỗi ba kỳ thế nào. Vì vậy đề xuất thứ hai sai, còn đề xuất thứ nhất thừa: danh sách không ghi gì, nên dựng gói ở đó không bảo vệ được luật nào.
 
-Với một kỳ có thật, thử giữ nguyên số kỳ rồi thay riêng trạng thái gói từ hoạt động sang tạm dừng. Tiếp đó giữ gói hoạt động và đổi kỳ đang chờ thành kỳ đã thu. Cuối cùng, giữ nguyên cả hai trạng thái mà thay lịch hai bên. Ta vừa tìm được ba câu hỏi độc lập, gói có cho thao tác không, kỳ còn bỏ được không và lịch sau khi bỏ có vượt giới hạn không. Màn admin còn có quy ước riêng về việc bỏ qua số trùng và kỳ không còn chờ. Quy ước nhận đầu vào theo lô có thể khác màn khách trong khi giới hạn trên lịch vẫn dùng chung.
+Gặp một phần code lạ, dùng bốn câu hỏi sau để chọn mức. Không có ngưỡng cứng; mỗi câu chỉ cho biết nghiêng về phía nào.
 
-Giờ lấy những lần thay đổi gần nhất liên quan đến module. Với mỗi lần, ghi lại câu mà người dùng muốn đổi rồi tìm các chỗ phải sửa để câu mới đúng. Ba lần đổi thứ tự cột không làm luật bỏ kỳ biến động. Một lần thay ngưỡng phải sửa cả màn khách, tác vụ nền và công cụ nhập lại lịch cho thấy một luật có ba nơi cần nhớ. Nếu chưa có lịch sử, hãy ghi “chưa đo” rồi thử đổi yêu cầu trên một bản sao như ở mục 4.
-
-Bài 19 cho thêm một câu hỏi về phần nghiệp vụ, hay subdomain, mà nhóm đang phục vụ. Giả sử khách chọn cửa hàng vì họ có thể đi vắng rồi xếp lại các kỳ theo lịch rang. Khi ấy chính sách đổi lịch thuộc phần cốt lõi. Bảng tra của nhân viên có thể phục vụ chính sách ấy mà chỉ làm công việc hỗ trợ. Còn chuyển thư tới hộp thư khách là việc phổ thông, có thể dùng giải pháp sẵn có. Việc quyết định khách được báo huỷ khi nào vẫn thuộc cửa hàng như ở Bài 26.
-
-> **Suy luận.** [DDD Reference của Eric Evans, mục Core Domain](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) khuyên tập trung người giỏi vào phần cốt lõi. Bảng sau là cách chọn mức đầu tư cho từng thao tác trong một module. Không có ngưỡng số luật mà cứ vượt qua là phải dựng aggregate.
-
-| Câu hỏi đem vào buổi review | Nghiêng về truy vấn hoặc thủ tục ngắn | Nghiêng về mô hình giữ luật |
+| Câu hỏi | Nghiêng về truy vấn, thủ tục ngắn | Nghiêng về aggregate |
 |---|---|---|
-| Có bao nhiêu điều kiện phải cùng đúng sau khi ghi? | Chỉ đổi một giá trị, kiểm được ngay trên đầu vào | Phải xét cả trạng thái, lịch và thứ tự thao tác |
-| Những lần sửa vừa qua động đến đâu? | Đổi cột hoặc đổi một phép lọc tại một chỗ | Nhiều đường ghi phải sửa theo cùng một ngoại lệ |
-| Phần nào tạo khác biệt cho sản phẩm? | Nhu cầu phổ thông hoặc một báo cáo hỗ trợ | Chính sách riêng mà nhóm cần thử và đổi thường xuyên |
-| Nếu đoán sai thì phát hiện ở đâu? | Xem được ngay trên bản xem trước, làm lại được | Đã hứa với khách hoặc đã thu tiền mới thấy sai |
+| Sau khi ghi, có bao nhiêu điều kiện phải cùng đúng? | Một điều kiện, kiểm được ngay trên dữ liệu gửi lên | Phải xét trạng thái gói, cả lịch và thứ tự thao tác |
+| Những lần sửa gần đây động tới đâu? | Đổi cột hoặc phép lọc ở một chỗ | Một lần đổi luật phải sửa nhiều đường ghi |
+| Phần này có làm khách chọn tiệm không? | Việc phổ thông như gửi thư | Chính sách riêng của tiệm, hay bị đổi |
+| Đoán sai thì phát hiện ở đâu? | Thấy ngay trên màn hình, sửa lại được | Đã hứa với khách hoặc đã thu tiền mới thấy |
 
-Đừng cộng phiếu. Một công cụ hỗ trợ chỉ chạy cuối tháng nhưng sửa lịch hàng nghìn gói vẫn nên gọi lại phép bỏ kỳ hiện có.
+Câu thứ ba đến từ Eric Evans. Ông gọi phần nghiệp vụ làm sản phẩm khác đối thủ là **core domain** (phần cốt lõi) và khuyên dồn người giỏi cùng mô hình kỹ vào đó. Nếu khách chọn tiệm vì được bỏ kỳ và xếp lại lịch tuỳ ý, thì chính sách đổi lịch là cốt lõi. Gửi thư tới hộp thư khách là việc phổ thông, dùng dịch vụ có sẵn là đủ.
 
-#### ⏸ Dừng lại — đoán trước
+Đừng đếm bao nhiêu câu nghiêng về một phía rồi theo số đông. Một công cụ chỉ chạy cuối tháng có thể nghiêng về thủ tục ngắn ở vài câu, nhưng nó sửa lịch của hàng nghìn gói, tức ghi vào đúng dữ liệu luật bảo vệ, nên vẫn phải gọi `skip`.
 
-Nhân viên muốn tô mờ nút bỏ kỳ khi dự đoán thao tác sẽ bị từ chối. Trước khi họ bấm, khách có thể tự bỏ thêm một kỳ trên điện thoại. Bạn chọn cách nào?
-
-- A. Tính lúc vẽ danh sách rồi tin kết quả đó khi nhận lệnh.
-- B. Dựng aggregate cho mọi hàng để khỏi cần đọc lại lúc bấm.
-- C. Coi màu nút là gợi ý, kiểm lại trên lịch hiện hành khi xử lý lệnh.
-
-Chọn C. Ngay cả một dự đoán hoàn hảo lúc vẽ cũng hết hạn khi khách đổi lịch. Nếu cần dự đoán chính xác, có thể dùng lại phép kiểm của gói lúc nhân viên mở một hàng rồi kiểm lại khi ghi.
+> **Suy luận.** Eric Evans, [DDD Reference, mục Core Domain](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf). Bảng trên là cách áp lời khuyên ấy xuống từng thao tác, không phải bảng của Evans.
 
 ### 2.3 Đặt test ở nơi có thể làm sai
 
-Nếu làm tròn sai nửa cent, thay SQLite bằng mảng trong bộ nhớ vẫn sai. Một test domain thuần chỉ tạo `Money`, gọi `total` và so số cent là đủ để bạn sửa phép tính. Trong `s3-domain/test/domain.test.ts` còn có ca gọi `skip` trên lịch đã bỏ kỳ 1 và 3. Nó kiểm cả việc kỳ 2 trở lại trạng thái chờ sau khi bị từ chối.
+Mỗi mức có kiểu lỗi riêng, nên test cũng chia theo mức. Hình dưới gom cả đường đọc danh sách lẫn thao tác Bỏ kỳ, và phần mà mỗi loại test phủ.
 
-Nhưng nếu admin không gọi `skip` thì toàn bộ test trên gói vẫn xanh. Lúc này cần test use case, tức chạy đúng công việc người dùng yêu cầu qua điểm vào của ứng dụng. Bạn có thể đưa vào một kho giả ghi lại số lần lưu, yêu cầu bỏ một lô sai và kiểm rằng không có lần lưu nào. Trong s3, `test/use-cases.test.ts` dùng cách ghi lại lời gọi để kiểm thứ tự thu, lưu, giao và gửi thư. Ở lab dưới đây ta chạy luôn thao tác admin với SQLite để nhìn được cả dữ liệu còn lại.
-
-Đến lượt ngày hẹn bị sai, kho giả trả sẵn ngày đúng sẽ che mất lỗi. Cần test adapter, phần nối chương trình với công cụ thật. Tạo lịch trong SQLite, bỏ kỳ đầu rồi kiểm ngày kế tiếp, sau đó thử gói không còn kỳ chờ. Với lỗi phiên bản, `test/sqlite.test.ts` còn dùng hai kết nối. Còn nếu cần biết ngoại lệ tới màn hình thành mã HTTP nào, hãy đi qua route như `test/behavior.test.ts`.
-
-## 3. Con số và một phép tính thử
-
-Từ `labs/architecture`, dùng cùng cách đếm cho hai bản. Mỗi dòng trắng cũng tính một dòng. Chỉ đếm file TypeScript trong `src` và `test`, rồi cộng hai file ở gốc. Bộ so hành vi mà s2 mượn từ `s1-clean` nằm ngoài phép đếm này.
-
-```bash
-for d in s2-hexagonal s3-domain; do
-  (cd "$d" && wc -l src/*.ts src/*/*.ts && wc -l test/*.ts && wc -l package.json check-imports.ts)
-done
-```
-
-| Phạm vi | s2, file / dòng | s3, file / dòng | Chênh số dòng |
-|---|---:|---:|---:|
-| Mã ứng dụng | 12 / 404 | 15 / 512 | +108 |
-| Kiểm thử và dữ liệu hỗ trợ | 2 / 111 | 6 / 497 | +386 |
-| Cấu hình và kiểm import | 2 / 26 | 2 / 30 | +4 |
-| Tổng | 16 / 541 | 23 / 1.039 | +498 |
-
-<svg viewBox="0 0 480 219" role="img" aria-labelledby="arch27-count-t arch27-count-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch27-count-t">Đếm dòng trong hai bản</title><desc id="arch27-count-d">Cùng tỉ lệ cho cả bốn thanh. Số dòng test tăng nhiều hơn số dòng nguồn.</desc>
-<defs><marker id="arch27-count-tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
-<g fill="currentColor" font-size="15" text-anchor="middle">
-<text x="138" y="22">Mã ứng dụng</text><text x="133" y="128">Mã kiểm thử</text>
-<text x="28" y="54">s2</text><rect x="52" y="34" width="282.79999999999995" height="28" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6"/><text x="363.79999999999995" y="54">404</text>
-<text x="28" y="90">s3</text><rect x="52" y="70" width="358.4" height="28" rx="6" fill="#10b981" fill-opacity="0.15" stroke="#10b981"/><text x="439.4" y="90">512</text>
-<text x="28" y="160">s2</text><rect x="52" y="140" width="77.69999999999999" height="28" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6"/><text x="158.7" y="160">111</text>
-<text x="28" y="196">s3</text><rect x="52" y="176" width="347.9" height="28" rx="6" fill="#10b981" fill-opacity="0.15" stroke="#10b981"/><text x="428.9" y="196">497</text>
+<svg viewBox="0 0 480 210" role="img" aria-labelledby="arch27-test-t arch27-test-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
+<title id="arch27-test-t">Ba phần và bốn loại test</title><desc id="arch27-test-d">Thao tác admin gọi gói và Money, rồi lưu qua câu SQL vào database. Test domain phủ gói, test adapter phủ SQL, test use case phủ thao tác và gói với bộ lưu giả, test qua cả ứng dụng phủ hết.</desc>
+<defs><marker id="arch27-test-a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
+<g fill="currentColor" font-family="sans-serif" font-size="15" text-anchor="middle">
+<rect x="10" y="20" width="140" height="48" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="80" y="49">Thao tác admin</text>
+<rect x="170" y="20" width="140" height="48" rx="7" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="240" y="49">Gói · Money</text>
+<rect x="330" y="20" width="140" height="48" rx="7" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="400" y="49">SQL · database</text>
+<path d="M150 44H168" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch27-test-a)"/><path d="M310 44H328" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch27-test-a)"/>
+<path d="M175 78V86H305V78" stroke="currentColor" fill="none"/><text x="240" y="106">test domain</text>
+<path d="M335 78V86H465V78" stroke="currentColor" fill="none"/><text x="400" y="106">test adapter</text>
+<path d="M15 123V131H305V123" stroke="currentColor" fill="none"/><text x="160" y="151">test use case, bộ lưu giả</text>
+<path d="M15 168V176H465V168" stroke="currentColor" fill="none"/><text x="240" y="196">test qua cả ứng dụng</text>
 </g>
 </svg>
 
-Nếu chỉ nhìn tổng, bạn có thể kết luận đưa DDD vào làm code gần gấp đôi. Tách ra thì 386 / 498 ≈ 77,5% số dòng tăng nằm trong thư mục test. Mã ứng dụng tăng 108 / 404 ≈ 26,7%. S3 còn thêm mở lại gói, sửa cách làm tròn, kiểm phiên bản và xử lý mất phản hồi từ cổng. Không thể gán cả 108 dòng cho việc đưa luật vào đối tượng.
+1. **Test domain** chỉ tạo đối tượng và gọi hàm, không cần database. Lỗi làm tròn không liên quan tới database, nên chỉ cần một test tạo `Money`, tính tiền rồi so số cent. Tương tự, gọi `skip(2)` trên lịch đã bỏ kỳ 1 và 3 phải bị từ chối.
+2. **Test use case** (use case: một việc trọn vẹn người dùng yêu cầu) chạy đúng công việc người dùng yêu cầu, ở đây là thao tác Bỏ kỳ của admin. Nếu code admin quên gọi `skip`, mọi test domain vẫn xanh. Test này thay database bằng một **bộ lưu giả** ghi lại số lần lưu, gửi một lô sai và kiểm rằng không có lần lưu nào.
+3. **Test adapter** kiểm phần nối app với công cụ thật, ở đây là câu SQL tìm ngày giao kế tiếp. Bộ lưu giả trả sẵn ngày đúng sẽ che lỗi SQL, nên test này phải chạy trên database thật: tạo lịch, bỏ kỳ đầu, kiểm ngày, rồi thử gói không còn kỳ chờ.
 
-Thử đo thêm số file phải mở để giải thích một yêu cầu. Bắt đầu từ hàm trong `app/admin.ts`, đếm mỗi file một lần, bỏ qua khai báo kiểu, chỗ nối phụ thuộc và HTTP. Để trả lời “ngày và giá từ đâu ra?”, ở s2 cần đọc thêm `adapters/sqlite.ts` và `app/pricing.ts`. Ở s3 cần `adapters/sqlite.ts` và `domain/money.ts`. Vẫn là ba file mỗi bên, ngay cả `app/admin.ts` cũng cùng 23 dòng.
+Muốn kiểm khi luật từ chối thì người dùng nhận mã HTTP nào, cần một test chạy qua cả ứng dụng.
 
-Đổi câu hỏi thành “admin ghi bỏ kỳ theo đường nào?”. S2 đi từ `admin.ts` tới `sqlite.ts`, hai file. S3 đi từ `admin.ts` qua `adapters/repository.ts` để lấy và lưu, qua `domain/subscription.ts` để xét lịch, ba file nếu dừng ở nơi thực thi luật và SQL. File tăng thêm chứa phép kiểm mà s2 bỏ qua. So số file mà không ghi câu hỏi bên cạnh dễ khiến bạn chọn luôn đường có lỗi.
+## 3. Con số và một phép tính thử
 
-Đếm tiếp số lần chuẩn bị câu SQL bằng `db.prepare`. Trong test HTTP thứ 11 của s3, cùng ba gói, s2 có một lần lấy danh sách rồi hai lần mỗi gói để lấy giá và ngày, tức 1 + 2 × 3 = 7. S3 dùng một câu có `JOIN` và truy vấn con. Bản đề nghị của bạn mới trong lab lại có một lần lấy mã rồi ba lần mỗi gói để đọc gói, lịch và giá, tức 1 + 3 × 3 = 10. Ba con số này thuộc ba cách đọc khác nhau.
+Đếm câu truy vấn của màn danh sách với N gói. Bản dựng gói cần một câu lấy mã, rồi ba câu mỗi gói (gói, lịch, giá): 1 + 3 × N. Bản đọc thẳng cần một câu có `JOIN` và truy vấn con, không phụ thuộc N.
 
-> **Chưa đo.** Từ 10 lần chuẩn bị câu lệnh xuống 1 không suy ra màn hình nhanh gấp 10. SQLite vẫn phải tìm kỳ phù hợp cho từng gói. Muốn kết luận về độ trễ cần đo trên phân bố lịch, số hàng và chỉ mục của nơi sẽ chạy.
+| Số gói N | Dựng gói | Đọc thẳng |
+|---:|---:|---:|
+| 3 | 1 + 3 × 3 = 10 | 1 |
+| 50 | 1 + 3 × 50 = 151 | 1 |
 
-## 4. Thực hành
+Cách đếm thứ hai là số chỗ phải sửa khi tiệm đổi luật, ví dụ nới thành "không bỏ quá 3 kỳ liền nhau". Nếu luật nằm trong các hàm bên ngoài như mô hình thiếu hành vi, nó có mặt ở màn khách, màn admin và công cụ nhập lại lịch: 3 chỗ phải sửa, và quên một chỗ thì luật lệch nhau. Nếu luật nằm trong `skip`, chỉ 1 chỗ.
 
-Dùng Node.js từ 22.18, không cần cài package. Bản trước là đề nghị dựng gói mà lab viết thêm để thử. Bản sau gọi thẳng đường đọc sẵn có của s3. Từ gốc repo chạy lệnh dưới đây, kết quả trích các dòng chương trình in.
+> **Chưa đo.** Từ 10 câu xuống 1 không có nghĩa màn hình nhanh gấp 10. Câu `JOIN` vẫn phải tìm kỳ phù hợp cho từng gói. Muốn kết luận về thời gian phải đo trên số gói, số kỳ và chỉ mục thật.
 
-```bash
-cd labs/architecture/arch-27-go-ddd
-npm run truoc
-```
+## 4. Mô hình hoá từng bước
 
-```text
-qua gói | prepare: 10 | a/2030-01-14/18.9 b/2030-01-07/14.18 c/null/18.9
-```
+Gói G đang hoạt động, đã bỏ kỳ 1 và 3. Nhân viên chọn một lô gồm kỳ 2 và kỳ 5 rồi bấm Bỏ kỳ. Kỳ 5 đứng riêng thì hợp lệ, nhưng bỏ kỳ 2 sẽ tạo chuỗi 1, 2, 3.
 
-Mở `truoc.ts`, tìm phần đọc lại gói ngay sau khi đã có danh sách mã.
+| Bước | Ghi thẳng bằng `UPDATE` | Qua aggregate gói |
+|---:|---|---|
+| 1 | Không đọc lịch | Đọc gói và sáu kỳ: bỏ 1, 3 |
+| 2 | Kỳ 2 đang chờ giao: ghi bỏ | `skip(2)`: chuỗi 1, 2, 3 vượt luật, từ chối |
+| 3 | Kỳ 5 đang chờ giao: ghi bỏ | Cả lô bị từ chối, không ghi gì |
+| 4 | Lịch: bỏ 1, 2, 3, 5 | Lịch: bỏ 1, 3 |
 
-```ts
-    const s = store.get(String(id))!.snapshot();
-    const plan = store.plan(s.plan_id)!;
-```
+Cột trái không có câu ghi nào lỗi. Bọc hai câu trong một transaction (một lần lưu hoặc ghi hết hoặc không ghi gì) cũng không cứu được, vì cả hai câu đều thành công.
 
-Trong `list.ts`, gói a đã bỏ kỳ đầu nên hẹn sau một tuần. Gói b tạm dừng và được giảm 25%. Gói c đã huỷ nên không có ngày hẹn. Hàm `measure` chỉ bắt đầu đếm sau khi tạo dữ liệu. Nó so cả mã, email, trạng thái, ngày và tổng mỗi hàng với kết quả viết sẵn trước khi in ba trường cho gọn. Nhờ vậy hai bản cùng sai giá cũng không thể qua chỉ bằng việc giống nhau.
-
-Bây giờ bỏ lần dựng gói trên đường đọc bằng cách chọn `administration(store).listSubscriptions`. Lệnh sau chạy cả hai cách trên cùng kết nối rồi so hai mảng, kể cả thứ tự.
-
-```bash
-npm run sau
-npm test
-```
-
-Đây là bốn dòng từ `npm test`. Hai dòng đầu cũng là kết quả của `npm run sau`.
-
-```text
-qua gói | prepare: 10 | a/2030-01-14/18.9 b/2030-01-07/14.18 c/null/18.9
-đọc thẳng | prepare: 1 | a/2030-01-14/18.9 b/2030-01-07/14.18 c/null/18.9
-gói | chặn kỳ 2
-admin | skipped scheduled skipped scheduled scheduled scheduled
-```
-
-Đọc `skip.ts` trước khi làm hỏng. Phép thử đầu gọi trực tiếp trên gói. Sau đó lab lưu gói đã bỏ kỳ 1 và 3, yêu cầu admin bỏ cùng lúc kỳ 2 và 5. Kỳ 5 đứng riêng vẫn hợp lệ, nhưng cả lô phải bị từ chối vì kỳ 2. Lab đọc các dòng thật trước khi kiểm loại lỗi và so lại toàn bộ gói với bản trước khi bấm.
-
-**Cố ý bỏ gói khỏi đường ghi.** Tạo bản sao tạm. Chỉ cần hai thư mục vì lab nhập trực tiếp các hàm s3 và không chạy bộ HTTP ở bản sao.
-
-```bash
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R ../arch-27-go-ddd ../s3-domain "$WORK/" && cd "$WORK/arch-27-go-ddd"
-pwd
-```
-
-Kiểm tra đường dẫn dưới `$WORK`. Trong `skip.ts` của bản sao, thay `const skip = admin.adminSkipCycles;` bằng `const skip = direct;`. Hàm `direct` có sẵn, cập nhật từng kỳ đúng mã gói, đúng số và còn chờ. Chạy lại `npm test`. Hai dòng danh sách giữ nguyên. Đọc tiếp hai dòng sau và thông báo lỗi.
-
-```text
-gói | chặn kỳ 2
-admin | skipped skipped skipped scheduled skipped scheduled
-```
-
-```text
-AssertionError [ERR_ASSERTION]: admin phải chặn cả lô
-```
-
-**Tự tìm.** Vì sao phần kiểm gói vẫn in “chặn kỳ 2”? Nếu chỉ kiểm kỳ 5 hoặc bọc hai câu ghi trong một transaction thì bạn có bắt được hết lỗi không?
+**Đổi một chi tiết.** Code admin vẫn dùng aggregate, nhưng người viết gọi `skip` cho từng kỳ, gặp lỗi ở kỳ 2 thì bỏ qua và lưu phần còn lại. Kết quả: lịch thành bỏ 1, 3, 5, nhân viên thấy thông báo lỗi và nghĩ không có gì được lưu. Luật 2 kỳ liền không bị phá, nhưng luật "cả lô hoặc không gì" thì bị phá.
 
 <details>
-<summary>Đọc hai dấu vết độc lập</summary>
+<summary>Test domain nào bắt được lỗi này? Nếu không có, cần test nào?</summary>
 
-Phần đầu vẫn gọi `sub.skip`, chỉ phần sau đổi hàm. Đường ghi thẳng chưa hỏi ai về hai kỳ bên cạnh, nên cả hai câu cập nhật đều có thể thành công trong một giao dịch. Kỳ 5 cho biết lô đáng lẽ bị từ chối vẫn được ghi. Muốn thấy chính luật nào bị phá, phải đọc thêm ba kỳ đầu. Lab đọc SQL thẳng vì dựng lại một gói có lịch sai cũng có thể ném lỗi ngay trong constructor.
+Không test domain nào bắt được, vì `skip(2)` vẫn từ chối đúng như được kiểm. Lỗi nằm ở thao tác admin, nên cần test use case: gửi lô kỳ 2 và 5 trên lịch đã bỏ 1 và 3, rồi kiểm rằng bộ lưu giả không ghi lần nào và lịch vẫn là bỏ 1, 3.
 
 </details>
-
-**Khôi phục.** Quay về bản gốc và chạy lại. Đối chiếu cả vị trí 2 lẫn 5 trên dòng cuối.
-
-```bash
-cd "$LAB"
-npm test
-```
 
 ## 5. Khi nào không dùng
 
-Nếu một bảng tra cứu chỉ đổi tên cột và cách sắp xếp, giữ một truy vấn trả đúng các trường và test kết quả trên dữ liệu mẫu. Dựng đủ lịch ở đây còn khiến người hỗ trợ có thể không tra được gói mà họ đang cần tìm để sửa dữ liệu.
+**Bảng tra cứu chỉ đổi cột và cách sắp xếp.** Giữ một truy vấn trả đúng các ô, test kết quả trên dữ liệu mẫu. Dựng aggregate ở đây còn có hại: nếu một gói cũ có lịch sai luật, hàm dựng gói ném lỗi và cả danh sách không hiện, trong khi người hỗ trợ đang cần chính danh sách đó để tìm gói cần sửa. Vì thế, trước khi chuyển một thao tác sang aggregate, đếm các gói cũ đang vi phạm luật và thống nhất cách xử lý.
 
-Nếu nhiều màn chỉ dùng chung một phép tính không cần lịch sử, tách hàm thuần hoặc đối tượng giá trị. Với phép tính giá trong bài, đưa vào đơn giá, số túi và phần trăm là đủ. Ép nơi báo giá tạo gói trước sẽ buộc người hỏi giá cung cấp cả thông tin chưa có như ngày bắt đầu.
+**Nhiều nơi chỉ dùng chung một phép tính.** Tính tiền chỉ cần đơn giá, số lượng và phần trăm giảm, nên dùng `Money` hoặc một hàm thuần. Nếu màn báo giá cho khách chưa mua phải dựng gói trước, khách sẽ phải chọn cả ngày giao đầu tiên chỉ để xem giá.
 
-Nếu module chỉ chuyển thư theo địa chỉ và tiêu đề đã chọn, giữ một hàm gửi cùng test adapter kiểm cách chuyển tham số. Khi cửa hàng thêm quy định ai được nhận thư, đặt luật ấy ở nơi có dữ liệu về quyền nhận. Dựng lại gói trong bộ gửi thư không trả lời được câu hỏi về sự đồng ý của khách.
-
-Còn khi cần giữ luật trên gói, phải trả cả chi phí nhận dữ liệu cũ. Constructor s3 từ chối lịch thiếu kỳ, sai thứ tự hoặc đã bỏ ba kỳ liền. Trước khi chuyển, hãy đếm và tách riêng các gói vi phạm, thống nhất với người vận hành cách xử lý rồi thử đọc lại. Một truy vấn danh sách vẫn trả được hàng không chứng minh gói ấy mở ra được để sửa. S2 và s3 còn khác schema tiền và phiên bản, lab dùng database mới cho từng bản.
+**Phần code chỉ chuyển thư theo địa chỉ và tiêu đề đã chọn.** Giữ một hàm gửi cùng test adapter kiểm cách truyền tham số. Khi tiệm thêm luật ai được nhận thư, đặt luật ấy ở nơi có dữ liệu về sự đồng ý của khách, không phải dựng gói trong bộ gửi thư.
 
 ## 6. Tự kiểm
 
-**1. Vì sao hàng admin không có phương thức vẫn chưa đủ để kết luận mô hình thiếu hành vi?**
+**1. Vì sao hàng của danh sách không có phương thức nào mà vẫn không phải mô hình thiếu hành vi?**
 
 <details>
 <summary>Đáp án</summary>
 
-Hàng chỉ trả lời câu hỏi hiển thị. Cần nhìn vào nơi có quyền sửa lịch. Nếu gói đã được dựng nhưng mọi đường gọi vẫn tự gán trạng thái và tự xét luật, lúc đó mới thấy chi phí Fowler phê bình.
+Không ai dùng hàng đó để đổi dữ liệu, nên không có luật nào bị đẩy ra ngoài. Mô hình thiếu hành vi là khi đối tượng được dùng để sửa lịch nhưng luật nằm ở các hàm bên ngoài.
 
 </details>
 
-**2. Vì sao bản sau chỉ chuẩn bị một câu SQL mà vẫn cần test giá nửa cent?**
+**2. Vì sao danh sách đã bỏ aggregate mà vẫn cần test số tiền 14,18?**
 
 <details>
 <summary>Đáp án</summary>
 
-Truy vấn lấy dữ liệu, còn `Money` tính tổng. Một câu truy vấn hoàn toàn có thể lấy sai đơn giá hoặc hàm ánh xạ có thể bỏ mức giảm. Gói b kiểm cả kết quả hai phần ghép lại.
+Câu truy vấn lấy giá, còn `Money` tính tiền. Truy vấn có thể lấy sai đơn giá, hoặc code ghép có thể quên mức giảm. Test trên gói giảm 25% kiểm cả hai phần ghép lại.
 
 </details>
 
-**3. Vì sao test gói đúng vẫn cần chạy thử thao tác admin với cả kỳ 5?**
+**3. Vì sao bọc hai câu `UPDATE` ở mục 4 trong một transaction vẫn để lọt chuỗi 1, 2, 3?**
 
 <details>
 <summary>Đáp án</summary>
 
-Người viết admin có thể bỏ qua gói hoặc lưu riêng phần hợp lệ của lô. Kiểm lịch sau yêu cầu mới phát hiện kỳ 5 bị ghi dù người gọi nhận kết quả từ chối.
+Transaction chỉ bảo đảm các câu ghi cùng thành công hoặc cùng huỷ. Cả hai câu đều thành công vì không câu nào nhìn kỳ 1 và 3. Phải có bước đọc cả lịch và kiểm luật trước khi ghi.
 
 </details>
 
-**Ôn lại — Bài 11. Một thủ tục kiểm tên mới rồi cập nhật một dòng có cần biết cách tự lưu trên đối tượng đại diện dòng đó để được gọi là transaction script không?**
+**Ôn lại — Bài 11. Một hàm kiểm tên mới hợp lệ rồi cập nhật một dòng. Đối tượng có phải tự biết cách lưu chính nó thì hàm này mới gọi là transaction script không?**
 
 <details>
 <summary>Đáp án</summary>
 
-Không. Thủ tục tổ chức các bước theo công việc được yêu cầu. Đặt cả cách đọc và ghi lên đối tượng đại diện dòng là lựa chọn Active Record, một quyết định khác về cách truy cập dữ liệu.
+Không. Transaction script là một hàm làm từng bước theo công việc được yêu cầu, không cần đối tượng nào tự lưu. Đặt cả cách đọc và ghi lên đối tượng đại diện cho dòng là một lựa chọn khác, gọi là Active Record.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[be-05-testing]] — Đọc khi muốn chọn ca nào chạy với database thật và ca nào chỉ cần hàm thuần.
-- [[msg-16-cqrs]] — Đọc khi nhu cầu xem bảng và sửa dữ liệu ngày càng khác nhau.
-- [[sd-27-hotel-reservation]] — Đọc khi muốn thử phân biệt việc hiển thị phòng còn trống với quyền xác nhận đặt phòng.
+- [[be-05-testing]] — Chọn ca nào chạy với database thật và ca nào chỉ cần hàm thuần.
+- [[msg-16-cqrs]] — Khi đường đọc và đường ghi ngày càng khác nhau, tách hẳn hai mô hình.
+- [[sd-27-hotel-reservation]] — Phân biệt màn hiện phòng còn trống với thao tác xác nhận đặt phòng.
 
-→ **Bài 28 — Modular monolith** — Khi phần xếp lịch và phần giao hàng cùng chạy trong một ứng dụng, làm thế nào để mỗi bên chỉ gọi được những thao tác bên kia cho phép?
+→ **Bài 28 — Modular monolith** — Khi phần quản lý gói, phần thu tiền và kho cùng chạy trong một app, làm sao để mỗi phần chỉ gọi được những thao tác phần kia cho phép?
