@@ -1,26 +1,63 @@
 # Bài 24 — Aggregate giữ invariant
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-“Tôi đã bỏ hai đợt giao cà phê đầu tháng, nhờ cửa hàng bỏ giúp đợt thứ ba vì trên điện thoại tôi bấm mãi không được.” Nhân viên mở màn admin, chọn kỳ 3 và lưu được ngay. Khách tải lại lịch, thấy cả ba kỳ đều đã bỏ. Cửa hàng chỉ cho bỏ tối đa hai kỳ liền nhau, kể cả khi nhân viên thao tác hộ. Cùng một kỳ giao, vì sao bên khách từ chối mà bên admin lại cho qua?
+### 1.1 Lịch giao cà phê của tiệm
 
-## ⏸ Dừng lại — đoán trước
+Một tiệm cà phê bán gói đăng ký gồm 6 lần giao, mỗi lần gọi là một **kỳ**. Khách đi vắng có thể xin bỏ một kỳ trên điện thoại hoặc nhờ nhân viên làm hộ. Tiệm áp dụng cùng hai điều kiện cho cả hai cách.
 
-Bạn mở `routes/admin.ts` và thấy câu lệnh cập nhật đã có điều kiện `status = 'scheduled'`. Muốn tái hiện lỗi bằng một test, bạn cần chuẩn bị thêm dữ liệu nào?
+- Gói phải đang hoạt động và kỳ muốn bỏ vẫn đang chờ giao. Gói tạm dừng, quá hạn thanh toán hoặc đã huỷ đều không được bỏ kỳ.
+- Sau khi bỏ, lịch của gói không được có 3 kỳ bị bỏ liền nhau.
 
-- A. Cho kỳ 3 ở trạng thái đã thu tiền để xem admin có bỏ được không.
-- B. Giữ kỳ 3 ở trạng thái chờ giao, lần lượt thử với hai kỳ trước còn chờ giao và đã bỏ cả hai.
-- C. Gửi hai lần cùng yêu cầu bỏ kỳ 3 để xem lần thứ hai có ghi được không.
+Khách có thể bỏ kỳ 1, 2 và 4 vì kỳ 3 vẫn giao, ngắt chuỗi ở giữa. Nhưng nếu đã bỏ kỳ 1 và 2 thì khách không được bỏ kỳ 3, dù ngày giao còn xa.
 
-## 2. Cơ chế
+### 1.2 Khách không bỏ được kỳ 3 nhưng nhân viên lại bỏ được
 
-### 2.1 Một dòng đúng, cả lịch sai
+Một khách đang có gói hoạt động, đã bỏ kỳ 1 và 2. Khách phải đi công tác thêm một tuần nên muốn bỏ cả kỳ 3.
 
-Chọn **B**. Ở cả hai lần thử, dòng mà admin sắp sửa giống hệt nhau. Kỳ 3 vẫn là `scheduled` nên đều thoả điều kiện trong câu `UPDATE`. Nhưng lần đầu khách mới bỏ một kỳ. Lần sau khách bỏ liền ba kỳ. Muốn phân biệt hai trường hợp, bạn phải đọc ra ngoài dòng sắp ghi.
+1. Khách bấm bỏ kỳ 3 trên điện thoại. App nhìn lại hai kỳ đầu, thấy nếu chấp nhận thì cả ba kỳ đều bị bỏ nên từ chối.
+2. Khách gọi cho tiệm. Màn hình của nhân viên chỉ kiểm tra kỳ 3 còn chờ giao hay không. Kỳ 3 vẫn chờ giao, nên nhân viên lưu được.
+3. Khách mở lại lịch và thấy ba kỳ đầu đều đã bỏ. Tiệm vừa xác nhận một lịch mà chính tiệm không cho phép.
 
-**Invariant** là luật nghiệp vụ phải đúng ngay khi giao dịch (transaction) kết thúc thành công. Với lịch giao cà phê, sau mỗi lần lưu, trong các kỳ của cùng một gói đặt định kỳ không được có ba kỳ liên tiếp mang trạng thái `skipped`. Đợi tác vụ ban đêm sửa lịch thì đã muộn, vì cửa hàng đã xác nhận với khách ngay lúc lưu.
+Một khách khác có cả sáu kỳ đang chờ giao nên được bỏ kỳ 3. Nếu chỉ nhìn kỳ 3, nhân viên thấy hai lịch giống nhau ở đúng chỗ ấy, dù câu trả lời phải khác nhau.
 
-Thử đổi thứ tự yêu cầu. Khách bỏ kỳ 1 rồi bỏ kỳ 3. Giờ khách muốn bỏ nốt kỳ 2. Nếu chỉ đếm lùi, bạn thấy đúng một kỳ đã bỏ trước kỳ 2, cộng thêm kỳ đang xét là hai, vẫn cho qua. Còn nếu nhìn cả bên phải, bạn thấy kỳ 2 vừa nối hai đoạn rời thành một đoạn dài ba kỳ.
+### 1.3 Aggregate và invariant là gì?
+
+**Invariant là luật phải đúng sau mỗi lần thay đổi được chấp nhận.** Ngay khi app báo đã lưu, lịch không được có ba kỳ bị bỏ liền nhau. Nếu tiệm chỉ kiểm tra vào cuối ngày, khách có thể đã dựa vào lịch sai để sắp xếp chuyến đi.
+
+**Aggregate là nhóm dữ liệu mà app phải xét và bảo vệ cùng nhau để giữ được luật đó.** Ở đây nhóm gồm gói đăng ký và sáu kỳ của nó. Ta cần biết gói có đang hoạt động không, kỳ được chọn còn chờ giao không và các kỳ bên cạnh đã bị bỏ chưa.
+
+Hình dung tiệm có một tờ lịch giấy cho mỗi gói. Khách và nhân viên đều đưa yêu cầu cho người giữ lịch. Người này có thể xem cả tờ trước khi gạch một ngày, còn người đến nhờ chỉ được xem bản sao.
+
+Trong code, ta chọn một đối tượng đại diện cho cả nhóm để nhận mọi yêu cầu sửa. Đối tượng này gọi là **aggregate root**, hay **gốc của nhóm**. Ở đây gói đăng ký là gốc. Khi nhân viên xin bỏ kỳ 3, gói xử lý như sau.
+
+1. Gói từ chối nếu không còn hoạt động. Nếu còn hoạt động, gói tìm kỳ 3 trong lịch và từ chối nếu kỳ đó không tồn tại hoặc không còn chờ giao.
+2. Gói thử tính xem nếu bỏ kỳ 3 thì chuỗi bị bỏ sẽ dài bao nhiêu. Vì kỳ 1 và 2 đã bỏ, chuỗi mới dài 3.
+3. Gói từ chối yêu cầu và giữ nguyên lịch. Nếu chuỗi chỉ dài 1 hoặc 2, gói mới đánh dấu kỳ 3 đã bỏ để app lưu lại.
+
+### 1.4 Aggregate khác aggregate root thế nào?
+
+| Aggregate | Aggregate root |
+|---|---|
+| Cả nhóm dữ liệu phải cùng tuân theo luật. | Đối tượng đại diện nhận yêu cầu và quyết định có cho sửa hay không. |
+| Gói cùng lịch sáu kỳ của gói ấy. | Gói đăng ký, nơi nhận yêu cầu “bỏ kỳ 3”. |
+| Cho biết cần xem những gì để quyết định. | Cho biết phần code bên ngoài được phép yêu cầu ai thay đổi lịch. |
+
+Kỳ 3 nằm trong nhóm vì trạng thái của nó góp phần quyết định lịch đúng hay sai. Nhưng riêng kỳ 3 không thể thay mặt cả gói nhận yêu cầu bỏ kỳ, vì nó không biết kỳ 1 và 2 đã bị bỏ.
+
+### 1.5 Câu hỏi của bài này
+
+Nếu đã có một hàm kiểm luật dùng chung thì vì sao vẫn cần gói đứng ra nhận yêu cầu? Làm sao để màn hình xem được lịch mà không tự sửa được? Nếu hai người cùng mở lịch trước khi ai lưu, ai bảo đảm lịch cuối cùng vẫn đúng?
+
+## 2. Ý chính
+
+**Mọi yêu cầu bỏ kỳ phải đi qua gói đăng ký, và app chỉ được lưu thay đổi nếu lịch dùng để kiểm luật vẫn còn nguyên ở thời điểm ghi.**
+
+### 2.1 Phải xét cả kỳ trước và kỳ sau
+
+Khách bỏ kỳ 1 rồi bỏ kỳ 3. Cả hai lần đều hợp lệ vì kỳ 2 ở giữa còn chờ giao. Bây giờ khách xin bỏ nốt kỳ 2.
+
+Nếu chỉ xét kỳ trước (số nhỏ hơn), ta đếm kỳ 1 và kỳ 2 đang xét, vừa đủ 2 nên sẽ cho qua. Nhưng kỳ sau (số lớn hơn) là kỳ 3 cũng đã bị bỏ. Hình chỉ vẽ bốn kỳ đầu vì kỳ 5 và 6 vẫn chờ giao.
 
 <svg viewBox="0 0 456 183" role="img" aria-labelledby="arch24-gap-t arch24-gap-d" style="width:100%;max-width:456px;height:auto;display:block;margin:1.25rem auto" fill="currentColor" font-family="sans-serif" font-size="16" text-anchor="middle">
 <title id="arch24-gap-t">Kỳ 2 nối hai đoạn</title><desc id="arch24-gap-d">Hai đoạn dài một kỳ nhập thành chuỗi ba nếu bỏ kỳ 2.</desc>
@@ -30,93 +67,46 @@ Thử đổi thứ tự yêu cầu. Khách bỏ kỳ 1 rồi bỏ kỳ 3. Giờ 
 <text x="388" y="23">Kỳ 4</text><rect x="354" y="35" width="68" height="36" rx="8" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="388" y="59">Giao</text><rect x="354" y="105" width="68" height="36" rx="8" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="388" y="129">Giao</text>
 <text x="54" y="59">Đang có</text><text x="54" y="129">Thử bỏ 2</text><path d="M228 75v24m-6-7 6 7 6-7 M114 146v7h228v-7" stroke="currentColor" fill="none" stroke-width="2"/><text x="228" y="175">3 kỳ liền nhau</text></svg>
 
-Bỏ kỳ 1, 2 và 4 vẫn được vì kỳ 3 ngắt chuỗi. Đếm tổng số kỳ đã bỏ sẽ từ chối nhầm lịch này.
+Gói có thể kiểm bằng cách đi từ kỳ 1 đến kỳ 6 theo đúng thứ tự, tạm coi kỳ đang xét là đã bỏ. Gặp một kỳ bị bỏ thì tăng số đếm lên 1, gặp kỳ khác thì đưa số đếm về 0. Chỉ cần số đếm chạm 3 một lần là gói phải từ chối.
 
-Ở `s0-crud/src/routes/subscriptions.ts`, hàm `skipCycle` đếm từ kỳ cần bỏ sang cả hai phía. Trong `routes/admin.ts`, hàm `adminSkipCycles` lặp qua các số kỳ nhân viên chọn rồi ghi thẳng từng dòng.
+Phải xét theo số kỳ, dù khách bấm theo thứ tự 1, 3, 2. Ví dụ, nếu app chỉ lấy các kỳ đã bỏ, danh sách sẽ thiếu kỳ 2 đang chờ giao. Kỳ 1 và 3 đứng cạnh nhau trong danh sách ấy nhưng không liền nhau trên lịch.
 
-Nếu tách phần đếm thành hàm `canSkip` dùng chung, bạn sửa ngưỡng ở một nơi. Nhưng người viết màn mới vẫn phải nhớ gọi hàm ấy trước khi ghi. Trong `truoc/chay.ts`, so hai dòng gọi `markSkipped`.
+> **Nguồn.** Vaughn Vernon phân biệt luật phải giữ ngay khi lưu với những thay đổi có thể theo sau trong [Effective Aggregate Design, phần I](https://www.dddcommunity.org/wp-content/uploads/files/pdf_articles/Vernon_2011_1.pdf).
 
-```ts
-  for (const n of [1, 2, 3]) if (canSkip(loadCycles(db, "s1"), n)) markSkipped(db, "s1", n);
-  // …
-  markSkipped(db, "s1", 3);
-```
+### 2.2 Cho xem lịch mà không cho sửa trực tiếp
 
-> **Nguồn.** Vaughn Vernon phân biệt luật phải đúng ngay trong giao dịch với dữ liệu có thể đồng bộ sau. Ông viết “When discussing invariants, we are referring to transactional consistency.” [Effective Aggregate Design, phần 1](https://www.dddcommunity.org/wp-content/uploads/files/pdf_articles/Vernon_2011_1.pdf)
+Dù có hàm chung kiểm luật “không bỏ quá hai kỳ liền nhau”, màn nhân viên vẫn có thể quên gọi hàm nếu được sửa trực tiếp. Vì vậy gói giữ danh sách kỳ ở chế độ riêng tư (`private`). Để bỏ kỳ, bên ngoài chỉ được gọi `skip(ky)`, tức yêu cầu gói xét số kỳ muốn bỏ.
 
-### 2.2 Ai được sửa kỳ giao?
+Khi màn nhân viên cần hiển thị lịch, gói trả một **snapshot**, tức bản sao trạng thái tại thời điểm hỏi. Có hai mức sao chép dễ nhầm với nhau.
 
-**Aggregate** là nhóm đối tượng mà ta giữ nhất quán cùng nhau khi lưu một thay đổi. Ở đây nhóm ấy gồm gói đặt định kỳ `Subscription` và các kỳ giao của gói. **Aggregate root** là thực thể đại diện cho cả nhóm, nơi code bên ngoài gửi yêu cầu thay đổi. Với lịch này, khách và nhân viên đều yêu cầu `Subscription` bỏ một kỳ bằng số kỳ của nó.
+| Cách trả lịch | Nếu màn nhân viên sửa trạng thái kỳ 3 trên bản nhận được |
+|---|---|
+| Chỉ tạo danh sách mới, từng kỳ vẫn là đối tượng cũ | Kỳ 3 trong gói cũng đổi vì hai danh sách cùng trỏ đến một đối tượng. |
+| Tạo danh sách mới và sao chép cả từng kỳ | Chỉ bản trên màn hình đổi, kỳ 3 trong gói vẫn chờ giao. |
 
-```ts
-      const sub = repo.get("s1");
-      sub.skip(n);
-      repo.save(sub);
-```
+Mỗi kỳ ở đây chỉ có số thứ tự và trạng thái dạng chữ, nên sao chép từng kỳ là đủ. Gói cũng phải sao chép từng kỳ trong danh sách truyền vào lúc tạo gói, nếu không người tạo vẫn sửa được lịch qua danh sách ban đầu.
 
-Trong `sau/subscription.ts`, `skip` tìm kỳ theo số, từ chối nếu kỳ không tồn tại hoặc không còn là `scheduled`, rồi thử đổi trạng thái ngay trong bộ nhớ.
+Nếu gói sửa kỳ 2 rồi mới kiểm luật, khi từ chối nó phải trả kỳ 2 về trạng thái cũ. Nếu không, người gọi dùng tiếp gói ấy sẽ thấy lịch sai. Cách đơn giản hơn là tính thử như mục 2.1 rồi mới sửa.
 
-```ts
-    cycle.status = "skipped";
-    try {
-      this.#assertSkipRule();
-    } catch (e) {
-      cycle.status = "scheduled";
-      throw e;
-    }
-```
+Lỗi ở mục 1.2 có thể đã để lại những lịch có ba kỳ bị bỏ liền nhau. Trước khi bật kiểm luật ngay lúc đọc, tiệm cần đối chiếu các lịch này với khách, nếu không họ sẽ không mở được lịch.
 
-Trong lúc kiểm tra, kỳ 2 có thể vừa nối thành chuỗi ba. Nếu thế, `skip` trả kỳ 2 về `scheduled` trước khi ném lỗi. Người gọi bắt lỗi rồi đọc lại chính đối tượng đó vẫn thấy lịch ban đầu. Lúc này chưa gọi `save`, nên không thể trông vào database để hoàn tác thay đổi trong bộ nhớ.
+> **Nguồn.** Eric Evans mô tả trách nhiệm giữ luật và giới hạn quyền truy cập các đối tượng bên trong ở mục Aggregate của [DDD Reference](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf). Martin Fowler giải thích vì sao đối tượng nên giữ cả hành vi kiểm luật trong [Anemic Domain Model](https://martinfowler.com/bliki/AnemicDomainModel.html).
 
-Hàm kiểm tra đi từ đầu lịch đến cuối lịch. Repository, lớp đọc và lưu đối tượng, lấy các kỳ theo `ORDER BY number`. Lab tạo đủ các kỳ từ 1 đến 4 nên hai phần tử kề nhau trong mảng cũng là hai kỳ liên tiếp.
+### 2.3 Hai bản lịch đúng vẫn có thể ghép thành một lịch sai
 
-```ts
-  #assertSkipRule() {
-    let run = 0;
-    for (const c of this.#cycles) {
-      run = c.status === "skipped" ? run + 1 : 0;
-      if (run > 2) throw new TooManySkips("Không bỏ quá 2 kỳ liền nhau");
-    }
-  }
-```
+Giả sử chỉ kỳ 1 đã bỏ. Nhân viên A xin bỏ kỳ 2, khách B xin bỏ kỳ 3. Cả hai cùng mở lịch trước khi ai lưu, nên mỗi người có một bản riêng của cùng một gói.
 
-Giả sử màn admin cần đọc lịch để hiển thị. Nếu trả thẳng mảng trong `Subscription`, người nhận có thể gán lại `status` của kỳ 3 mà chẳng cần gọi `skip`.
+Trên bản của A, bỏ kỳ 2 tạo chuỗi dài 2. Trên bản của B, bỏ kỳ 3 chỉ tạo chuỗi dài 1 vì kỳ 2 vẫn giao. Cả hai đều đã hỏi đúng gốc của nhóm, nhưng nếu mỗi bên cứ ghi kỳ của mình thì lịch cuối cùng sẽ mất cả ba kỳ đầu.
 
-Bản sau giữ mảng trong trường riêng `#cycles`. Muốn đọc, bên ngoài lấy một **snapshot**, tức bản sao trạng thái ở thời điểm gọi. Nhìn kỹ hai lớp sao chép trong dòng `return`.
+Để phát hiện một bản lịch đã cũ, app giữ một số đếm chung cho gói gọi là **phiên bản**. Mỗi lần lưu, cơ sở dữ liệu chỉ cho ghi nếu số đã đọc vẫn khớp và tăng số ấy ngay trong cùng lần ghi. Đây là **khoá lạc quan** (Bài 15), tức cho phép cùng sửa bản riêng rồi kiểm tra khi lưu.
 
-```ts
-  snapshot(): Snapshot {
-    return { id: this.id, version: this.version, cycles: this.#cycles.map((c) => ({ ...c })) };
-  }
-```
-
-`map` tạo mảng mới. Phần `{ ...c }` tạo luôn đối tượng mới cho từng kỳ. Nếu chỉ sao chép mảng, hai mảng vẫn trỏ tới cùng một kỳ và người nhận vẫn đổi được trạng thái bên trong. Ở đây mỗi kỳ chỉ có một số và một chuỗi, nên sao chép đến đó là đủ. Chiều đi vào cũng vậy. Constructor sao chép từng kỳ từ dữ liệu đầu vào rồi kiểm luật, phòng trường hợp người tạo còn giữ mảng gốc.
-
-> **Nguồn.** Eric Evans giao trách nhiệm giữ luật cho root hoặc một cơ chế của framework, và chỉ cho bên ngoài giữ tham chiếu lâu dài đến root. Lab chọn cách trả bản sao. Martin Fowler cũng phân biệt việc kiểm luật nghiệp vụ với việc lưu dữ liệu. Ở đây `Subscription` quyết định có được bỏ kỳ, còn SQL nằm trong `SubscriptionRepository`. [DDD Reference — Aggregate](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) · [Anemic Domain Model](https://martinfowler.com/bliki/AnemicDomainModel.html)
-
-Hai request cùng gọi `get("s1")` sẽ nhận hai đối tượng khác nhau. Mỗi đối tượng có một mảng riêng.
-
-#### ⏸ Dừng lại — đoán trước
-
-Kỳ 1 đã bỏ. A và B cùng đọc lịch trước khi ai ghi thêm. A muốn bỏ kỳ 2, B muốn bỏ kỳ 3. Giả sử mỗi kỳ có số phiên bản riêng, mỗi request chỉ kiểm phiên bản và ghi dòng mình sửa. A lưu trước. Điều gì xảy ra khi B lưu?
-
-- A. B bị chặn vì kỳ 2 vừa đổi phiên bản.
-- B. B bị chặn vì lúc gọi `skip(3)` đã thấy kỳ 2 bị bỏ.
-- C. B lưu được và lịch có ba kỳ bị bỏ liền nhau.
-
-### 2.3 Đặt phiên bản ở đâu để B biết lịch đã đổi?
-
-Chọn **C**. A làm tăng phiên bản kỳ 2. B hỏi database “kỳ 3 có còn như lúc tôi đọc không?”. Câu trả lời là có. Thế nhưng lúc quyết định cho bỏ kỳ 3, B đã dựa vào một dữ kiện khác, **kỳ 2 vẫn còn trong lịch giao**. Chính kỳ 2 ngắt chuỗi giữa kỳ 1 và kỳ 3. A vừa làm mất chỗ ngắt ấy mà không hề đụng đến dòng B kiểm tra.
-
-> **Suy luận.** Phiên bản riêng từng kỳ là giả thiết của câu hỏi. Bản `truoc` ghi từng dòng và chưa có phiên bản trên kỳ. Thêm điều kiện so phiên bản của riêng dòng được ghi vẫn cho cùng kết quả, vì hai request sửa hai dòng khác nhau.
-
-Trong cách dùng optimistic lock ở **Bài 15 — Nghiệp vụ gặp database**, khi ghi ta so phiên bản đã đọc với phiên bản hiện tại để phát hiện có người vừa sửa dữ liệu. Lần này ta cần biết **lịch của gói `s1`** đã đổi chưa. Vì vậy bản `sau` đặt một số `version` trên dòng `subscriptions` của `s1`. Mọi lần lưu các kỳ của gói đều phải tăng cùng số ấy.
+Ban đầu gói ở phiên bản 1. Lần bỏ kỳ 1 đưa gói lên phiên bản 2. Hình dưới theo dõi bốn kỳ đầu từ lúc A và B cùng đọc số 2.
 
 <step-flow>
 <svg viewBox="0 0 456 254" role="img" aria-labelledby="arch24-save-t arch24-save-d" style="width:100%;max-width:456px;height:auto;display:block;margin:1.25rem auto" fill="currentColor" font-family="sans-serif" font-size="16" text-anchor="middle">
 <title id="arch24-save-t">Hai bản đọc, một phiên bản chung</title><desc id="arch24-save-d">A và B cùng đọc phiên bản 2. A lưu trước, phiên bản lên 3. B không ghi được.</desc>
 <defs><marker id="arch24-tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
-<text x="228" y="21">Subscription s1</text><rect x="130" y="32" width="196" height="36" rx="8" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><g data-step="1" data-until="2"><text x="228" y="56">Phiên bản 2</text></g>
+<text x="228" y="21">Lịch giao của gói</text><rect x="130" y="32" width="196" height="36" rx="8" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><g data-step="1" data-until="2"><text x="228" y="56">Phiên bản 2</text></g>
 <g data-step="3"><text x="228" y="56">Phiên bản 3</text></g>
 <text x="108" y="96">Kỳ 1</text><rect x="74" y="106" width="68" height="36" rx="8" fill="#f43f5e" fill-opacity="0.15" stroke="currentColor"/><text x="108" y="130">Bỏ</text>
 <text x="188" y="96">Kỳ 2</text><g data-step="1" data-until="2"><rect x="154" y="106" width="68" height="36" rx="8" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="188" y="130">Giao</text></g>
@@ -128,196 +118,113 @@ Trong cách dùng optimistic lock ở **Bài 15 — Nghiệp vụ gặp database
 <g data-step="3"><path d="M188 207V149" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#arch24-tip)"/><text x="117" y="181">2 = 2, lưu</text></g>
 <g data-step="4"><path d="M268 207V166m-10 0h20" stroke="currentColor" stroke-width="3"/><text x="351" y="184">2 ≠ 3, dừng</text></g>
 </svg>
-<step-note data-step="1">Kỳ 1 đã bỏ. Cả hai request lấy cùng phiên bản của gói trước khi có lần ghi tiếp theo.</step-note>
-<step-note data-step="2">Mỗi bên chỉ sửa bản trong bộ nhớ của mình nên lịch trong database vẫn giữ nguyên.</step-note>
-<step-note data-step="3">A lưu được vì phiên bản còn khớp. Database ghi nhận kỳ 2 đã bỏ cùng lần tăng phiên bản.</step-note>
-<step-note data-step="4">B vẫn mang số 2. Phép so ở root chặn cả lần lưu nên kỳ 3 còn chờ giao.</step-note>
+<step-note data-step="1">A và B cùng thấy kỳ 1 đã bỏ, gói ở phiên bản 2.</step-note>
+<step-note data-step="2">A thử bỏ kỳ 2, B thử bỏ kỳ 3. Mỗi người mới sửa trên bản riêng.</step-note>
+<step-note data-step="3">A lưu trước. Số 2 còn khớp nên kỳ 2 được bỏ và phiên bản gói tăng lên 3.</step-note>
+<step-note data-step="4">B vẫn mang số 2 trong khi gói đã lên 3. App dừng trước khi ghi kỳ 3.</step-note>
 </step-flow>
 
-Trong `sau/repository.ts`, hãy tìm câu lệnh đầu tiên sau `BEGIN IMMEDIATE`. Nó vừa so vừa tăng phiên bản trong một câu `UPDATE`.
+Một **giao dịch (transaction)** cho phép cơ sở dữ liệu chốt hết hoặc huỷ hết các thay đổi trong đó. **Biên giao dịch** xác định những thay đổi nào phải cùng thành công.
 
-```ts
-      const { changes } = this.#db
-        .prepare("UPDATE subscriptions SET version = version + 1 WHERE id = ? AND version = ?")
-        .run(s.id, s.version);
-      if (changes === 0) throw new Conflict("Subscription đã bị request khác thay đổi");
-```
+Ở đây ta đặt việc tăng phiên bản gói và ghi các kỳ trong cùng một giao dịch. Nếu ghi kỳ 2 lỗi, app huỷ cả lần tăng phiên bản.
 
-Ban đầu phiên bản là 1. Lưu việc bỏ kỳ 1 đưa nó lên 2. A và B đều đọc số 2. A tìm được dòng `s1` ở phiên bản 2, tăng lên 3 rồi ghi các kỳ. Đến lượt B, dòng `s1` vẫn còn nhưng điều kiện `version = 2` không còn khớp. Vì `changes` bằng 0, B dừng trước vòng lặp ghi kỳ.
-
-Đó là nghĩa của câu **biên aggregate là biên transaction** trong lab. Tăng phiên bản gói và lưu các kỳ thuộc cùng một lần `COMMIT`. Nếu ghi kỳ bị lỗi, `ROLLBACK` huỷ cả phần tăng phiên bản lẫn các dòng đã ghi trong lần lưu ấy. `get` và `skip` diễn ra trước khi `save` mở transaction. Điều kiện phiên bản nối quyết định trong bộ nhớ với lần ghi sau đó. Nếu một màn vẫn ghi trực tiếp vào `cycles` mà bỏ qua phiên bản gói, mối nối này mất tác dụng.
-
-Lần đầu, `Conflict` chỉ cho biết B cầm lịch cũ. Đọc lại, B thấy cả kỳ 1 và 2 đã bỏ. Lúc này chính `skip(3)` ném `TooManySkips`, nên B chưa đi tới `save`.
+Nếu nhân viên đổi trạng thái kỳ mà không tăng phiên bản gói, B sẽ không biết lịch đã đổi. Dù mỗi kỳ có phiên bản riêng, kiểm phiên bản kỳ 3 cũng không cho B biết A vừa bỏ kỳ 2.
 
 ## 3. Con số và một phép tính thử
 
-Đếm theo cùng yêu cầu “bỏ một kỳ”. Trong `labs/architecture/s0-crud/src`, tìm `UPDATE cycles SET status = 'skipped'`. Có hai kết quả, mỗi file route một câu. Tìm `run > 2` thì chỉ thấy ở `routes/subscriptions.ts`. Sang `arch-24-aggregate/sau`, tìm `UPDATE cycles` vì trạng thái được truyền qua tham số. Chỉ `repository.ts` có câu lệnh này.
+Đếm riêng việc bỏ kỳ từ hai màn hình. Ở cách đầu, màn khách giữ luật và màn nhân viên tự ghi. Ở cách sau, hai màn đều yêu cầu gói bỏ kỳ và dùng chung một nơi lưu gói.
 
-| Đếm trong code bỏ kỳ | `s0-crud` | `sau` |
+| Đại lượng | Hai màn tự ghi | Cùng qua gói |
+|---|---:|---:|
+| Nơi định nghĩa luật không bỏ quá hai kỳ liền nhau | 1 | 1 |
+| Nơi ghi trạng thái bỏ kỳ | 2 | 1 |
+| Màn bắt buộc kiểm luật không bỏ quá hai kỳ liền nhau | 1/2 | 2/2 |
+
+Luật vẫn nằm ở một nơi, nhưng số đường bỏ qua luật giảm từ 1 xuống 0.
+
+Từ kỳ đang xét, đếm các kỳ trước đã bỏ liên tiếp, rồi làm tương tự với các kỳ sau. Mỗi lần đếm dừng ở kỳ đầu tiên chưa bỏ. Cộng hai số với 1 cho kỳ đang xét.
+
+| Người xét | Kỳ trước + kỳ đang xét + kỳ sau | Kết luận |
 |---|---|---|
-| Nơi định nghĩa giới hạn hai kỳ | 1, trong `skipCycle` | 1, trong `#assertSkipRule` |
-| Chỗ ghi vào `cycles` để bỏ kỳ | 2, khách và admin ghi riêng | 1, cùng qua `save` |
-| Màn đi qua phép kiểm trước khi ghi | 1/2 | 2/2 |
+| A xét kỳ 2 khi chỉ kỳ 1 đã bỏ | 1 + 1 + 0 = 2 | Được bỏ |
+| B xét kỳ 3 trên lịch cũ | 0 + 1 + 0 = 1 | Được bỏ |
+| B xét lại kỳ 3 sau khi A lưu | 2 + 1 + 0 = 3 | Phải từ chối |
 
-Luật vẫn nằm ở một nơi. Constructor và `skip` gọi nó ở hai thời điểm, nhưng đổi ngưỡng chỉ cần sửa một chỗ.
+> **Chưa đo.** Đây là phép đếm trên hai màn hình và một lịch giả định. Chưa đo tỉ lệ hai người sửa cùng một gói hay thời gian đọc lịch.
 
-Nếu đếm mọi câu SQL ghi vào `cycles`, bạn sẽ thấy **6** ở `s0-crud`. Ngoài hai câu bỏ kỳ còn một câu tạo kỳ, một câu huỷ và hai câu cho hai kết quả thu tiền. Lab sau chỉ tách riêng nghiệp vụ bỏ kỳ, có **1** câu ghi trong `sau/`, không tính dữ liệu mẫu ở `db.ts`. Câu này chạy bốn lần mỗi lần lưu thành công vì lịch mẫu có bốn kỳ.
+## 4. Mô hình hoá từng bước
 
-Giờ tính độ dài chuỗi chứa kỳ vừa bỏ. Cộng số kỳ đã bỏ sát bên trái, một kỳ đang xét và số kỳ đã bỏ sát bên phải. Lấy đúng lịch ban đầu của A và B, chỉ có kỳ 1 đã bỏ.
+Cho A và B cùng đọc phiên bản 2 như trong hình. Theo dõi riêng các kỳ đã bỏ trong lịch được lưu để thấy lúc nào app phát hiện bản cũ và lúc nào gói phát hiện vi phạm luật.
 
-| Lúc xét | Bên trái + kỳ đang xét + bên phải | Kết luận |
-|---|---|---|
-| A xét kỳ 2 | 1 + 1 + 0 = 2 | Được bỏ |
-| B xét kỳ 3 trên lịch cũ | 0 + 1 + 0 = 1 | Được bỏ vì gặp kỳ 2 là dừng |
-| B xét lại kỳ 3 sau khi A lưu | 2 + 1 + 0 = 3 | Vượt giới hạn |
+| Lượt | Việc xảy ra | Kỳ đã bỏ sau lượt này | Phiên bản gói |
+|---:|---|---|---:|
+| 1 | A và B cùng mở lịch | 1 | 2 |
+| 2 | A thử bỏ kỳ 2, B thử bỏ kỳ 3 trên bản riêng | 1 | 2 |
+| 3 | A gửi số 2, còn khớp nên lưu được | 1, 2 | 3 |
+| 4 | B gửi số 2, không khớp nên chưa ghi kỳ 3 | 1, 2 | 3 |
+| 5 | B đọc lại, gói từ chối vì chuỗi sẽ dài 3 | 1, 2 | 3 |
 
-Nếu mỗi bên cứ ghi dòng của mình theo hai kết luận đầu, database sẽ chứa đúng chuỗi dài 3 ở dòng cuối. Bạn có thể kiểm lại bằng cách đảo thứ tự. Cho B lưu trước, A đọc lại sẽ thấy kỳ 2 nằm giữa hai kỳ đã bỏ, tức 1 + 1 + 1 = 3.
+Ở lượt 4, app chỉ biết lịch đã đổi. Đến lượt 5, app mới biết bỏ thêm kỳ 3 sẽ tạo chuỗi ba kỳ bị bỏ liền nhau.
 
-## 4. Thực hành
-
-Dùng Node.js từ 22.18, không cần cài thêm package. Từ thư mục gốc của repo, chạy bản trước.
-
-```bash
-cd labs/architecture/arch-24-aggregate
-npm run truoc
-```
-
-```text
-khách bỏ 1, 2, 3 : skipped | skipped | scheduled | scheduled
-admin bỏ 3       : skipped | skipped | skipped | scheduled
-A được bỏ kỳ 2?  : true
-B được bỏ kỳ 3?  : true
-sau khi cả hai ghi: skipped | skipped | skipped | scheduled
-```
-
-Mở `truoc/chay.ts`. Hai khối lệnh gọi `openTwo()` riêng nên ca thứ hai bắt đầu với lịch mới. Trong `db.ts`, mỗi lần gọi tạo một file SQLite tạm rồi mở hai kết nối tới cùng file. Để tái hiện lỗi, chương trình xếp cả hai lần đọc trước hai lần ghi. Bạn không phải canh thời điểm bấm.
-
-Đọc câu `UPDATE` trong `truoc/cycles.ts`. B ghi kỳ 3 có đụng đến kỳ 2 của A không?
-
-Giờ mở `sau/chay.ts`. Đọc hai lời gọi bắt đầu bằng `attempt("B` và thử chỉ ra lần nào tới được `repoB.save`. Chạy để kiểm tra.
-
-```bash
-npm run sau
-npm test
-```
-
-```text
-khách bỏ 1 được
-khách bỏ 2 được
-admin bỏ 3 bị chặn: Không bỏ quá 2 kỳ liền nhau
-kết quả: skipped | skipped | scheduled | scheduled
-A bỏ 2 được
-B bỏ 3 bị chặn: Subscription đã bị request khác thay đổi
-B đọc lại rồi bỏ 3 bị chặn: Không bỏ quá 2 kỳ liền nhau
-kết quả: skipped | skipped | scheduled | scheduled
-```
-
-Cả bốn test đều qua. Test thứ hai thử bỏ kỳ đã thu tiền. Hãy để ý test thứ tư khi làm hỏng bản sau.
-
-**Cố ý bỏ điều kiện phiên bản.** Tạo bản sao tạm và chuyển vào đó. Giữ nguyên cửa sổ terminal để dùng lại biến `LAB` khi khôi phục.
-
-```bash
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R "$LAB" "$WORK/copy" && cd "$WORK/copy"
-pwd
-```
-
-Kiểm tra đường dẫn vừa in kết thúc bằng `/copy` trong thư mục tạm. Mở `sau/repository.ts` ở đó. Trong câu `UPDATE subscriptions`, xoá `AND version = ?` và bỏ đối số `s.version` tương ứng để còn `.run(s.id)`. Giữ phép tăng phiên bản, transaction và vòng lặp ghi kỳ. Trước khi chạy, ghi ra giấy trạng thái bạn dự đoán cho **kỳ 2**.
-
-```bash
-npm run sau
-npm test
-```
-
-Bốn dòng đầu của chương trình vẫn như cũ. Đọc bốn dòng cuối rồi tìm test báo thiếu ngoại lệ.
-
-```text
-A bỏ 2 được
-B bỏ 3 được
-B đọc lại rồi bỏ 3 bị chặn: Kỳ 3 không bỏ được
-kết quả: skipped | scheduled | skipped | scheduled
-```
-
-**Tự tìm.** A đã được báo thành công. Vì sao đến cuối kỳ 2 lại là `scheduled`? Tìm dòng ghi kỳ 2 lần thứ hai, dù B chỉ gọi `skip(3)`. Nếu chưa thấy, thử lần theo giá trị của `c.number` trong từng lượt lặp.
+**Đổi một chi tiết.** Cho B lưu trước. Lịch ở phiên bản 3 có kỳ 1 và 3 đã bỏ. A phải đọc lại và xét kỳ 2 nằm giữa hai kỳ ấy.
 
 <details>
-<summary>Đối chiếu sau khi đã tìm được câu ghi</summary>
+<summary>Đảo thứ tự lưu có làm thay đổi người được bỏ kỳ không?</summary>
 
-```ts
-      const put = this.#db.prepare("UPDATE cycles SET status = ? WHERE subscription_id = ? AND number = ?");
-      for (const c of s.cycles) put.run(c.status, s.id, c.number);
-```
-
-B lấy snapshot từ bản đọc trước khi A lưu. Trong đó kỳ 2 vẫn là `scheduled`. B chỉ đổi kỳ 3 trong bộ nhớ, nhưng `save` ghi lại **cả bốn kỳ**. Ngay lượt thứ hai, B ghi `scheduled` vào kỳ 2, xoá kết quả của A. Lượt thứ ba mới ghi `skipped` vào kỳ 3. Đọc lại rồi bỏ tiếp kỳ 3 thì bị chặn vì kỳ đó đã bỏ rồi.
-
-Bản `truoc` giữ được cả hai thay đổi và làm vỡ luật. Bản vừa sửa làm mất một thay đổi nên lịch cuối tình cờ vẫn hợp lệ. Nếu test chỉ đếm chuỗi dài nhất, nó sẽ bỏ lọt lỗi này. Test số 4 đòi lần lưu trên bản cũ phải ném `Conflict`, vì vậy báo `Missing expected exception (Conflict).`
+Có. B được bỏ kỳ 3, còn A bị từ chối vì 1 + 1 + 1 = 3. Nếu chỉ đếm các kỳ trước, gói sẽ tính 1 + 1 = 2 rồi cho A lưu sai, dù app đã so phiên bản đúng.
 
 </details>
-
-**Khôi phục.** Chép lại đúng file vừa sửa từ bản gốc vào bản sao, chạy lại ngay tại đó. Kiểm tra B bị chặn ở lần lưu đầu, kỳ 2 vẫn là `skipped` và cả bốn test qua rồi quay về lab gốc.
-
-```bash
-cp "$LAB/sau/repository.ts" "$WORK/copy/sau/repository.ts"
-npm run sau
-npm test
-cd "$LAB"
-```
 
 ## 5. Khi nào không dùng
 
-Aggregate đáng giá khi có một luật nằm trên nhiều dòng và phải đúng ngay lúc lưu. Trước khi dựng, hãy viết luật đó ra thành một câu. Không viết được thì chưa có gì để root bảo vệ. Ba trường hợp dưới đây nên chọn cách gọn hơn.
+**Ghi chú từng kỳ dài tối đa 200 ký tự.** App có thể kiểm độ dài và lưu ghi chú riêng mà không tăng phiên bản gói. Sửa ghi chú không đổi trạng thái kỳ nên không ảnh hưởng đến quyết định bỏ kỳ.
 
-**Luật chỉ nhìn một dòng.** Ghi chú giao hàng của một kỳ dài tối đa 200 ký tự thì không liên quan tới kỳ nào khác. Một hàm kiểm độ dài và một câu `UPDATE` là đủ. Đưa nó qua `Subscription` còn gây hại, vì hai người sửa ghi chú của hai kỳ khác nhau sẽ chặn nhau dù không có luật nào bị đe doạ.
+**Mỗi gói chỉ được có một kỳ số 3.** Có thể yêu cầu cơ sở dữ liệu từ chối hai dòng trùng cả mã gói lẫn số kỳ. Cách này giữ luật ngay cả khi một nơi thêm kỳ trực tiếp, không cần tải cả lịch để dò trùng.
 
-**Database tự giữ được luật.** “Mỗi gói chỉ có một kỳ số 3” cũng là luật trên nhiều dòng, nhưng `PRIMARY KEY (subscription_id, number)` trong `db.ts` đã giữ giúp, kể cả với màn nào đó ghi thẳng bằng SQL. Luật hai kỳ liền nhau thì không viết được thành ràng buộc khoá như vậy, nên mới cần code.
-
-**Luật chấp nhận đúng trễ.** Nếu cửa hàng chỉ muốn nhắc nhân viên gọi cho khách đã bỏ nhiều kỳ, một tác vụ chạy mỗi đêm đếm rồi lập danh sách là đủ. Hãy hỏi người phụ trách nghiệp vụ “sai trong vài giờ thì mất gì?” trước khi bắt mọi lần lưu phải xếp hàng.
-
-Cả khi nên dùng, vẫn còn hai cái giá. Cái giá thứ nhất hiện ngay trong test số 4. A bỏ kỳ 1, B bỏ kỳ 4 và nhận cả hai vẫn đúng luật, vậy mà B gặp `Conflict` vì A đã tăng phiên bản gói. **Bài 25 — Aggregate to hay nhỏ** sẽ đo loại xung đột này. Cái giá thứ hai là dữ liệu cũ. Constructor kiểm luật lúc đọc, nên gói nào từng bị màn admin ghi thành ba kỳ liền nhau sẽ ném `TooManySkips` ngay ở `get`, và khách đó không mở nổi lịch của mình. Trước khi đưa bản sau vào dùng, phải tìm và sửa các gói đã sai.
+**Tiệm chỉ cần danh sách khách bỏ nhiều kỳ để gọi vào sáng hôm sau.** Một việc chạy mỗi tối có thể đếm rồi lập danh sách. Vì nhân viên chưa cần danh sách lúc khách bấm bỏ kỳ, ta không cần cập nhật nó trong cùng giao dịch.
 
 ## 6. Tự kiểm
 
-**1. Vì sao test chỉ thử bỏ kỳ 3 sau kỳ 1 và 2 có thể bỏ sót lỗi trong cách đếm?**
+**1. Nếu test cho hàm kiểm luật chỉ có ca bỏ kỳ 3 khi kỳ 1 và 2 đã bỏ, vì sao test vẫn có thể bỏ sót lỗi đếm?**
 
 <details>
 <summary>Đáp án</summary>
 
-Một hàm chỉ đếm lùi vẫn qua test ấy. Hãy bỏ kỳ 1 và 3 trước, rồi thử bỏ kỳ 2. Hàm phải tính cả kỳ 3 bên phải và khi từ chối phải giữ kỳ 2 ở trạng thái chờ giao.
+Hàm chỉ đếm các kỳ trước cũng từ chối đúng ca ấy. Cần thêm ca bỏ kỳ 2 khi kỳ 1 và 3 đã bỏ để biết hàm có tính cả kỳ sau hay không.
 
 </details>
 
-**2. Vì sao đã khai báo `#cycles` riêng tư mà vẫn cần sao chép từng phần tử khi trả lịch?**
+**2. Vì sao đã giữ danh sách riêng mà vẫn cần sao chép từng kỳ khi trả lịch?**
 
 <details>
 <summary>Đáp án</summary>
 
-Trường riêng ngăn bên ngoài đọc trực tiếp qua tên trường. Nếu trả ra cùng đối tượng kỳ giao, người gọi đã có một đường khác để sửa `status`. Test số 3 sửa qua đường ấy rồi lấy bản mới để kiểm tra thay đổi có lọt vào trong hay không.
+Hai danh sách khác nhau có thể cùng chứa một đối tượng kỳ giao. Nếu màn hình sửa đối tượng đó thì lịch bên trong gói cũng đổi mà gói chưa hề kiểm luật.
 
 </details>
 
-**3. Vì sao B nhận `Conflict` chưa đủ để báo khách đã bỏ quá hai kỳ?**
+**3. Vì sao lệch phiên bản chưa đủ để kết luận khách sẽ bỏ quá hai kỳ liền nhau?**
 
 <details>
 <summary>Đáp án</summary>
 
-Phiên bản gói chỉ cho biết có lần lưu khác. Nếu A vừa bỏ kỳ 1 còn B muốn bỏ kỳ 4 như test số 4, đọc lại lịch thì B vẫn có thể bỏ kỳ 4. Cần xét lại yêu cầu trên lịch mới để biết câu trả lời.
+Giả sử ban đầu chưa bỏ kỳ nào, A bỏ kỳ 1 và B muốn bỏ kỳ 4. B vẫn gặp bản cũ nếu A lưu trước, nhưng khi đọc lại thì kỳ 2 và 3 vẫn ngắt chuỗi nên B được bỏ kỳ 4.
 
 </details>
 
-**Ôn lại — Bài 23. Hai gói đặt định kỳ có cùng giá tiền và cùng kỳ hạn. Có thể dựa vào hai giá trị đó để kết luận chúng là cùng một entity không?**
+**Ôn lại — Bài 23. Hai gói có cùng giá và cùng thời hạn. Có thể gộp lịch của chúng để đếm chuỗi không?**
 
 <details>
 <summary>Đáp án</summary>
 
-Không. Hai gói có thể trùng cả giá và kỳ hạn nhưng mang hai mã định danh khác nhau. Khi đếm chuỗi cho `s1`, ta chỉ lấy các kỳ thuộc `s1`, dù gói khác có cùng giá và kỳ hạn.
+Không. Mỗi gói được nhận ra bằng mã riêng, dù giá và thời hạn giống nhau. Ta chỉ đếm trên các kỳ mang cùng mã gói.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[sd-27-hotel-reservation]] — Đọc khi muốn thử tìm dữ liệu phải kiểm cùng nhau trong bài toán hai khách đặt phòng trùng ngày.
-- [[msg-16-cqrs]] — Đọc khi màn xem lịch cần dữ liệu khác với phần xử lý yêu cầu bỏ kỳ.
-- [[msg-15-event-sourcing]] — Đọc khi cần dựng lại lịch từ từng thay đổi đã xảy ra thay vì chỉ xem trạng thái cuối.
+- [[sd-27-hotel-reservation]] — Tìm dữ liệu cần kiểm chung khi hai khách đặt phòng trùng ngày.
+- [[msg-16-cqrs]] — Tách dữ liệu cần hiện trên màn hình khỏi dữ liệu cần kiểm khi bỏ kỳ.
+- [[msg-15-event-sourcing]] — Dựng lại lịch từ từng thay đổi đã xảy ra.
 
-→ **Bài 25 — Aggregate to hay nhỏ** — Nếu hai yêu cầu bỏ kỳ 1 và kỳ 4 thường xuyên cản nhau, ta đo cái giá của việc giữ cả lịch trong một aggregate thế nào?
+→ **Bài 25 — Aggregate to hay nhỏ** — Nếu người bỏ kỳ 1 và người bỏ kỳ 4 vẫn cản nhau dù cả hai yêu cầu đều hợp lệ, có nên tách lịch thành từng kỳ riêng?

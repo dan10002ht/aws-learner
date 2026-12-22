@@ -1,90 +1,108 @@
 # Bài 29 — Khi nào tách service
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Cuối buổi họp sau sự cố, giám đốc kỹ thuật đề nghị dành quý tới để tách ba module của app cà phê thành ba service. Sáng hôm xảy ra sự cố, kho không ghi được đơn và tác vụ thu tiền báo lỗi. Người trực đã chạy lại tác vụ, nhưng đến chiều vẫn phải dò lịch để tìm những khách đã trả tiền mà chưa có hàng. Giám đốc muốn lần tới kho có thể dừng để sửa mà bên thu vẫn làm xong việc của mình. Nếu được duyệt cả quý, bạn sẽ cam kết điều gì trước khi nhận tách cả ba?
+### 1.1 Tiệm thu tiền rồi mới giao cà phê
 
-## ⏸ Dừng lại — đoán trước
+Tiệm cà phê bán gói đăng ký gồm sáu lần giao, mỗi lần gọi là một **kỳ**. Đến hạn, tiệm thu tiền của kỳ đó. Mỗi kỳ thu thành công phải có đúng một đơn giao hàng. Nếu kho tạm đóng, tiệm cho phép mở đơn muộn, nhưng kho phải làm bù đủ trước giờ xe chạy.
 
-Phép thử nào cho biết đề nghị trên có giải quyết đúng sự cố?
+Mỗi gói có một **lịch** ghi ngày đến hạn và trạng thái của từng kỳ. Mỗi sáng, phần quản lý gói hỏi bên thu tiền xem đã thu được chưa. Nếu bên thu xác nhận thành công, phần quản lý gói ghi kỳ đã trả tiền vào lịch, nhờ kho mở đơn rồi mới sang gói tiếp theo.
 
-- A. Khởi động từng service trên một cổng riêng rồi kiểm tra cả ba đều trả lời.
-- B. Dừng kho đúng lúc thu, kiểm tra các gói tiếp theo và đếm đơn của từng kỳ đã trả tiền sau khi kho hoạt động lại.
-- C. Cho kho phát hành một phiên bản mới trong lúc hai phần kia vẫn chạy.
+### 1.2 Kho ngừng ghi đơn, khách tiếp theo cũng bị ảnh hưởng
 
-## 2. Cơ chế
+Sáng nay, gói của Lan và gói của Bình cùng đến hạn. App xử lý gói của Lan trước.
 
-### 2.1 Muốn độc lập trong việc gì?
+1. Tiệm thu được tiền kỳ 2 của Lan. App ghi kỳ 2 đã trả tiền.
+2. Kho không ghi được đơn. Lỗi này làm cả lượt xử lý buổi sáng dừng lại, nên app chưa thu tiền của Bình.
+3. Kho sửa xong, nhân viên cho app tìm các kỳ đến hạn chưa trả tiền để thu tiếp. App tìm thấy Bình nhưng bỏ qua kỳ 2 của Lan vì kỳ đó đã trả tiền rồi.
 
-Chọn B. A kiểm tra được ba tiến trình khởi động. C kiểm tra được một lần phát hành. Cả hai đều có thể thành công trong khi người trực vẫn phải dò lịch bằng tay. Với B, ghi trước hai điều kiện đạt. Việc thu của gói kế tiếp vẫn diễn ra và mỗi kỳ đã thu có đúng một đơn trong thời gian kho cam kết xử lý bù, tức làm lại những đơn bị lỡ khi kho chạy lại. Nếu chỉ kiểm điều đầu, một chương trình nuốt hết lỗi ghi đơn cũng qua.
+Đến giờ xe chạy, Lan vẫn thiếu đơn. Nhóm kho đề nghị cho phần mềm của kho chạy riêng để lần tới kho có thể dừng sửa mà tiệm vẫn thu tiền. Ta cần xem việc chạy riêng thay đổi bước nào trong ba bước trên.
 
-**Chỉ nên tách một module thành service khi chỉ ra được việc nó cần làm độc lập, kiểm được lợi ích đó lúc phần khác thay đổi hoặc ngừng chạy và chấp nhận được chi phí qua mạng.**
+### 1.3 Service là gì
 
-Một service ở đây là một phần mềm có thể phát hành riêng, cung cấp chức năng qua một giao diện mà tiến trình khác gọi được. Để cân nhắc có nên dựng thêm một service, lấy những lần công việc thực sự bị cản làm bằng chứng. Có năm lý do thường khiến một nhóm muốn tách.
+**Service là một chương trình có thể cập nhật riêng, nhận yêu cầu từ chương trình khác theo cách hai bên đã thoả thuận.** Việc đưa phiên bản mới vào sử dụng gọi là **phát hành**.
 
-Với phát hành độc lập, tìm những bản sửa đã qua kiểm thử nhưng phải chờ lịch của phần khác. Đo khoảng từ lúc bản sửa sẵn sàng đến khi người dùng nhận được nó, trừ đi thời gian chờ kho duyệt chính bản sửa ấy; phần còn lại là thời gian chờ ghép lịch với phần khác. Nếu kho muốn đổi cách chọn máy in mà bên thu còn đang sửa giá, ta có thể lấy lại khoảng chờ ghép bản. Nếu hai bên cùng đổi nghĩa của “đã trả”, phát hành riêng vẫn cần thoả thuận thứ tự.
+Hình dung ban đầu nhân viên thu ngân tự viết đơn giao hàng. Bây giờ tiệm có một quầy kho riêng. Thu ngân đưa mã gói và số kỳ qua ô nhận phiếu, kho tự chọn máy in và cách xếp đơn. Kho đổi máy in thì thu ngân vẫn đưa hai thông tin cũ.
 
-Với tăng năng lực xử lý riêng, thử nhân đôi số tiến trình rồi xem tài nguyên nào bớt thiếu. Chẳng hạn việc kết xuất nhãn chiếm hết CPU vào cuối ca trong khi phần xem lịch còn dư. Chạy thêm riêng phần kết xuất có thể rẻ hơn nhân cả ứng dụng. Nếu tất cả cùng chờ một khoá ghi SQLite, thêm người chờ chưa giúp ghi nhanh hơn.
+Trong app, nếu tách kho thành một service, việc mở đơn diễn ra như sau.
 
-Với cô lập lỗi, gọi tên thứ sẽ hỏng. Một tiến trình kho hết bộ nhớ có thể chết riêng nếu được giới hạn tài nguyên. Nhưng nếu bên thu đợi tiến trình ấy trả lời mới sang gói tiếp theo, người dùng vẫn thấy cả hai dừng. Mở `src/subscriptions/app/events.ts` của s4, xem điều gì xảy ra trước khi gửi thư.
+1. Phần quản lý gói gửi mã gói của Lan và số kỳ 2 qua mạng tới chương trình kho.
+2. Kho ghi đơn rồi trả về mã đơn. Quy ước gửi gì và nhận lại gì được gọi là **API**, tức giao diện để hai chương trình làm việc với nhau.
+3. Phần quản lý gói nhận mã đơn rồi mới chuyển sang Bình. Cách gọi mà bên gửi phải đợi kết quả để đi tiếp gọi là **gọi đồng bộ**.
 
-```ts
-    if (event.type === "CyclePaid") deliver(id, event.number);
-    await notify(email, subject(event));
-```
+Kho đã chạy riêng, nhưng thu ngân vẫn đứng đợi ở ô nhận phiếu. Nếu kho đóng cửa thì bước 3 vẫn bị chặn.
 
-Lời gọi đầu ném lỗi thì dòng sau không chạy. Ở Bài 26, ta đã thấy sự kiện trong tiến trình không tự lưu lại việc cần làm. Muốn qua phép thử B phải giữ được yêu cầu mở đơn qua lần dừng và nhận ra yêu cầu gửi lại. Có thể thử điều này ngay khi hai phần còn chung một bản phát hành.
+### 1.4 Service khác module thế nào
 
-Hai lý do còn lại liên quan tới người và công cụ. Một nhóm kho có thể tự sửa, tự đưa bản mới lên và tự trực khi kho lỗi. Khi ấy một lịch phát hành riêng có người chịu trách nhiệm. Hoặc máy in bắt buộc dùng thư viện chỉ chạy trên hệ điều hành khác. Khi ấy tách riêng chương trình điều khiển máy có thể đã đủ, kể cả khi Delivery còn nằm cùng ứng dụng. Hỏi ai sẽ vá thư viện và ai điều tra khi đơn có rồi mà không in được.
+**Module** là một nhóm code phụ trách một việc. App có thể chia thành ba module quản lý gói, thu tiền và kho nhưng vẫn phát hành cả ba cùng lúc.
 
-> **Nguồn.** Martin Fowler đặt lợi ích phát hành độc lập bên cạnh chi phí gọi từ xa, nhất quán sau (dữ liệu hai bên khớp nhau sau một khoảng trễ, Bài 30 nói kỹ) và vận hành trong [Microservice Trade-Offs](https://martinfowler.com/articles/microservice-trade-offs.html). Cách thử bằng việc dừng kho và điều kiện đếm đơn là lựa chọn cho cửa hàng này.
+| Module kho trong cùng app | Kho chạy thành service riêng |
+|---|---|
+| Phần quản lý gói gọi hàm mở đơn trong cùng chương trình. | Phần quản lý gói gửi yêu cầu qua mạng. |
+| Đổi cách chọn máy in thì phát hành lại app chứa cả ba phần. | Nếu cách gọi vẫn như cũ, chỉ cần phát hành kho. |
+| Hàm trả mã đơn trực tiếp cho phần quản lý gói. | Kho có thể đã ghi đơn nhưng phản hồi bị mất trên đường về. |
 
-### 2.2 Khi sơ đồ tổ chức đi vào code
+Khi chờ mãi chưa thấy mã đơn, phần quản lý gói chưa biết Lan đã có đơn hay chưa. Nếu cứ gửi lại và kho cứ tạo đơn mới, Lan có thể nhận hai thùng cà phê.
 
-Định luật Conway mô tả xu hướng cấu trúc hệ thống phản ánh cách những người làm ra nó giao tiếp. Thử lần theo một yêu cầu đổi nhãn. Nếu người viết màn hình phải gửi phiếu cho nhóm API, nhóm API lại gửi phiếu cho nhóm database, ta dễ có ba giao diện bàn giao đúng theo ba nhóm đó. Chuyển ba tầng sang ba máy sẽ giữ nguyên số lần phải đợi người khác.
+### 1.5 Câu hỏi của bài này
 
-Inverse Conway là chủ động đổi cách phối hợp để khuyến khích ranh giới mình muốn. Cho nhóm kho quyền đổi từ mẫu nhãn tới cách lưu đơn, cùng quyền phát hành và trách nhiệm trực. Để nhóm này thống nhất với bên thu về mã gói và số kỳ cần giao. Thử vài yêu cầu khi vẫn còn cùng repo. Nếu một lần đổi phông chữ trên nhãn vẫn cần bên thu duyệt câu SQL thì phải tìm lý do họ còn tham gia.
+Khi nào đáng tách kho để phát hành riêng? Nếu mục tiêu là vẫn thu được tiền của Bình khi kho dừng, ta phải đổi thêm điều gì để Lan nhận đủ và đúng một đơn?
 
-> **Nguồn.** [Conway’s Law](https://martinfowler.com/bliki/ConwaysLaw.html) giải thích cả chiều tác động của giao tiếp lên thiết kế và cách đổi giao tiếp có chủ đích. Chia lại nhóm chỉ tạo điều kiện. Các bên vẫn có thể phụ thuộc nhau qua dữ liệu cũ.
+## 2. Ý chính
 
-Đọc theo hai đường đi từ bên gọi trong hình. Một đường yêu cầu kho làm việc. Đường còn lại cho phép chính bên gọi sửa cấu trúc bảng mà kho đang cần. Nếu chỉ vẽ giao diện gọi qua tiến trình, bạn sẽ bỏ sót đường thứ hai.
+**Chỉ nên tách một module thành service khi đã chỉ ra việc nó cần làm độc lập, kiểm chứng được lợi ích ấy và chấp nhận được chi phí gọi qua mạng, vận hành riêng.**
+
+### 2.1 Việc gì đang phải chờ?
+
+Kho thử xong mẫu nhãn từ thứ Hai nhưng phải chờ tới thứ Sáu vì bên thu còn sửa giá. Nếu hai thay đổi độc lập, kho có thể lấy lại bốn ngày chờ bằng cách tự đưa mẫu mới lên ngay thứ Hai. Lợi ích này gọi là **phát hành độc lập**.
+
+Bốn lý do khác cũng cần phép thử riêng.
+
+| Điều tiệm cần | Cách kiểm tra |
+|---|---|
+| Mở rộng riêng phần in nhãn | Chạy thêm vài bản của riêng phần in nhãn. Giữ nguyên lượng khách xem lịch để so số nhãn in được mỗi phút trước và sau. |
+| Cô lập lỗi, tức giữ cho việc khác tiếp tục khi kho hỏng | Dừng kho lúc mở đơn cho Lan. Kiểm tra cả việc thu tiền của Bình lẫn số đơn từng kỳ sau khi kho chạy lại. |
+| Giao trọn việc cho nhóm kho | Để nhóm kho tự phát hành rồi tự quay lui, tức đưa bản cũ trở lại khi bản mới lỗi. Xem họ còn phải gọi nhóm nào cùng sửa. |
+| Dùng công nghệ riêng | Nếu máy in cần hệ điều hành khác, thử cho riêng chương trình điều khiển máy chạy trên hệ đó trước khi chuyển cả kho. |
+
+Mỗi chương trình cần nơi chạy và **người trực** (on-call), tức người nhận cảnh báo và xử lý sự cố. Phần quản lý gói gắn một mã riêng cho mỗi yêu cầu. Cả hai bên ghi mã này vào nhật ký (log), nơi lưu những việc chương trình đã làm. Nếu mất phản hồi, người trực tìm mã yêu cầu ở cả hai nhật ký rồi tra đơn theo mã gói và số kỳ.
+
+> **Nguồn.** Martin Fowler phân tích lợi ích phát hành độc lập và chi phí gọi từ xa, vận hành trong [Microservice Trade-Offs](https://martinfowler.com/articles/microservice-trade-offs.html).
+
+### 2.2 Ai phải tham gia khi kho đổi nhãn?
+
+Để đổi nhãn, nhóm màn hình nhờ nhóm API, rồi nhóm API nhờ nhóm cơ sở dữ liệu. Ba nhóm có hai lần bàn giao. Code dễ chia thành ba phần, mỗi phần ứng với một nhóm. Xu hướng thiết kế phản ánh cách các nhóm giao tiếp gọi là **định luật Conway**.
+
+**Inverse Conway** là chọn trước ranh giới trong code rồi sắp nhóm người cho khớp. Muốn kho tự đổi nhãn, hãy giao cho nhóm kho cả mẫu nhãn lẫn cách lưu đơn. Nếu nhóm quản lý gói vẫn quản lý cấu trúc bảng đơn vì trước đây họ tạo bảng, kho vẫn phải nhờ họ đổi tên cột.
+
+> **Nguồn.** [Conway’s Law](https://martinfowler.com/bliki/ConwaysLaw.html) giải thích cả ảnh hưởng của cách tổ chức nhóm lên thiết kế lẫn cách chủ động thay đổi sự phối hợp giữa các nhóm.
+
+### 2.3 Chạy riêng mà vẫn phải sửa cùng nhau
+
+Giả sử nhóm quản lý gói vẫn giữ quyền đó. Trong hình, họ vừa gọi kho mở đơn qua API vừa có thể đổi tên cột trạng thái `status` mà kho dùng để ghi đơn.
 
 <svg viewBox="0 0 460 215" role="img" aria-labelledby="arch29-map-t arch29-map-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
-<title id="arch29-map-t">Hai tiến trình, một bảng đơn</title>
-<desc id="arch29-map-d">Bên gọi chờ kho và còn tự đổi cấu trúc bảng kho đang ghi.</desc>
+<title id="arch29-map-t">Hai chương trình cùng dùng bảng đơn</title>
+<desc id="arch29-map-d">Phần quản lý gói chờ kho và còn có quyền đổi tên cột trong bảng đơn.</desc>
 <defs><marker id="arch29-map-a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g fill="currentColor" text-anchor="middle" font-family="sans-serif" font-size="15">
-<rect x="10" y="15" width="156" height="52" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="88" y="46">Bên gọi</text><rect x="294" y="15" width="156" height="52" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="372" y="46">Delivery</text>
+<rect x="10" y="15" width="156" height="52" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="88" y="46">Quản lý gói</text><rect x="294" y="15" width="156" height="52" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="372" y="46">Kho</text>
 <path d="M166 41H292" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch29-map-a)"/><text x="230" y="31">đợi kết quả</text>
-<rect x="108" y="150" width="244" height="50" rx="7" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="230" y="180">SQLite · deliveries</text>
+<rect x="108" y="150" width="244" height="50" rx="7" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/><text x="230" y="180">Bảng đơn</text>
 <path d="M88 67V116H160V149" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch29-map-a)"/><path d="M372 67V116H300V149" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch29-map-a)"/>
 <text x="143" y="102">đổi tên cột</text><text x="323" y="102">ghi đơn</text>
 </g>
 </svg>
 
-Một distributed monolith là hệ thống đã phân tán ra nhiều tiến trình nhưng vẫn phải thay đổi hoặc vận hành như một khối. Dấu hiệu dễ kiểm là lịch phát hành theo bầy. Chọn bản mới của kho chạy với bản cũ của bên gọi rồi thử quay lui riêng kho. Nếu cả hai lần đều phải chọn lại đúng cặp phiên bản, hỏi xem thứ buộc chúng đi cùng nhau là tên cột, ý nghĩa trạng thái hay thứ tự khởi động.
+Nhóm quản lý gói đổi `status` thành `state`. Mã gói và số kỳ gửi qua mạng vẫn đúng, nhưng kho cũ ghi vào cột không còn tồn tại. Muốn đổi theo cách này, hai nhóm phải hẹn nhau đưa cả hai bản mới lên cùng lúc. Nếu quay lui riêng kho, lỗi lại xuất hiện.
 
-Dấu hiệu thứ hai là chuỗi gọi đồng bộ, tức bên trước phải có kết quả của bên sau mới hoàn thành việc đang làm. Một hàm dùng `await` vẫn tạo quan hệ chờ như vậy dù luồng thực thi có thể tranh thủ làm việc khác. Nếu mỗi bên lại chờ thêm một bên nữa, dừng phần cuối có thể làm hỏng cả đường đi. Dấu hiệu thứ ba là cùng dùng database và tự ý đọc hoặc sửa bảng của nhau. Chỉ ở chung máy chủ dữ liệu chưa đủ kết luận. Hãy thử đổi một cột nội bộ rồi xem ai phải phát hành lại.
-
-#### ⏸ Dừng lại — đoán trước
-
-Billing và Delivery đều không import module nghiệp vụ nào khác. Nếu đưa cả hai ra mạng mà giữ thứ tự xử lý một kỳ thu thành công, có mấy lượt chờ qua mạng giữa ba phần?
-
-- A. Không có vì hai module đều không có cạnh đi ra.
-- B. Một vì Billing có thể gọi thẳng Delivery.
-- C. Hai vì Subscriptions cần kết quả thu rồi mới yêu cầu mở đơn sau khi lưu lịch.
-
-### 2.3 Những việc rẻ khi ở gần nhau
-
-Chọn C. Trong `src/subscriptions/app/charge.ts`, tìm `await collect`. Subscriptions cần câu trả lời để chọn trạng thái kỳ. Lời gọi `deliver` nằm ở `src/subscriptions/app/events.ts`, chạy qua `saveAndPublish` sau khi đã lưu lịch; hiện nó là lời gọi hàm đồng bộ, chỉ thành một lượt chờ qua mạng khi Delivery tách ra. Hai lời gọi cùng xuất phát từ Subscriptions và nối tiếp nhau về thời gian. Đồ thị import không có cạnh Billing sang Delivery. Lượt chờ thứ hai chỉ có nếu đường xử lý đi tới bước mở đơn.
-
-Khi hai thay đổi phải cùng thành công hoặc cùng bị huỷ, một giao dịch cục bộ cho phép database giữ lời hứa ấy. Chẳng hạn với s4, lưu gói cùng các kỳ trong một giao dịch tránh để lại gói thiếu lịch. Tách riêng phần ghi kỳ sẽ buộc ta tìm cách khác để giữ luật. Ngay cả khi hai lần ghi được phép cách nhau, vẫn cần quyết định có cho nhân viên thấy gói đã thu nhưng chưa có đơn hay không. Đó là hai câu hỏi khác nhau về giao dịch và về điều người đọc quan sát được.
-
-Mỗi lượt ra mạng thêm thời gian chờ và khả năng mất phản hồi. Nếu người trực chỉ thấy bên thu báo hết giờ, họ chưa biết bên kho chưa nhận hay đã ghi xong. Trong một tiến trình có thể lần ngược các hàm trên cùng ngăn xếp. Qua hai tiến trình phải nối nhật ký bằng cùng mã yêu cầu, rồi tra mã đơn để biết dữ liệu đã ghi. Mỗi service còn cần nơi chạy, cách theo dõi, phát hành, quay lui và người trực. Những khoản này vẫn còn vào tháng không có lần sửa nào.
+Hệ thống chạy thành nhiều chương trình nhưng vẫn phải thay đổi hoặc vận hành như một khối gọi là **distributed monolith**. Hai bên dùng chung máy chủ dữ liệu chưa đủ để kết luận. Điều cần tìm là thay đổi nội bộ nào của bên này buộc bên kia phải sửa theo.
 
 ## 3. Con số và một phép tính thử
 
-Giữ yêu cầu thu một kỳ và mở một đơn. Để so trước và sau, chỉ tính phần mạng thêm vào giữa các module. Giả sử mỗi lượt đi về mất từ 4 đến dưới 12 ms, phân bố đều, trung bình 8 ms. Mỗi lượt có xác suất lỗi 1%, độc lập với thời gian và các lượt khác. Lỗi thì dừng, không thử lại. Hình chỉ tính những lần đi hết đường thành công.
+Trước hết đếm số lượt chờ khi thu thành công một kỳ. Nếu chỉ tách kho, app gọi qua mạng một lần để mở đơn. Nếu tách cả bên thu tiền, app phải đợi kết quả thu rồi mới yêu cầu mở đơn. Hai lượt này nối tiếp nhau dù bên thu không hề gọi kho.
+
+Giả sử mỗi lượt đi về mất trung bình 8 mili giây (ms) và có xác suất lỗi 1%, độc lập với thời gian và các lượt khác. Gặp lỗi thì dừng. Hình chỉ tính phần thời gian mạng tăng thêm khi thành công.
 
 <svg viewBox="0 0 460 183" role="img" aria-labelledby="arch29-time-t arch29-time-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
 <title id="arch29-time-t">Thời gian mạng trung bình khi thành công</title>
@@ -97,167 +115,95 @@ Giữ yêu cầu thu một kỳ và mở một đơn. Để so trước và sau,
 </g>
 </svg>
 
-Với hai lượt, xác suất cả hai thành công là 0,99 × 0,99 = 0,9801. Vì vậy xác suất gặp ít nhất một lỗi là 1 − 0,9801 = 0,0199 hay 1,99%. Cộng thẳng 1% với 1% sẽ quên rằng chỉ 99% số lần bắt đầu mới tới lượt thứ hai. Trong 10.000 lần, kỳ vọng có 100 lần lỗi ở lượt đầu và 99 lần lỗi ở lượt sau. Ba lượt cho 1 − 0,99³ = 2,9701%.
+Hai lượt thêm trung bình 8 + 8 = 16 ms. Xác suất cả hai thành công là 0,99 × 0,99 = 0,9801, nên xác suất gặp lỗi là 1 − 0,9801 = **1,99%**. Trong 10.000 lần bắt đầu, dự kiến 100 lần dừng ở lượt đầu và 99 lần ở lượt sau.
 
-> **Chưa đo.** Đây là xác suất hỏng đường gọi trong mô hình. Chưa đo mạng, tải, xác suất mất đơn hay thời gian phát hành của cửa hàng. Một lần mất phản hồi vẫn có thể đã ghi đơn. Hai service chung một đường mạng có thể lỗi cùng lúc, khi ấy không thể tự nhân hai xác suất thành công riêng lẻ.
+Thử chấm điểm từng phương án tách riêng. Giả sử trong tháng phần quản lý gói có 2 bản sửa riêng, bên thu có 1 và kho có 8. Chỉ kho cần cô lập lỗi và đã có sẵn nhóm trực.
 
-Giờ chấm từng ứng viên nếu chỉ tách riêng nó. Cộng 3 điểm nếu có ít nhất bốn lần sửa riêng sẵn sàng phát hành trong tháng, 2 nếu có nhóm trực riêng, 1 nếu có nhu cầu cô lập lỗi tiến trình. Giả định lần lượt có 2, 1 và 8 lần sửa cho Subscriptions, Billing và Delivery. Chỉ kho có nhóm trực riêng và nhu cầu cô lập. Chưa có bằng chứng cần tăng tải hay công nghệ riêng nên cả hai yếu tố nhận 0 cho mọi ứng viên.
+- Cộng 3 điểm nếu có ít nhất 4 bản sửa riêng sẵn sàng phát hành, 2 nếu đã có nhóm trực riêng vì khỏi phải lập thêm nhóm, 1 nếu cần cô lập lỗi.
+- Mỗi chỗ phải đợi qua mạng bị trừ 2 điểm vì thêm trung bình 8 ms và có 1% nguy cơ lỗi mỗi lượt. Trừ thêm 2 cho việc vận hành service, 1 cho mỗi cặp chương trình cần tra nhật ký và 3 cho mỗi bảng dùng chung.
 
-Trừ 2 cho mỗi vị trí gọi phải chờ qua biên mới, 3 cho mỗi bảng được nhiều module dùng, 2 cho việc vận hành thêm một service và 1 cho mỗi cạnh import qua biên phải lần khi gỡ lỗi. Cạnh và vị trí gọi tình cờ bằng nhau ở đây. Một API có thể được gọi tại mười chỗ, khi ấy vẫn chỉ có một cạnh giữa hai module. Trọng số phản ánh giả định nhóm coi chờ phát hành tốn hơn một lần phải nối log. Điểm dùng để xếp thứ tự điều tra.
+| Tách riêng | Chỗ phải đợi | Cặp cần tra | Bảng chung | Điểm |
+|---|---:|---:|---:|---:|
+| Quản lý gói | 2 | 2 | 0 | 0 − 2 − 4 − 2 = −8 |
+| Thu tiền | 1 | 1 | 0 | 0 − 2 − 2 − 1 = −5 |
+| Kho | 1 | 1 | 0 | 6 − 2 − 2 − 1 = 1 |
 
-| Tách riêng | Cạnh vào + ra | Vị trí chờ qua biên | Bảng chung | Điểm cộng | Điểm trừ | Tổng |
-|---|---:|---:|---:|---:|---:|---:|
-| Subscriptions | 0 + 2 | 2 | 0 | 0 | 8 | −8 |
-| Billing | 1 + 0 | 1 | 0 | 0 | 5 | −5 |
-| Delivery | 1 + 0 | 1 | 0 | 6 | 5 | 1 |
+Bảng giả sử chỉ kho dùng bảng đơn. Nếu phần quản lý gói cũng sửa bảng như mục 2.3, kho còn 1 − 3 = −2 điểm. Ngay cả khi bảng đã tách, bỏ giả định có người trực riêng thì kho còn 1 − 2 = −1 điểm. Nhóm tự chọn trọng số để xếp thứ tự xem xét.
 
-Kho được 3 + 2 + 1 − 2 − 2 − 1 = 1. Bỏ giả định có nhóm trực riêng thì còn −1. Nếu chấp nhận mở đơn sau, chưa thể xoá ngay khoản trừ 2 vì code hiện tại vẫn chờ. Phải chạy lại phép thử dừng kho trên thiết kế mới và tính thêm việc vận hành cơ chế xử lý bù. Một luật bắt buộc ghi cùng giao dịch mà thiết kế mới không giữ được sẽ loại phương án dù tổng điểm cao đến đâu.
+> **Chưa đo.** Tiệm chưa đo thời gian chờ phát hành, tải hay lỗi mạng thực tế. Hai lượt cùng dùng một đường mạng có thể hỏng cùng lúc. Tỉ lệ lỗi cuộc gọi cũng không cho biết tỉ lệ mất đơn vì kho có thể đã ghi xong.
 
-## 4. Thực hành
+## 4. Mô hình hoá từng bước
 
-Dùng Node.js từ 22.18. Từ gốc repo chạy bản trước, giữ s3 cạnh s4 để test HTTP chạy được. Hai dòng cuối dưới đây trích từ kết quả test.
+Lần này, phần quản lý gói lưu trạng thái đã trả tiền và yêu cầu mở đơn trong cùng một **giao dịch**, tức ghi cả hai hoặc không ghi gì. Danh sách yêu cầu chờ gửi gọi là **outbox**. Một chương trình khác đọc danh sách rồi gửi sang kho.
 
-```bash
-cd labs/architecture/s4-modular
-node check-boundaries.ts
-npm test
-```
+| Lượt | Chỉ đưa kho ra chạy riêng, vẫn chờ | Lưu việc rồi gửi sau |
+|---:|---|---|
+| 1 | App ghi kỳ 2 của Lan đã trả tiền. | App ghi kỳ 2 đã trả tiền cùng việc mở đơn cho Lan. |
+| 2 | Kho dừng, yêu cầu mở đơn lỗi và app dừng lượt thu. | Kho dừng, việc của Lan vẫn nằm trong danh sách chờ. |
+| 3 | Bình chưa được thu tiền. | App thu được tiền của Bình và lưu thêm việc mở đơn cho Bình. |
+| 4 | Kho chạy lại. Tìm kỳ chưa trả tiền chỉ thấy Bình. | Chương trình gửi lần lượt hai việc. Kho mở hai đơn và báo lại để đánh dấu từng việc đã xong. |
 
-```text
-subscriptions -> billing, delivery
-billing -> -
-delivery -> -
-```
+Ở cột phải, app vẫn thu được tiền của Bình khi kho dừng. Mỗi kỳ đã thu có đúng một đơn trước giờ xe chạy với hai giả định là kho làm bù kịp và không mất phản hồi. Ngay trong app cũ, ta cũng có thể lưu việc rồi gửi sau.
 
-```text
-# pass 29
-# fail 0
-```
-
-Mở `src/subscriptions/api.ts`. Cùng biến `db` được truyền cho cả ba phần. Theo hai hàm được truyền vào `renewals` và `afterCommit` tới hai vị trí chờ vừa xét. Tìm các câu tạo bảng trong ba thư mục. Subscriptions dùng ba bảng, Billing dùng bảng tạm `paid_keys` và Delivery dùng `deliveries`. Năm bảng trên một kết nối, không bảng nào trong năm bảng có hai module cùng dùng SQL.
-
-```bash
-cd ../arch-29-cham-diem
-node score.ts
-node network.ts
-```
-
-```text
-module in out waitIn waitOut shared changes score
-subscriptions 0 2 0 2 0 2 -8
-billing 1 0 1 0 0 1 -5
-delivery 1 0 1 0 0 8 1
-0 ms 0 0.000 error% 0.0000 0.0000
-1 ms 8 8.002 error% 1.0000 0.9950
-2 ms 16 16.002 error% 1.9900 2.0072
-3 ms 24 24.005 error% 2.9701 2.9704
-```
-
-`score.ts` lấy cạnh từ script của s4. Hai cột `waitIn` và `waitOut` đếm chỗ module được chờ và chỗ nó chờ bên khác. Script tìm đúng cách viết hai lời gọi và tên bảng trong SQL tĩnh của bản này. Đổi tên hàm hoặc ghép SQL lúc chạy có thể làm sai số đếm. Cột `changes` lấy từ mảng giả định.
-
-`network.ts` chạy Monte Carlo, tức lấy mẫu ngẫu nhiên lặp đi lặp lại để ước lượng kết quả. Mỗi dòng dùng một triệu lần thử với bộ sinh số có giá trị khởi đầu cố định. Sau mỗi đơn vị là cặp số tính trước và mô phỏng. Hai lượt cho sai lệch 2,0072 − 1,9900 = 0,0172 điểm phần trăm, dưới ngưỡng kiểm 0,1 điểm phần trăm của lab. Dòng ba lượt để thử công thức cho đường dài hơn.
-
-**Cố ý làm hỏng.** Sao chép cả lab và s4 vào thư mục tạm. Chạy một lần bình thường rồi thêm cờ đổi tên cột.
-
-```bash
-LAB=$PWD
-T=$(mktemp -d)
-cp -R ../s4-modular ../arch-29-cham-diem "$T"
-cd "$T/arch-29-cham-diem"
-node --no-warnings split.ts
-node --no-warnings split.ts --break
-```
-
-```text
-local 1
-worker 0 ok rows 2
-```
-
-```text
-local 1
-worker 1 table deliveries has no column named status rows 1
-```
-
-Lần sau còn báo lỗi kiểm tra `1 !== 0`. Mỗi lần chạy, bên gọi mở đơn kỳ 1 tại chỗ, rồi dùng `spawnSync` để đợi một tiến trình khác mở kỳ 2 trên cùng file. Đây là phép thử tách tiến trình, không phát gói tin mạng.
-
-**Tự tìm.** Cả hai lần đều truyền đúng mã gói và số kỳ. Tìm dòng khiến phiên bản cũ của kho không còn chạy được, rồi xác định bên nào đang có quyền thực hiện dòng ấy.
+**Đổi một chi tiết.** Ở lượt 4, kho ghi đơn cho Lan nhưng mất phản hồi. Việc của Lan vẫn còn chờ nên chương trình gửi lại. Nếu mỗi yêu cầu đều sinh đơn mới, cuối buổi Lan có hai đơn, Bình có một.
 
 <details>
-<summary>Đối chiếu hai chỗ chạm cùng cột</summary>
+<summary>Kho làm sao nhận ra lần gửi lại, kể cả khi hai yêu cầu tới gần như cùng lúc?</summary>
 
-Bên gọi chạy `ALTER TABLE` đổi `status` thành `state`. Tiến trình kho vẫn ghi vào `status`. Lệnh tạo bảng nếu chưa có không sửa bảng đã tồn tại. Bên gọi vừa phải chờ kho vừa có thể phá kho bằng thay đổi riêng của mình. Muốn đổi ngay theo cách này phải đưa cả hai bản lên cùng đợt. Đó là distributed monolith thu nhỏ.
+Kho buộc mỗi cặp mã gói và số kỳ chỉ xuất hiện một lần trong bảng đơn. Nếu cặp đó đã có, kho trả mã đơn cũ. Gửi cùng yêu cầu nhiều lần mà kết quả vẫn như làm một lần gọi là **tính luỹ đẳng** (idempotency). Trước khi buộc từng cặp phải duy nhất, kho cần đối chiếu các đơn trùng đã có để biết đơn nào thực sự được giao.
 
 </details>
-
-**Khôi phục.** Bỏ cờ phá, chạy trên file tạm mới rồi kiểm tra mã thoát và số đơn. Cách này đặt lại dữ liệu lab, không phải cách hoàn tác một lần đổi cột trên dữ liệu thật.
-
-```bash
-node --no-warnings split.ts
-cd "$LAB"
-npm test
-```
 
 ## 5. Khi nào không dùng
 
-Trước khi dành một quý để tách, điền bảng bằng một lần sửa và một lần hỏng cụ thể của hệ thống đang xét.
+**Hai phần luôn phải lưu cùng nhau.** Nếu tạo gói bắt buộc phải có đủ sáu kỳ ngay khi lưu, hãy giữ việc tạo gói và lịch trong cùng một giao dịch. Tách phần ghi kỳ ra máy khác sẽ buộc nhóm giải quyết thêm ca gói đã lưu nhưng lịch chưa có.
 
-| Câu hỏi | Giữ chung trước | Đáng thử tách |
-|---|---|---|
-| Vì sao phải chờ phát hành? | Cùng sửa nghĩa một trường | Bản đã xong bị giữ vì lịch nhóm khác |
-| Dừng bên nhận thì sao? | Bên gửi mất việc hoặc treo | Vẫn nhận việc và xử lý bù đã kiểm được |
-| Phần nào hết tài nguyên? | Cùng chờ một khoá ghi | Một phần dùng hết CPU, phần kia còn dư |
-| Ai xử lý khi quay lui? | Phải gọi cả hai nhóm đổi bảng | Một nhóm chạy được với phiên bản cũ của bên kia |
+**Hai nhóm thường sửa cùng một luật.** Nếu mỗi lần đổi cách xác định kỳ đã trả tiền đều phải sửa cả kho lẫn bên thu, hãy để bên thu quyết định một lần rồi gửi kết quả cho kho. Khi ấy kho chỉ cần biết kỳ nào được mở đơn.
 
-Nếu mỗi lần sửa đều đổi cả hai đầu cùng một luật, gom quyết định về một module và để bên kia nhận kết quả. Việc này giảm số nơi phải sửa ngay trong bản phát hành hiện có.
-
-Nếu sự cố là mất việc sau khi lưu lịch như ở đầu bài, trước hết lưu lại việc cần giao và thử xử lý bù khi kho trở lại. Thêm một cổng mạng vẫn để nguyên khoảng trống giữa hai lần ghi.
-
-Nếu phần chậm chỉ là một truy vấn quét bảng, đo lại kế hoạch truy vấn sau khi thêm chỉ mục phù hợp. Tách nguyên module mang theo đúng câu SQL chậm và thêm thời gian gọi.
-
-Kể cả khi kho đủ lý do tách, cần giữ được đơn cũ. Bảng hiện tại không bắt cặp mã gói và số kỳ phải duy nhất. Đếm theo từng cặp và nhờ kho xác nhận cặp nào đã giao hai lần trước khi áp luật chống trùng. Còn phải dành người theo dõi lần phát hành đầu và thử quay lui với dữ liệu đã được bản mới ghi.
+**Cả app chậm vì cùng đợi ghi dữ liệu.** Nếu tại một thời điểm chỉ một chương trình được ghi vào cùng tệp dữ liệu, chạy thêm chương trình chỉ làm dài hàng chờ. Hãy tìm lần ghi giữ quyền ghi lâu nhất và rút ngắn thời gian đó trước.
 
 ## 6. Tự kiểm
 
-**1. Vì sao một module không import ai vẫn có thể làm cả job dừng?**
+**1. Vì sao kho không gọi phần nào khác mà vẫn có thể làm Bình không được thu tiền?**
 
 <details>
 <summary>Đáp án</summary>
 
-Đếm cạnh đi ra bỏ sót người đang chờ nó. Subscriptions gọi Delivery trước khi gửi thư và tiếp tục vòng lặp. Lỗi thoát khỏi hàm có thể chặn cả hai việc.
+Phần quản lý gói đang đợi kho mở đơn cho Lan mới chuyển sang Bình. Phải tìm cả những ai đang đợi kho mới thấy ảnh hưởng khi kho dừng.
 
 </details>
 
-**2. Vì sao hai lượt lỗi 1% cho kết quả khác 2%?**
+**2. Vì sao hai lượt gọi có xác suất lỗi 1% mỗi lượt lại không cho tổng 2%?**
 
 <details>
 <summary>Đáp án</summary>
 
-Chỉ 99% đi tiếp sau lượt đầu. Với giả định độc lập, lượt sau làm hỏng thêm 1% của 99%, tức 0,99 điểm phần trăm trên tổng ban đầu.
+Chỉ 99% số lần bắt đầu đi tới lượt hai. Lượt hai làm hỏng thêm 1% của 99%, tức 0,99 điểm phần trăm trên tổng ban đầu.
 
 </details>
 
-**3. Vì sao kho dẫn điểm vẫn có thể bị từ chối tách trong quý này?**
+**3. Vì sao kho được điểm cao nhất mà vẫn chưa đủ căn cứ để tách?**
 
 <details>
 <summary>Đáp án</summary>
 
-Hai điểm đến từ giả định có người trực riêng. Xác minh lịch trực có thể đảo dấu. Ngay cả khi có người trực, thiết kế vẫn phải chứng minh không mất yêu cầu mở đơn lúc kho dừng.
+Điểm dựa trên giả định có người trực và không dùng chung bảng. Nó cũng chưa chứng minh được rằng khi kho dừng, Bình vẫn được thu tiền và mỗi kỳ đã thu có đúng một đơn trước giờ xe chạy.
 
 </details>
 
-**Ôn lại — Bài 28. Vì sao chỉ kiểm import qua API công khai vẫn bỏ lọt việc kho đọc bảng thanh toán?**
+**Ôn lại — Bài 28. Vì sao chỉ kiểm tra các module gọi nhau qua API công khai vẫn bỏ lọt việc kho đọc thẳng bảng thanh toán?**
 
 <details>
 <summary>Đáp án</summary>
 
-Kho có thể dùng kết nối đã nhận để chạy SQL mà không nhập file của Billing. Cần kiểm cả tên bảng, chủ sở hữu và quyền của kết nối.
+Kho có thể tự truy vấn bảng thanh toán bằng kết nối cơ sở dữ liệu mà không cần gọi hàm nào của bên thu. Cần kiểm thêm quyền truy cập bảng của từng bên.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[sd-08-tradeoff-strategy]] — Đọc khi muốn đặt quyết định chia service cạnh các đánh đổi khác của toàn hệ thống.
-- [[msg-17-saga-outbox]] — Đọc khi cần giữ việc mở đơn qua lần dừng sau khi lưu lịch.
-- [[ds-21-idempotency]] — Đọc khi muốn thử lại một yêu cầu kho có thể đã nhận.
+- [[sd-08-tradeoff-strategy]] — So sánh chi phí vận hành với thời gian chờ phát hành tiết kiệm được.
+- [[msg-17-saga-outbox]] — Xem cách giữ việc mở đơn khi chương trình dừng ngay sau khi lưu lịch.
+- [[ds-21-idempotency]] — Xem cách nhận lại cùng một yêu cầu mà chỉ tạo một đơn.
 
-→ **Bài 30 — Ai sở hữu dữ liệu** — Nếu chỉ kho được đọc bảng đơn, màn chăm sóc khách lấy cả gói lẫn thông tin giao hàng bằng cách nào?
+→ **Bài 30 — Ai sở hữu dữ liệu** — Nếu chỉ kho được đọc bảng đơn, màn hình chăm sóc khách lấy cả lịch lẫn thông tin giao hàng bằng cách nào?

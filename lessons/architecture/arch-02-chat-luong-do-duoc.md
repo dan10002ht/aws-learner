@@ -1,24 +1,22 @@
 # Bài 2 — Biến "nhanh, ổn định" thành thứ đo được
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Lúc chốt yêu cầu, trưởng nhóm hỗ trợ và lập trình viên cùng gật đầu với câu “hệ thống phải nhanh”. Đến buổi nghiệm thu, một người bấm mở danh sách gói cà phê rồi đợi tới khi đọc được ngày giao tiếp theo. Người kia chỉ vào thời gian chạy hàm lấy danh sách trên máy mình, quả quyết đã đạt. Họ cãi nhau một lúc mới phát hiện máy lập trình có mười gói, còn nhân viên đang tra cả nghìn gói trong ca làm việc. Phải viết lại câu nào trong biên bản để lần sau hai người có thể tự kiểm rồi đi đến cùng kết luận?
+### 1.1 Nhân viên cần đọc được ngày giao tới
 
-## ⏸ Dừng lại — đoán trước
+Tiệm cà phê bán **gói đăng ký**. Mỗi gói có lịch sáu lần dự kiến thu tiền, mỗi lần gọi là một **kỳ**. Thu được tiền thì tiệm mới tạo đơn giao. Trên danh sách của nhân viên, ngày giao tới là ngày của kỳ đầu tiên còn chờ thu. Nếu không còn kỳ nào chờ thì ô ngày để trống.
 
-Cả hai đồng ý dành riêng 5 ms cho phần lấy dữ liệu ở máy thử. Bằng chứng nào gần nhất với điều cần nghiệm thu cho **phần này**?
+Vừa mua gói, An có sáu kỳ chờ thu, bắt đầu từ ngày 06/01. Nếu An huỷ ngay, tiệm huỷ cả sáu kỳ. Nhân viên vẫn cần tìm thấy gói của An để trả lời điện thoại, nhưng ô ngày giao tới phải trống.
 
-- A. Một ảnh chụp đồng hồ lúc hàm chạy hết 0,1 ms trên mười gói.
-- B. Thời gian trung bình của mọi yêu cầu tới cửa hàng trong ngày dưới 5 ms.
-- C. Với 1.000 gói trên máy đã chọn, gọi tuần tự 100 lần sau khi làm nóng, kiểm đủ dòng và đếm có bao nhiêu lần hàm trả về trong 5 ms.
+### 1.2 Hai người cùng đo xem danh sách mở có nhanh không
 
-## 2. Cơ chế
+Nhân viên nói “lúc khách đang chờ điện thoại, tôi cần mở danh sách thật nhanh”. Lập trình viên thử trên máy mình rồi báo đã đạt. Đến khi ngồi cạnh nhau, họ mới thấy mỗi người đang bấm giờ một việc khác.
 
-### 2.1 Đặt hai đầu đồng hồ ở đâu?
+1. Nhân viên bấm mở danh sách 1.000 gói. Máy của nhân viên gửi yêu cầu đến máy chủ của tiệm.
+2. Máy chủ gọi một hàm lấy danh sách. Lập trình viên chỉ tính từ lúc gọi đến khi hàm trả kết quả, và trước đó mới thử với 10 gói.
+3. Máy chủ gửi dữ liệu về. Máy của nhân viên vẽ các dòng lên màn hình. Đến khi đọc được ngày giao, nhân viên mới dừng đồng hồ.
 
-Chọn **C**. Bạn có thể chạy lại đúng phép thử và chỉ ra lần nào vượt ngưỡng. A thiếu quy mô đã hẹn. B trộn cả những yêu cầu chẳng đọc danh sách, ví dụ một khách xem riêng gói của mình. Ngay cả C cũng chỉ giải quyết được phần tranh cãi về thời gian lấy dữ liệu.
-
-Mở `s0-crud/src/server.ts`. Sau khi `listSubscriptions` trả về, server còn phải biến kết quả thành JSON rồi ghi ra kết nối. Máy của nhân viên phải nhận dữ liệu và vẽ các dòng. Nếu bạn dừng đồng hồ lúc hàm trả về, tăng kích thước mỗi dòng lên mười lần có thể làm nhân viên đợi lâu hơn mà phép thử vẫn đạt. Hình dưới chỉ vị trí hai cặp mốc, độ dài từng đoạn không biểu diễn số mili giây.
+Khoảng đo của lập trình viên nằm trọn trong khoảng chờ của nhân viên. Độ dài các ô trong hình không tỉ lệ với thời gian từng bước.
 
 <svg viewBox="0 0 480 185" role="img" aria-labelledby="arch02-range-t arch02-range-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
 <title id="arch02-range-t">Hai khoảng đo lồng nhau</title>
@@ -26,67 +24,88 @@ Mở `s0-crud/src/server.ts`. Sau khi `listSubscriptions` trả về, server cò
 <g font-size="15" fill="currentColor" text-anchor="middle">
 <path d="M12 52V34H468V52M133 117V139H325V117" stroke="currentColor" fill="none" stroke-width="2"/>
 <text x="240" y="23">Nhân viên · từ lúc bấm tới khi đọc được</text>
-<rect x="12" y="60" width="115" height="48" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="69.5" y="89">Gửi yêu cầu</text><rect x="133" y="60" width="192" height="48" rx="6" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="229" y="89">listSubscriptions</text><rect x="331" y="60" width="137" height="48" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="399.5" y="89">Nhận và vẽ</text>
-<text x="229" y="163">Lab · từ lúc gọi tới khi hàm trả về</text>
+<rect x="12" y="60" width="115" height="48" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="69.5" y="89">Gửi yêu cầu</text><rect x="133" y="60" width="192" height="48" rx="6" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="229" y="89">Lấy danh sách</text><rect x="331" y="60" width="137" height="48" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="399.5" y="89">Nhận và vẽ</text>
+<text x="229" y="163">Hàm · từ lúc gọi tới khi trả về</text>
 </g>
 </svg>
 
-**Thuộc tính chất lượng** (quality attribute) là đặc tính của hệ thống mà ta có thể đo hoặc kiểm thử để biết nó đáp ứng nhu cầu đến mức nào. “Danh sách cho biết ngày giao tới” mô tả một chức năng. “Nhân viên phải đợi bao lâu mới đọc được ngày ấy?” hỏi về hiệu năng. “Nếu cửa hàng đổi cách xác định ngày giao tới, nhóm mất bao nhiêu công để sửa?” hỏi về khả năng sửa đổi. Cùng một chức năng, hai phép thử cần hai loại bằng chứng.
+### 1.3 Thuộc tính chất lượng và kịch bản chất lượng là gì
 
-Từ “ổn định” còn dễ gây nhầm hơn. Một người muốn ít lần mở màn bị lỗi, người khác muốn lần chậm nhất không quá xa lần thường gặp. Thử đưa cho họ một ví dụ có 100 lần mở, 99 lần trả đủ dữ liệu rất nhanh, một lần báo lỗi ngay lập tức. Nếu cả hai cùng ghi thời gian của lần lỗi vào nhóm nhanh, chỉ số có thể đẹp lên đúng lúc nhân viên mất khả năng làm việc. Hãy chốt trước thế nào là một lần thành công.
+**Thuộc tính chất lượng là một đặc điểm có thể kiểm tra để biết phần mềm làm tốt đến mức nào.** Nhân viên chờ bao lâu là câu hỏi về **hiệu năng**. **Độ tin cậy** cho biết app có tiếp tục hoạt động đúng qua nhiều lần sử dụng hay không, chẳng hạn khi khách vừa huỷ mà máy chủ còn giữ bản sao danh sách cũ.
 
-**Một yêu cầu chất lượng chỉ dùng được khi hai người đo riêng vẫn ra cùng kết luận đạt hay trượt.** Công cụ để viết được như vậy là **kịch bản chất lượng** (quality scenario), một tình huống có điều kiện cụ thể, phản ứng mong muốn và cách phân xử đạt hay trượt. Hãy viết câu đầy đủ trước khi mở công cụ đo. Chẳng hạn, khi nhân viên mở danh sách trên máy thử đã làm nóng với 1.000 gói, hàm lấy danh sách phải trả đủ 1.000 dòng trong cả 100 lượt gọi tuần tự, ít nhất 95 lượt hoàn tất trong 5 ms.
+**Kịch bản chất lượng là một tình huống cụ thể ghi rõ ai làm gì, trong điều kiện nào, phần mềm phải đáp ứng ra sao và thế nào thì tính là đạt.**
 
-Đọc ngược từ cuối câu. Nếu bỏ “tuần tự”, một người có thể phát cả trăm yêu cầu cùng lúc. Nếu bỏ “hàm”, người khác sẽ bắt đầu tính từ lúc bấm chuột. Sáu phần sau giúp hai người phát hiện những chỗ còn được phép hiểu khác nhau.
+Tiệm hứa “phục vụ nhanh”, nhưng khách tính cả lúc xếp hàng, còn người pha chỉ tính từ lúc nhận phiếu. Muốn kiểm riêng khâu pha, tiệm có thể yêu cầu cả 100 cốc đúng món và ít nhất 95 cốc lên quầy trong hai phút từ lúc nhận phiếu.
 
-| Phần | Câu hỏi cần chốt | Trong phép thử hiệu năng |
+Ta viết lời hẹn tương tự cho hàm lấy danh sách.
+
+1. Hai bên chọn một máy thử và chuẩn bị 1.000 gói mới. Mỗi gói có sáu kỳ chờ, nên ngày giao tới phải là ngày bắt đầu gói.
+2. Lượt đầu có thể chậm vì chương trình còn phải khởi tạo dữ liệu dùng chung. Ta gọi trước 10 lần để **làm nóng**, rồi đo 100 lượt **tuần tự**, nghĩa là lượt trước xong mới gọi lượt sau.
+3. Kiểm tra cả 100 lượt đều trả thành công đủ 1.000 dòng. Ít nhất 95 lượt phải mất không quá 5 mili giây (ms), tính từ lúc gọi đến khi hàm trả về.
+
+### 1.4 Thuộc tính chất lượng khác chức năng thế nào
+
+**Chức năng** cho biết app làm được việc gì. Cùng một chức năng có thể cần kiểm tra theo nhiều cách, tuỳ điều người dùng quan tâm.
+
+| Chức năng | Câu hỏi về chất lượng |
+|---|---|
+| Liệt kê các gói kèm ngày giao tới | Với 1.000 gói, bao nhiêu lượt lấy danh sách xong trong 5 ms? |
+| Để trống ngày khi hết kỳ chờ | Nếu app dùng lại bản sao danh sách, bao nhiêu lần mở sau khi khách huỷ vẫn hiện ngày cũ? |
+
+Có người hiểu “ổn định” là ít lỗi, người khác lại lo những lượt chậm bất thường. Vì một lượt báo lỗi ngay lập tức có thể rất nhanh mà nhân viên vẫn không đọc được ngày, ta phải đếm riêng số lượt thành công và đo thời gian chờ.
+
+### 1.5 Câu hỏi của bài này
+
+Phải ghi những gì để hai người nhìn cùng kết quả và kết luận giống nhau? Nếu một cách làm danh sách mở nhanh hơn lại khiến nhân viên đọc nhầm ngày giao, tiệm nên chọn thế nào?
+
+## 2. Ý chính
+
+**Một yêu cầu chất lượng phải nêu đủ điều kiện thử, kết quả cần có và ngưỡng đạt để hai người kiểm tra cùng bằng chứng sẽ đi đến cùng kết luận.**
+
+### 2.1 Tách lời hẹn thành sáu phần
+
+| Phần | Câu hỏi | Ví dụ lấy danh sách |
 |---|---|---|
-| Nguồn | Ai tạo ra việc cần xử lý? | Nhân viên hỗ trợ, được chương trình thử đóng vai |
-| Kích thích | Việc gì xảy ra? | Yêu cầu mở toàn bộ danh sách |
-| Đối tượng | Phần nào chịu yêu cầu và được đo? | Hàm `listSubscriptions` |
-| Bối cảnh | Lúc ấy dữ liệu và máy ra sao? | 1.000 gói, SQLite trong bộ nhớ, một lượt tại một thời điểm, đã làm nóng |
-| Phản ứng | Phải làm xong việc gì? | Trả thành công danh sách đủ dòng |
-| Số đo | Mốc nào quyết định đạt? | 100/100 lượt trả đủ, ít nhất 95/100 lượt trong 5 ms |
+| Nguồn | Ai tạo yêu cầu? | Chương trình thử đóng vai nhân viên |
+| Kích thích (stimulus) | Việc gì xảy ra? | Hàm nhận yêu cầu lấy toàn bộ danh sách |
+| Đối tượng | Ta kiểm tra phần nào? | Riêng hàm lấy danh sách |
+| Bối cảnh | Máy và dữ liệu ra sao? | 1.000 gói mới trên máy thử. Hệ quản trị cơ sở dữ liệu SQLite lưu dữ liệu trong bộ nhớ máy thay vì trên đĩa. Làm nóng 10 lượt rồi gọi tuần tự |
+| Phản ứng | Hàm phải làm xong việc gì? | Trả thành công danh sách đủ dòng |
+| Số đo | Bao nhiêu thì đạt? | 100/100 lượt đủ 1.000 dòng và ít nhất 95/100 lượt mất tối đa 5 ms |
 
-> **Nguồn.** [Bass, Clements và Kazman, Software Architecture in Practice, bản 3, §4.4, trang 68–69](https://www.informit.com/content/images/9780321815736/samplepages/0321815734.pdf) tách rõ nguồn phát và đối tượng chịu tác động trong sáu phần. [iSAQB, LG 02-04](https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html) nêu gọn bối cảnh, kích thích, phản ứng và phép đo, đồng thời yêu cầu chỉ được cách phân tích. Khi hai người đang đo hai phần khác nhau, viết riêng đối tượng giúp lộ ra bất đồng.
+> **Nguồn.** [Bass, Clements và Kazman, Software Architecture in Practice, bản 3, §4.4, trang 68–69](https://www.informit.com/content/images/9780321815736/samplepages/0321815734.pdf) tách riêng nguồn phát và đối tượng chịu tác động trong sáu phần. [iSAQB, LG 02-04](https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html) trình bày gọn hơn với bối cảnh, kích thích, phản ứng và phép đo.
 
-### 2.2 Cùng một câu hỏi cho lúc chạy và lúc sửa
+### 2.2 Dùng cùng cách viết cho lúc chạy và lúc sửa
 
-Giữ nguyên màn danh sách, thử viết kịch bản thứ hai cho **độ tin cậy**. Nhóm hỗ trợ lo nhất là đang tra lịch thì một gói không còn kỳ chờ làm hỏng cả danh sách. Trong `routes/admin.ts`, biểu thức `next?.due_date ?? null` cho biết người viết đã tính tới khả năng không tìm thấy kỳ tiếp theo.
+**Độ tin cậy khi danh sách thay đổi.** Giả sử app giữ bản sao danh sách trong 60 giây để dùng lại. Mỗi lượt thử bắt đầu với 1.000 gói mới và chưa có bản sao. Nhân viên mở danh sách để tạo bản sao, An huỷ gói, rồi nhân viên mở lại ngay khi app xác nhận huỷ xong.
 
-Chọn một bộ dữ liệu có 999 gói mới và một gói khách đã tự huỷ ngay sau khi tạo. Nhân viên mở danh sách trong lúc không có ai ghi thêm. Hàm phải trả đủ 1.000 mã gói, mỗi mã đúng một lần, ngày tới của gói đã huỷ là `null`, ngày của 999 gói kia bằng ngày bắt đầu đã nhập. Lặp 100 lần, cho phép **0 lần** trả lỗi hoặc sai một trong các điều kiện đó. Tìm gói bằng mã, vì truy vấn ngoài chưa hứa thứ tự các dòng.
+Thử 100 lượt, mỗi lượt cho An huỷ ở một thời điểm khác nhau trong 50 giây đầu. Cả 100 lần mở lại phải có đủ 1.000 mã gói, mỗi mã đúng một lần, ngày của An để trống và 999 ngày còn lại đúng như cũ. Nếu chỉ đọc một lịch cố định, ta sẽ bỏ sót lúc lịch đã đổi mà bản sao vẫn còn ngày cũ.
 
-Phép thử này cho biết màn hình chịu được một trường hợp dữ liệu cụ thể. Nó không cho biết cửa hàng hoạt động được bao nhiêu giờ một tháng. Nếu điều khiến nhân viên bỏ việc đang làm là mất kết nối, hãy thay kích thích bằng mất kết nối và chốt thời gian khôi phục. Giữ ví dụ gói đã huỷ rồi đổi tên chỉ số thành “thời gian sẵn sàng” sẽ không tạo ra bằng chứng về sự cố mạng.
+**Khả năng sửa đổi** cho biết cần bao nhiêu công để sửa phần mềm mà vẫn giữ đúng các việc khác. Ta dùng lại sáu phần ở trên cho một yêu cầu đổi luật.
 
-#### ⏸ Dừng lại — đoán trước
+Khi thẻ bị từ chối, tiệm ghi kỳ đó là **thu lỗi**. Khách có thể huỷ gói, còn chương trình thu tiền tự động huỷ khi gói đã có ba lần thu lỗi. **Đóng kỳ** nghĩa là chuyển kỳ đó sang “đã huỷ”.
 
-Kịch bản thứ ba cần đo **khả năng sửa đổi** (modifiability), tức công sức và hệ quả khi thay đổi phần mềm. Ai có thể là nguồn phát, và khi nào bạn bấm giờ?
+1. **Nguồn** là người phụ trách sản phẩm. **Kích thích** là yêu cầu đổi luật huỷ từ tuần tới. Khi huỷ gói, app phải đóng cả kỳ chờ lẫn kỳ thu lỗi, giữ nguyên kỳ đã trả tiền và kỳ khách đã bỏ qua.
+2. **Đối tượng** là code xử lý hai cách huỷ. **Bối cảnh** là một lập trình viên đã có dữ liệu thử và đã kiểm tra bản ban đầu.
+3. **Phản ứng** mong muốn là cả hai cách huỷ đều cho lịch đúng và giữ nguyên thư gửi khách. Nhóm dùng hai **số đo**. Thời gian từ lúc bắt đầu sửa đến khi kiểm xong không quá 30 phút. Chỉ một nơi trong code quyết định kỳ nào cần đóng.
 
-- A. Khách nhấn huỷ, bấm giờ cho tới khi thư báo huỷ xuất hiện.
-- B. Người phụ trách sản phẩm giao một thay đổi luật huỷ đã rõ, tính công từ lúc lập trình viên bắt đầu sửa đến khi các ca nghiệm thu qua.
-- C. Tác vụ thu tiền chạy lần thứ ba, bấm giờ cho tới khi gói đổi trạng thái.
+### 2.3 Chọn ba ưu tiên khi mục tiêu xung đột
 
-Chọn **B**. Hai cách còn lại đo lúc chạy. Để kiểm một thiết kế có giúp sửa luật ít tốn công hơn, bạn cần một thay đổi có thể giao cho người khác làm thử. Dùng lại yêu cầu ở Bài 1, bao gồm cả quyết định giữ nguyên kỳ đã trả tiền và kỳ đã bỏ qua.
+Nếu nhân viên đọc nhầm ngày thì họ có thể hứa giao cà phê cho gói đã huỷ. Họ vẫn kịp xử lý cuộc gọi, còn luật huỷ sẽ đổi vào tuần tới. Vì vậy tiệm xếp ưu tiên như sau.
 
-Người phụ trách sản phẩm yêu cầu đóng cả kỳ lỗi lẫn kỳ chờ khi huỷ. Đối tượng là code huỷ ở đường khách và đường thu tiền. Một lập trình viên đã chạy được test, bắt đầu từ bản sạch có sẵn dữ liệu thử, chỉ đổi hành vi cho lần huỷ mới. Người đó sửa code, chạy cả hai đường và đối chiếu lịch. Nhóm đặt mục tiêu tối đa **30 phút làm việc**, chỉ một chỗ quyết định tập trạng thái cần đóng, cả hai đường qua kiểm tra và không đổi thư.
+| Ưu tiên | Điều cần đạt | Hậu quả nếu trượt |
+|---:|---|---|
+| 1 | Trả đủ gói và đúng ngày sau khi huỷ | Nhân viên hứa giao nhầm |
+| 2 | Đổi luật trong 30 phút và chỉ sửa một nơi quyết định | Hai cách huỷ có thể cho lịch khác nhau khi đổi luật |
+| 3 | Ít nhất 95/100 lượt lấy danh sách trong 5 ms | Nhân viên phải đợi thêm nếu các bước khác giữ nguyên |
 
-Bài 1 đã đo được hai nơi tự chọn trạng thái sau khi sửa trực tiếp. Vậy cách sửa đó trượt một tiêu chí dù chưa bấm giờ. Gộp hai câu SQL vào một file cũng không cải thiện kết quả. Khi thử một cách khác, hãy giao cùng bộ ca nghiệm thu, kể cả ca phải giữ kỳ đã trả tiền. Nếu người thứ hai vừa xem lời giải của người thứ nhất, ghi lại điều đó trước khi dùng chênh lệch thời gian để chọn thiết kế.
+Một **đánh đổi** xuất hiện khi cải thiện mục tiêu này khiến mục tiêu khác khó đạt hơn. Dùng lại danh sách giúp bớt thời gian đọc dữ liệu nhưng có thể khiến nhân viên thấy ngày cũ của An.
 
-> **Chưa đo.** 5 ms và 30 phút là ngưỡng đặt cho bài tập. Lab dưới đây chỉ chạy kịch bản hiệu năng trên các gói mới. Chưa có số đo từ trình duyệt, phép thử 999 + 1 hay thời gian sửa luật. Muốn dùng ngưỡng cho cửa hàng, cần xác nhận người chờ chấp nhận bao lâu và phần nào trong khoảng đó dành cho hàm này.
-
-### 2.3 Nếu chỉ đủ thời gian làm một việc trước
-
-Hãy hỏi người chịu hậu quả xem họ phải làm gì khi mỗi kịch bản trượt. Giả sử ngày giao sai khiến nhân viên hứa giao một đơn đã huỷ, còn danh sách chậm chỉ khiến họ phải chờ. Cửa hàng lại sắp đổi luật huỷ trong tuần tới. Với các điều kiện đó, nhóm chọn tối đa ba ưu tiên cho đợt này, xếp đúng ngày giao trước, sửa luật huỷ tiếp theo, rồi mới đến tốc độ lấy danh sách. Nếu chờ lâu đến mức nhân viên không kịp xử lý cuộc gọi, cần hỏi lại thứ tự.
-
-Thứ tự này thay đổi quyết định kỹ thuật cụ thể. Chẳng hạn, bạn có thể giữ kết quả danh sách trong bộ nhớ một phút để lượt đọc tiếp theo khỏi truy vấn. Một khách huỷ ngay sau khi tạo bản lưu. Trong gần một phút, nhân viên có thể vẫn thấy ngày giao cũ. Thử tạo bản lưu **trước** khi huỷ rồi mở lại ngay sau đó. Nếu vẫn thấy ngày cũ, loại phương án ấy dù nó vượt xa mục tiêu thời gian.
-
-Bạn có thể xoá bản lưu ở mỗi lần huỷ. Bây giờ hãy quay lại kịch bản sửa đổi. Nếu cả hai đường phải nhớ xoá riêng, nhóm vừa nhận thêm hai chỗ cần kiểm khi luật đổi. Còn nếu chỉ lưu cho một lần mở, dữ liệu không tồn tại qua lần mở tiếp theo, nhưng cũng không tiết kiệm được toàn bộ công việc cho lượt sau. Ta có thể đo từng cách với cùng dữ liệu trước khi nhận thêm việc giữ bản lưu đúng.
-
-> **Suy luận.** Giới hạn ba ưu tiên giúp buộc nhóm nói rõ sẽ hy sinh điều gì khi hai mục tiêu xung đột. Đây là quy ước cho một đợt quyết định. [iSAQB, LG 02-03](https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html) mô tả ảnh hưởng qua lại giữa các thuộc tính, không đặt con số ba. Các điều kiện bắt buộc như quyền xem dữ liệu vẫn phải thoả dù không nằm trong ba mục đang cải thiện.
+> **Nguồn.** [iSAQB, LG 02-03](https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html) mô tả ảnh hưởng qua lại giữa các thuộc tính. Giới hạn ba ưu tiên là lựa chọn của tiệm trong đợt này.
 
 ## 3. Con số và một phép tính thử
 
-Xếp 100 khoảng thời gian từ nhỏ đến lớn. Theo cách lấy hạng trong lab, **p50** là thời gian ở vị trí 50 và **p95** ở vị trí 95, đếm từ 1. Tổng quát, lấy số mẫu nhân với tỉ lệ rồi làm tròn lên. Ở đây ta chọn nguyên một mẫu ngay cả khi số mẫu chẵn. Hai người dùng thư viện có cách nội suy khác cần thống nhất cách tính trước khi so.
+Xếp 100 lượt đo từ nhanh đến chậm. Bài này gọi thời gian ở vị trí 50 là **p50** và thời gian ở vị trí 95 là **p95**. Đây là hai **phân vị**, tức các mốc chia dãy đã sắp xếp theo tỉ lệ. Ta tính vị trí bằng cách nhân số lượt với tỉ lệ tương ứng rồi làm tròn lên, đếm từ 1.
 
 <svg viewBox="0 0 480 200" role="img" aria-labelledby="arch02-rank-t arch02-rank-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
 <title id="arch02-rank-t">Vị trí p50 và p95 trong một trăm lượt</title>
@@ -101,170 +120,94 @@ Xếp 100 khoảng thời gian từ nhỏ đến lớn. Theo cách lấy hạng 
 </g>
 </svg>
 
-Nếu mẫu thứ 95 bằng 5 ms, có ít nhất 95 lượt không quá 5 ms. Năm lượt sau có thể bằng đúng 5 ms hoặc chậm hơn nhiều. Nếu có sáu lượt mất hơn 5 ms thì chỉ còn 94 lượt đạt, nên mẫu thứ 95 chắc chắn vượt ngưỡng. Với đúng 10 lượt, làm tròn lên từ 9,5 cho hạng 10. Khi ấy p95 trùng giá trị lớn nhất, chỉ một lượt chậm đã đổi kết luận.
+Nếu cả 100 lượt đều trả đủ dòng, p95 bằng 5 ms là vừa đạt. Năm lượt cuối có thể lâu hơn. Nếu có sáu lượt chậm hơn 5 ms thì chỉ còn 94 lượt trong hạn, nên vị trí 95 đã vượt ngưỡng.
 
-Còn một con số ít phụ thuộc máy hơn. Trong `listSubscriptions`, một câu SQL lấy tất cả gói. Mỗi gói lại cần một lần tìm giá theo phương án và một lần tìm ngày tới theo mã gói. Người ta gọi kiểu truy vấn thêm theo từng dòng này là **N+1**. Ở đây có hai lần tra cho mỗi dòng, nên số câu thực thi chính xác là **1 + 2 × N**. Dù cả nghìn gói đều chọn `weekly`, vòng lặp vẫn hỏi giá một nghìn lần.
+Mỗi yêu cầu tìm dữ liệu gọi là một **truy vấn**. Hàm đọc danh sách một lần, rồi với mỗi gói lại tìm giá theo loại gói để tính tổng tiền và tìm ngày giao tới. Kiểu đọc danh sách rồi hỏi thêm cho từng dòng gọi là **N+1**. Với hai lần hỏi thêm mỗi gói, N gói cần **1 + 2 × N** truy vấn.
 
-| Số gói | Đọc danh sách | Tra giá | Tra ngày | Tổng mỗi lượt |
-|---|---|---|---|---|
-| 10 | 1 | 10 | 10 | 21 |
-| 100 | 1 | 100 | 100 | 201 |
-| 1.000 | 1 | 1.000 | 1.000 | 2.001 |
+Nhóm đã đo các số liệu dưới đây trên Mac mini Apple M4, macOS 15.2, dùng SQLite trong bộ nhớ. Mỗi mức gồm các gói mới giao hằng tuần, 10 lượt làm nóng và 100 lượt đo tuần tự, chỉ tính thời gian chạy hàm.
 
-Từ 100 lên 1.000 gói, số truy vấn tăng 2.001 / 201 ≈ 9,96 lần. Nếu p95 cũng tăng, bạn đã biết một phần việc tăng theo số dòng. Chưa thể nói bỏ chín phần mười số truy vấn sẽ làm p95 giảm chín phần mười. Chương trình còn phải tạo đủ 1.000 đối tượng và đọc dữ liệu của chúng. Muốn tách riêng ảnh hưởng của cách truy vấn, phải giữ nguyên số dòng trả về rồi đổi cách đọc, việc của Bài 17.
+| Số gói | Truy vấn mỗi lượt | p50 | p95 | So với mốc 5 ms |
+|---:|---:|---:|---:|---|
+| 10 | 21 | 0,096 ms | 0,108 ms | Đạt ở 10 gói |
+| 100 | 201 | 0,897 ms | 3,033 ms | Đạt ở 100 gói |
+| 1.000 | 2.001 | 9,318 ms | 19,106 ms | Trượt ở quy mô đã hẹn |
 
-## 4. Thực hành
+Từ 100 lên 1.000 gói, số truy vấn tăng 2.001 / 201 ≈ 9,96 lần, p50 tăng 9,318 / 0,897 ≈ 10,4 lần, còn p95 chỉ tăng 19,106 / 3,033 ≈ 6,3 lần. Ở 100 gói, p95 đã gấp 3,38 lần p50, trong khi ở 1.000 gói chỉ gấp 2,05 lần. Vì vậy, muốn biết p95 có đạt hay không, ta phải đo đúng 1.000 gói thay vì nhân thời gian với tỉ lệ tăng số truy vấn.
 
-Dùng Node.js từ 22.18. Từ gốc repo, chạy phép thử mà người lập trình trong buổi nghiệm thu đã dùng. Lab nhập trực tiếp code của `../s0-crud`, đặt `DB_FILE` về bộ nhớ trước khi nạp database. Mỗi lần chạy lệnh là một tiến trình mới.
+> **Chưa đo.** Ta chưa đo thời gian chờ trên màn hình, độ tin cậy khi dùng bản sao hay thời gian sửa luật. Mốc 5 ms và 30 phút là mục tiêu minh hoạ.
 
-```bash
-cd labs/architecture/arch-02-quality-scenario
-npm run truoc
-```
+## 4. Mô hình hoá từng bước
 
-```text
-v22.23.4 darwin arm64 Apple M4
-N p50_ms p95_ms queries
-10 0.094 0.107 21
-```
+Xét hai cách mở danh sách. Cách đầu đọc lại dữ liệu mỗi lượt. Cách sau giữ một bản sao trong bộ nhớ suốt 60 giây và dùng lại nếu chưa hết hạn. Ban đầu có 1.000 gói mới, trong đó có gói của An.
 
-Máy chạy là Mac mini Apple M4, macOS 15.2. Với mười gói, p95 là 0,107 ms. Nếu biên bản chỉ ghi “dưới 5 ms” thì người viết code có lý do để đóng việc. Đọc `measure.ts` trước khi quyết định ký.
+| Thời điểm | Việc xảy ra | Đọc lại mỗi lượt | Dùng bản sao 60 giây |
+|---|---|---|---|
+| Giây 0 | Nhân viên mở danh sách | An có ngày 06/01 | Lưu danh sách có ngày 06/01 |
+| Giây 1 | An huỷ xong cả gói | Lịch không còn kỳ chờ | Lịch đã đổi, bản sao vẫn ghi 06/01 |
+| Giây 2 | Nhân viên mở lại | Ô ngày trống | Vẫn hiện 06/01 |
+| Giây 61 | Nhân viên mở lần nữa | Ô ngày trống | Bản sao hết hạn, đọc lại thấy ô trống |
 
-```ts
-const sizes = process.argv.includes("--small") ? [10] : [10, 100, 1000];
-const samples = 100;
-```
+Ở giây 2, cách dùng bản sao vẫn có đủ 1.000 dòng. Dù trả kết quả trong 5 ms, nó đã trượt ưu tiên đầu vì nhân viên có thể hứa giao nhầm.
 
-Mỗi gói được tạo qua `createSubscription`, có sáu kỳ. Chương trình thêm tiếp vào cùng database cho tới khi đủ mốc sau. Từ 10 tới 100 nó tạo thêm 90 gói. Tìm hai dòng đọc đồng hồ trong vòng lặp.
-
-```ts
-  for (let i = -10; i < samples; i++) {
-    const start = performance.now();
-    const result = await listSubscriptions();
-    const elapsed = performance.now() - start;
-    assert.equal(result.status, 200);
-    assert.ok(Array.isArray(result.body) && result.body.length === size);
-    if (i >= 0) durations.push(elapsed);
-  }
-```
-
-Mười lượt đầu làm nóng, tức chạy trước để giảm ảnh hưởng của lần đầu thực thi. Các lượt ấy vẫn phải trả đủ dòng. Thời gian tạo dữ liệu và kiểm kết quả nằm ngoài hai mốc. Sau khi đo, `countQueries` gọi thêm một lượt, đếm mỗi lần thực thi `all` hoặc `get` trên câu lệnh được chuẩn bị trong lượt đó rồi trả lại hàm `prepare` ban đầu. Mở `../s0-crud/src/routes/admin.ts` kiểm xem cả ba chỗ đọc có đi qua hai hàm này không.
-
-```bash
-npm run sau
-```
-
-```text
-v22.23.4 darwin arm64 Apple M4
-N p50_ms p95_ms queries
-10 0.096 0.108 21
-100 0.897 3.033 201
-1000 9.318 19.106 2001
-```
-
-Cùng yêu cầu, trước khi sửa phép đo ta chỉ biết mười gói đạt. Sau khi thêm đúng quy mô, **p95 ở 1.000 gói là 19,106 ms**, vượt 5 ms. Ngay cả lượt ở giữa cũng đã vượt ngưỡng. Code cửa hàng giữ nguyên, thứ thay đổi là bằng chứng dùng để nghiệm thu.
-
-Tự chia hai dòng cuối trên máy của bạn. Ở lần chạy trên, p50 tăng 9,318 / 0,897 ≈ 10,39 lần, p95 tăng 19,106 / 3,033 ≈ 6,30 lần. So tỉ lệ giữa các mốc **trong cùng lần chạy**, rồi chạy lại để xem mức dao động. Nếu máy bạn qua ngưỡng ở cả ba mốc, ghi đúng kết quả đó. Hai máy cùng đếm 2.001 truy vấn vẫn có thể mất thời gian khác nhau.
-
-**Cố ý làm hỏng phép đo.** Sao chép cả hai thư mục để đường dẫn nhập vẫn đúng. Đứng trong lab vừa chạy, dùng cùng cửa sổ terminal.
-
-```bash
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R ../s0-crud "$WORK/s0-crud"
-cp -R "$LAB" "$WORK/arch-02-quality-scenario"
-cd "$WORK/arch-02-quality-scenario"
-pwd
-```
-
-Trong `measure.ts` của bản sao, thay `[10, 100, 1000]` bằng `[10, 100]`. Giữ nguyên 100 lượt đo, công thức p95 và ngưỡng 5 ms. Chạy lại `npm run sau`.
-
-```text
-v22.23.4 darwin arm64 Apple M4
-N p50_ms p95_ms queries
-10 0.100 0.132 21
-100 0.920 3.140 201
-```
-
-**Tự tìm.** Hai dòng đều dưới ngưỡng. Vì sao kiểm tra số dòng và kiểm tra công thức truy vấn đều qua? Nếu tăng `samples` lên 1.000, ta có thể ký biên bản cho 1.000 gói chưa?
+**Đổi một chi tiết.** Tiệm chỉ xoá bản sao khi khách huỷ. Ở giây 2, nhân viên sẽ thấy đúng lịch của An. Nhưng khi chương trình thu tiền tự động huỷ gói và đóng hết kỳ chờ, bản sao cũ vẫn còn.
 
 <details>
-<summary>Đối chiếu</summary>
+<summary>Muốn kiểm cả hai cách huỷ, phải chuẩn bị bản sao vào lúc nào?</summary>
 
-Cả hai phép kiểm lấy kích thước mong đợi từ chính mốc đang chạy. Vòng lặp không bao giờ nhận 1.000, nên chẳng có phép kiểm nào thất bại. Tăng số lượt chỉ cho thêm quan sát ở 10 và 100 gói. Nếu dùng để nghiệm thu tự động, hãy kiểm sự có mặt của mốc bắt buộc độc lập với danh sách đem chạy, rồi mới so p95 ở mốc ấy.
+Với mỗi cách huỷ, mở danh sách khi gói vẫn còn ngày giao để tạo bản sao. Sau khi huỷ xong, mở lại ngay trước khi bản sao hết hạn. Nếu chỉ mở lần đầu sau khi huỷ, cả hai cách đều đọc được lịch mới dù chưa ai xoá bản sao.
 
 </details>
-
-**Khôi phục** từ file gốc và chạy lại ngay trong bản sao.
-
-```bash
-cp "$LAB/measure.ts" measure.ts
-npm test
-cd "$LAB"
-```
-
-```text
-v22.23.4 darwin arm64 Apple M4
-N p50_ms p95_ms queries
-10 0.100 0.241 21
-100 0.996 4.186 201
-1000 9.343 19.305 2001
-```
-
-`npm test` kiểm trạng thái trả về, số dòng và số truy vấn của bản hiện tại. Nó vẫn thoát thành công khi p95 vượt 5 ms vì không áp ngưỡng của máy mẫu lên mọi máy. Khi ghi kết quả, tách “đã chạy đúng phép thử” và “đạt mục tiêu đã thoả thuận”. Với máy trên, câu trả lời lần lượt là có và không.
 
 ## 5. Khi nào không dùng
 
-**Chỉ có một kết quả đúng cho mọi đầu vào cùng loại.** Nếu yêu cầu là gói không còn kỳ chờ phải có `nextDue` bằng `null`, một test với lịch đã đóng kiểm thẳng giá trị đó. Lặp lại cả trăm lần trên dữ liệu cố định ít giúp phát hiện trường hợp thiếu. Thêm một lịch còn đúng một kỳ chờ sẽ kiểm được nhánh khác.
+**Chỉ cần kiểm cách tính ngày.** Thử một lịch hết kỳ chờ và một lịch còn đúng một kỳ chờ. Lịch đầu phải trống ngày, lịch sau phải hiện ngày của kỳ còn lại. Lặp riêng lịch đầu 100 lần vẫn chưa kiểm được lịch sau.
 
-**Người dùng phàn nàn ngay lần mở đầu.** Nếu chỉ lần đầu sau khi khởi động bị chậm, vòng lặp bỏ mười lượt đầu đã loại đúng hiện tượng cần tìm. Chạy từng tiến trình mới và giữ lại lần gọi đầu của mỗi tiến trình. Ghi rõ có tính thời gian khởi động hay chỉ thời gian gọi hàm.
+**Nhân viên chỉ than chậm ở lần mở đầu.** Hãy khởi động lại chương trình cho từng lần thử và giữ thời gian của lượt đầu. Bỏ mười lượt làm nóng sẽ bỏ luôn hiện tượng cần tìm.
 
-**Việc có hạn chót tuyệt đối.** Nếu cửa hàng cần xuất xong toàn bộ lịch trước chuyến xe, p95 của từng lần đọc không trả lời được chuyến xe có phải chờ không. Đo thời điểm hoàn tất dòng cuối cùng của cả đợt và đếm số đợt trễ. Một dòng cuối bị kẹt vẫn có thể giữ cả xe.
-
-Ngay cả khi dùng đúng kịch bản, bạn còn phải duy trì bộ dữ liệu. Lab tạo toàn gói mới cùng phương án, mỗi gói có ngay kỳ đầu đang chờ. Gói cũ có nhiều kỳ đã trả tiền hoặc đã bỏ qua khiến truy vấn tìm ngày tới phải đi qua những dòng khác. Số câu vẫn có thể là 2.001. Trước khi lấy kết quả làm căn cứ đổi cách đọc, hãy chạy thêm một bộ lịch cũ cùng số gói và ghi riêng kết quả.
+**Kho phải in xong cả danh sách trong hai phút.** Mỗi lượt tính từ lúc bấm in đến khi tờ cuối ra khỏi máy. Hãy so lượt chậm nhất với hai phút, vì p95 đạt vẫn có thể để lọt năm lượt trễ trong 100 lượt in.
 
 ## 6. Tự kiểm
 
-**1. Vì sao p95 của hàm dưới 5 ms chưa giải quyết được tranh cãi ở đầu bài?**
+**1. Vì sao p95 của hàm dưới 5 ms chưa chắc làm nhân viên hài lòng?**
 
 <details>
 <summary>Đáp án</summary>
 
-Người hỗ trợ tính đến khi đọc được ngày giao. Cần đo thêm từ thao tác mở đến khi hiện dữ liệu, gồm cả truyền và vẽ, trên quy mô hai bên đã chốt.
+Nhân viên còn chờ gửi yêu cầu, nhận dữ liệu và vẽ màn hình. Phải tính đến lúc họ đọc được ngày giao mới biết tổng thời gian chờ.
 
 </details>
 
-**2. Vì sao tăng số lượt đo từ 100 lên 1.000 không bù được việc bỏ mốc 1.000 gói?**
+**2. Vì sao đo 1.000 lượt với 100 gói vẫn chưa đủ để kết luận về 1.000 gói?**
 
 <details>
 <summary>Đáp án</summary>
 
-Số lượt quyết định ta quan sát bao nhiêu lần. Số gói quyết định mỗi lượt thực hiện bao nhiêu việc. Lặp ở 100 gói vẫn chỉ đọc 201 câu mỗi lượt.
+Mỗi lượt vẫn chỉ thực hiện 201 truy vấn. Với 1.000 gói, mỗi lượt cần 2.001 truy vấn và tạo đủ 1.000 dòng.
 
 </details>
 
-**3. Vì sao cách lưu lại danh sách có thể bị loại dù giảm được p95?**
+**3. Vì sao một lần báo lỗi trong 1 ms vẫn làm cả phép thử trượt?**
 
 <details>
 <summary>Đáp án</summary>
 
-Nếu khách vừa huỷ mà nhân viên vẫn nhận ngày giao cũ, cách đó trượt kịch bản được xếp trước tốc độ. Thử huỷ sau khi đã tạo bản lưu rồi đọc lại ngay.
+Lượt báo lỗi vi phạm yêu cầu cả 100 lượt phải thành công và đủ dòng. Năm lượt được phép vượt 5 ms vẫn phải trả đủ dữ liệu.
 
 </details>
 
-**Ôn lại — Bài 1. Đo khả năng sửa đổi luật huỷ bằng số file có thể bị đánh lừa thế nào?**
+**Ôn lại — Bài 1. Nếu hai hàm tự chọn kỳ cần đóng cùng nằm trong một file, lần đổi luật sau phải sửa mấy nơi?**
 
 <details>
 <summary>Đáp án</summary>
 
-Dời hai câu SQL vào chung một file làm số file giảm dù vẫn phải sửa luật hai lần. Hãy đếm nơi tự chọn trạng thái và chạy thử cả hai đường.
+Vẫn phải sửa hai nơi vì mỗi hàm giữ một điều kiện riêng. Muốn chỉ sửa một nơi, cả hai phải giao việc chọn kỳ cho cùng một hàm.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[sd-01-requirements]] — Đọc khi cần ước lượng tải để chọn bối cảnh cho phép thử.
-- [[be-08-performance]] — Đọc khi đã khoanh được đoạn chậm và cần tìm phần việc chiếm thời gian.
-- [[be-03-caching]] — Đọc trước khi giữ lại dữ liệu giữa hai lần mở danh sách để cân nhắc độ cũ có thể chấp nhận.
+- [[sd-01-requirements]] — Cách ước lượng số người dùng và lượng dữ liệu để chọn điều kiện thử.
+- [[be-08-performance]] — Cách tìm phần việc chiếm nhiều thời gian trong một lần gọi.
+- [[be-03-caching]] — Khi nào có thể dùng lại dữ liệu từ lần đọc trước mà người dùng vẫn nhận kết quả phù hợp?
 
-→ **Bài 3 — Coupling và cohesion** — Khi cùng một yêu cầu cứ buộc ta sửa nhiều nơi, làm sao nhận ra những phần nên thay đổi cùng nhau?
+→ **Bài 3 — Coupling và cohesion** — Khi một yêu cầu buộc ta sửa nhiều nơi, làm sao nhận ra những phần nên thay đổi cùng nhau?

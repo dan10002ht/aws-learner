@@ -1,51 +1,83 @@
 # Bài 30 — Ai sở hữu dữ liệu
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Màn chăm sóc khách cần hiện gói cà phê cùng trạng thái từng đơn giao để nhân viên biết có còn kịp sửa địa chỉ. Từ sáng Delivery chuyển sang database riêng, câu JOIN cũ trên màn này báo không tìm thấy bảng đơn. Bên kho vẫn mở được từng đơn, bên quản lý gói vẫn tra được từng khách. Người phụ trách màn hình xin cấp lại quyền đọc bảng của kho, hứa chỉ chạy câu SELECT cũ. Nếu cấp quyền ấy, lần tới kho đổi cách lưu trạng thái thì ai phải sửa theo?
+### 1.1 Một khách gọi đến xin đổi địa chỉ
 
-## ⏸ Dừng lại — đoán trước
+Tiệm cà phê bán gói đăng ký gồm sáu lần giao, mỗi lần gọi là một **kỳ**. Đến hạn, tiệm thu tiền. Mỗi kỳ thu thành công phải có đúng một đơn giao, nhưng từ lúc ghi nhận tiền đến lúc kho mở đơn có thể cách nhau vài phút.
 
-Nhân viên cần xem một trang gói và số đơn của từng gói trước khi mở chi tiết. Gói chưa có đơn vẫn phải hiện. Bạn chọn cách nào để kho đổi được cấu trúc bảng mà màn này vẫn chạy?
+Giả sử tiệm cho khách đổi địa chỉ trên đơn cho tới khi kho bàn giao hàng cho tài xế. Lan gọi đến xin đổi địa chỉ giao kỳ 2. Nhân viên cần tìm gói của Lan trong danh sách, xem đã có mấy đơn rồi mở đúng đơn kỳ 2 để sửa.
 
-- A. Chép câu JOIN vào một hàm của bên quản lý gói rồi truyền thêm kết nối đến kho.
-- B. Đọc một trang gói, gửi cả danh sách mã cho Delivery và ghép số đơn trả về theo mã gói.
-- C. Đếm các kỳ đã thu tiền trong lịch gói vì cứ thu được tiền là có đơn.
+### 1.2 Tại sao gói còn đó mà màn hình lại mất số đơn?
 
-## 2. Cơ chế
+Màn hình thuộc phần quản lý gói. Trước đây, nó ghép bảng gói với bảng đơn theo mã gói bằng **LEFT JOIN**, tức giữ cả gói chưa có đơn. Với từng gói, **COUNT** đếm số mã đơn có mặt. Nếu chỉ giữ các dòng khớp ở cả hai bảng (**INNER JOIN**), gói chưa có đơn sẽ biến mất.
 
-### 2.1 Một cột trên màn hình có thể cần hai người trả lời
+1. Gói A của Lan có hai đơn, gói B có một, gói C chưa có đơn. Màn hình hiện ba gói với số đơn lần lượt là 2, 1, 0.
+2. Kho chuyển bảng đơn sang cơ sở dữ liệu riêng. Bên quản lý gói vẫn tìm thấy A, B, C, nhưng câu truy vấn cũ không tìm thấy bảng đơn để ghép nữa.
+3. Nhóm quản lý gói xin quyền chỉ đọc bảng mới để hiện số đơn và trạng thái.
 
-Chọn B. A giấu tên bảng khỏi màn hình nhưng để người quản lý gói chịu trách nhiệm hiểu cách kho lưu đơn. C đổi nghĩa của cột. Ở sự cố Bài 29, kỳ đã thu vẫn có thể thiếu đơn. Nếu nhân viên dùng chính số kỳ đã thu để phát hiện thiếu hàng thì dù kho ngừng ghi cả ngày, báo cáo vẫn cho cảm giác mọi thứ khớp.
+Tuần sau, kho thay cột trạng thái bằng giờ đóng hàng và giờ bàn giao. Kho vẫn biết đơn nào đã rời đi, nhưng màn hình tìm cột cũ ở đâu?
 
-**Mỗi dữ kiện cần một nơi có quyền xác nhận và sửa nó, còn việc hỏi trực tiếp hay giữ bản sao phụ thuộc vào quyết định người đọc sẽ đưa ra khi dữ liệu cũ.**
+### 1.3 Sở hữu dữ liệu là gì
 
-Hỏi thử hai câu về cùng gói A. Khách có được bỏ kỳ tới không? Subscriptions phải nhìn cả lịch. Túi của kỳ trước đã rời kho chưa? Delivery phải nhìn đơn. Màn chăm sóc khách có thể trình bày cả hai câu trả lời. Việc đặt chúng cạnh nhau không giao cho màn hình quyền tự đổi trạng thái đơn hay suy ra trạng thái đơn từ lịch.
+**Sở hữu một dữ kiện nghĩa là có quyền quyết định nó có nghĩa gì, thay đổi nào được chấp nhận, cách lưu nó và cách sửa khi phát hiện sai.** Những nơi khác có thể dùng câu trả lời của bên sở hữu.
 
-Sở hữu dữ liệu gồm quyền xác định trường nào có nghĩa gì, kiểm tra thay đổi, sửa dữ liệu sai và đổi cách lưu bên trong. Ví dụ kho muốn tách một cột trạng thái thành giờ nhận đóng hàng và giờ bàn giao. Nếu kho vẫn trả đúng trạng thái đã hứa qua API, màn hình có thể giữ nguyên. Nếu có mười báo cáo tự đọc cột cũ, phải tìm và kiểm lại cả mười trước khi bỏ cột. Quyền chỉ đọc ngăn một báo cáo ghi nhầm nhưng vẫn để nó phụ thuộc vào cách lưu.
+Hình dung tiệm có hai quyển sổ. Khi thu ngân báo đã thu tiền, nhân viên quản lý gói đánh dấu kỳ đã trả tiền trong sổ của mình. Kho ghi đơn nào đã lên xe vào sổ khác. Sửa bản chép của người nghe điện thoại không làm thùng cà phê quay lại kho.
 
-Database per service là cách dành dữ liệu bền vững của mỗi dịch vụ cho riêng dịch vụ ấy truy cập. Có thể cấp tài khoản riêng cho từng nhóm bảng trên cùng máy chủ, tách vùng tên bảng hoặc dùng hẳn máy chủ khác. Câu hỏi kiểm tra là dùng đúng tài khoản của bên quản lý gói có đọc trực tiếp bảng đơn được không. Tách máy còn cho phép chọn cách sao lưu và tăng tài nguyên riêng, nhưng thêm một nơi cần theo dõi và khôi phục khi hỏng.
+Trong app, yêu cầu của Lan đi qua ba bước.
 
-> **Nguồn.** Chris Richardson mô tả các mức tách bảng, schema và máy chủ trong [Database per service](https://microservices.io/patterns/data/database-per-service.html). Trong s4, quy ước sở hữu được kiểm bằng script. Cả ba module còn dùng cùng một kết nối SQLite nên một người bỏ qua kiểm tra vẫn có thể chạy câu SQL sai ranh giới.
+1. Bên quản lý gói tra lịch của Lan. Chính bên này ghi kỳ 2 “đã trả tiền” sau khi bên thu báo thành công. Điều đó chưa cho biết kho đã mở đơn hay chưa.
+2. Kho tra đơn theo mã gói và số kỳ, rồi trả lại mã đơn cùng trạng thái. Kho có thể nhìn giờ bàn giao để trả lời y như trước khi đổi cột.
+3. Lúc nhân viên bấm lưu địa chỉ, kho kiểm lại đơn còn được sửa hay không và chỉ lưu nếu hàng chưa bàn giao. Nếu tài xế đã nhận hàng trong lúc nhân viên gõ, kho từ chối.
 
-Thử quay lại lúc còn được truy cập cả hai bảng trong cùng một database. Một câu JOIN có thể ghép gói và đơn tại cùng thời điểm đọc của câu lệnh. Một giao dịch cục bộ có thể giữ hoặc huỷ cả hai lần ghi nếu người viết đặt chúng vào đó. Một khoá ngoại từ đơn đến gói có thể từ chối đơn mang mã gói không tồn tại. Đó là ba khả năng riêng. Dùng chung database chưa nói lên ứng dụng đã dùng khả năng nào.
+### 1.4 Quyền đọc khác quyền sở hữu thế nào
 
-Khi hai bên có hai database độc lập và không được đọc chéo, câu JOIN trực tiếp mất đầu thứ hai. Một lần COMMIT ở bên gói không quyết định được việc ghi ở kho. Kho cũng không thể khai báo khoá ngoại SQLite trỏ vào bảng riêng trên máy khác. Nếu cần kiểm mã gói, kho có thể nhận yêu cầu mở đơn từ bên đã xác nhận kỳ hợp lệ và giữ mã ấy để tra cứu sau. Hỏi API xem gói tồn tại rồi mới ghi vẫn để hở lúc gói bị xoá giữa hai bước. Muốn giữ lịch sử giao, có thể thoả thuận ngừng nhận đơn mới khi huỷ gói nhưng giữ mã gói cũ để tra đơn.
+| Nơi được đọc | Nơi sở hữu |
+|---|---|
+| Màn hình dùng trạng thái để quyết định có hiện nút sửa địa chỉ hay không. | Kho quyết định có chấp nhận địa chỉ mới tại thời điểm lưu hay không. |
+| Nếu số đơn sai, nhân viên báo mã gói và mã đơn cần kiểm tra. | Kho đối chiếu sổ giao hàng, sửa đơn sai rồi báo lại kết quả. |
+| Màn hình cần biết “đã bàn giao” nghĩa là gì. | Kho quyết định lưu một trạng thái hay hai mốc giờ để trả lời câu hỏi đó. |
 
-Trong s4, mở `src/delivery/api.ts` để đối chiếu. Cột `subscription_id` là TEXT, chưa có khoá ngoại sang gói. Ghi đơn diễn ra sau khi lưu lịch. Câu JOIN sẵn có trong danh sách admin của s3 và s4 nối gói với bảng giá `plans` trong cùng phạm vi nghiệp vụ. Tình huống đầu bài giả định một màn đã viết thêm. Ta sẽ tự thêm phần đếm đơn trên bản sao để thấy đúng cái mất đi.
+Quyền chỉ đọc ngăn màn hình ghi nhầm vào bảng đơn. Nhưng nếu mười báo cáo đều đọc thẳng cột trạng thái, kho vẫn phải tìm và kiểm lại cả mười trước khi bỏ cột ấy.
 
-### 2.2 Ghép khi có người hỏi
+### 1.5 Câu hỏi của bài này
 
-API composition là cách gọi các bên sở hữu dữ liệu rồi ghép kết quả trong bộ nhớ cho một yêu cầu. Với một trang đã sắp theo mã gói, bên ghép lấy danh sách A, B, C trước. Nó gửi ba mã trong một lượt cho kho. Kho tự chọn cách đếm, trả hai cặp A có 2 và B có 1. Bên ghép duyệt lại danh sách gói ban đầu để giữ thứ tự và cả gói C.
+Làm sao hiện đủ ba gói, kể cả gói chưa có đơn, mà kho vẫn đổi được cách lưu? Nếu màn hình giữ một bản riêng để tra nhanh, khi nào nhân viên có thể tin số đang thấy?
 
-Nhìn hai mũi tên ở trên cùng. Chiều đi mang danh sách mã, chiều về chỉ mang những mã có đơn. Mỗi bên chỉ chạy SQL trên phần dữ liệu của mình.
+## 2. Ý chính
+
+**Mỗi dữ kiện cần một nơi có quyền xác nhận và sửa nó, còn cách đọc phụ thuộc vào hậu quả khi người xem thấy dữ liệu cũ.**
+
+### 2.1 Dùng chung máy có phải là dùng chung dữ liệu?
+
+Một chương trình chạy riêng và nhận yêu cầu từ chương trình khác gọi là **dịch vụ** (service). Dành các bảng của mỗi dịch vụ cho riêng nó truy cập gọi là **database per service**.
+
+Hai bên có thể dùng chung máy chủ nhưng cấp quyền riêng theo nhóm bảng hoặc theo vùng tên chứa các bảng (schema). Thử dùng tài khoản bên gói đọc bảng đơn để kiểm tra. Nếu đọc được, quyền vẫn còn quá rộng.
+
+Ngay cả khi dùng chung máy chủ, một khi mỗi bên chỉ được truy cập bảng của mình, ba việc sau đã thay đổi.
+
+| Có quyền trên cả hai bảng | Mỗi bên chỉ truy cập bảng của mình |
+|---|---|
+| Một câu JOIN có thể đọc cả hai bảng tại cùng thời điểm. | Hỏi lần lượt có thể nhận dữ liệu ở hai thời điểm. |
+| Một giao dịch, tức một lần lưu tất cả hoặc huỷ tất cả, có thể bao gồm cả gói và đơn. | Lưu thành công ở bên gói chưa bảo đảm kho đã ghi đơn. |
+| Khoá ngoại buộc mã gói trên đơn phải tồn tại trong bảng gói. | Kho không thể tự đặt ràng buộc này nếu không có quyền tham chiếu bảng gói. |
+
+Nếu kho hỏi rồi mới ghi đơn, gói có thể bị xoá giữa hai bước. Để vẫn tra được đơn cũ, cách đơn giản là giữ mã gói đã huỷ thay vì xoá hẳn gói.
+
+> **Nguồn.** Chris Richardson mô tả các mức tách bảng, schema và máy chủ trong [Database per service](https://microservices.io/patterns/data/database-per-service.html).
+
+### 2.2 Ghép khi nhân viên mở trang
+
+Quy ước bên gọi gửi gì và nhận lại gì gọi là **API**. Hỏi từng bên sở hữu rồi ghép câu trả lời trong bộ nhớ cho một lần mở trang gọi là **API composition**.
+
+Bên trái, phần quản lý gói đọc bảng gói (`subscriptions`) rồi ghép trang. Bên phải, chỉ kho đọc bảng đơn (`deliveries`). A₁ là đơn kỳ 1 của gói A.
 
 <svg viewBox="0 0 460 238" role="img" aria-labelledby="arch30-read-t arch30-read-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
 <title id="arch30-read-t">Hai đường đọc cho cùng một trang</title>
-<desc id="arch30-read-d">Gói đi vào bộ ghép qua kho dữ liệu tại chỗ. Bộ ghép gửi cả lô mã cho Delivery, chỉ Delivery đọc bảng đơn.</desc>
+<desc id="arch30-read-d">Phần quản lý gói đọc bảng gói của mình rồi gửi cả lô mã cho kho. Kho đọc bảng đơn và trả số đơn theo mã gói.</desc>
 <defs><marker id="arch30-read-a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g fill="currentColor" text-anchor="middle" font-family="sans-serif" font-size="15">
-<rect x="8" y="12" width="200" height="55" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="108" y="45">Ghép trang A, B, C</text><rect x="301" y="12" width="151" height="55" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="376" y="45">Delivery</text>
+<rect x="8" y="12" width="200" height="55" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="108" y="45">Quản lý gói</text><rect x="301" y="12" width="151" height="55" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/><text x="376" y="45">Kho</text>
 <path d="M208 25H300" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch30-read-a)"/><text x="254" y="18">A, B, C</text><path d="M301 55H209" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch30-read-a)"/><text x="254" y="75">A=2, B=1</text>
 <path d="M108 68V154" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch30-read-a)"/><path d="M376 68V154" stroke="currentColor" fill="none" stroke-width="1.6" marker-end="url(#arch30-read-a)"/>
 <text x="159" y="114">đọc gói</text><text x="322" y="114">đếm đơn</text>
@@ -54,27 +86,25 @@ Nhìn hai mũi tên ở trên cùng. Chiều đi mang danh sách mã, chiều v�
 </g>
 </svg>
 
-Phải thống nhất trước ý nghĩa của một mã vắng mặt. Trong lab, một phản hồi thành công bao phủ toàn bộ danh sách yêu cầu và chỉ bỏ qua gói có số đếm bằng 0. Nếu API trả từng phần, có thể mã C đang ở trang sau. Nếu kho hết giờ trả lời, ta không biết cả ba số. Hiện “chưa lấy được” và cho thử lại sẽ tránh việc nhân viên thấy số 0 rồi tạo thêm đơn. Khi đã có phản hồi đầy đủ, tra theo mã giúp ta không ghép nhầm nếu kho trả B trước A.
+1. Phần quản lý gói lấy A, B, C theo thứ tự mã gói.
+2. Màn hình hỏi **theo lô**, tức gửi cả ba mã một lần. Kho hứa đếm đủ mọi mã được hỏi và chỉ bỏ qua mã có số đơn bằng 0. Kho trả A có 2, B có 1.
+3. Màn hình đi lại danh sách ban đầu, tra kết quả theo mã gói. Vì kho đã trả đủ nên C có 0 đơn. Kể cả khi kho trả B trước A, số đơn của Lan vẫn là 2.
 
-> **Nguồn.** [API Composition](https://microservices.io/patterns/data/api-composition.html) mô tả cách ghép trong bộ nhớ và lưu ý chi phí khi tập dữ liệu lớn. Việc chỉ gửi mã của trang đang xem dựa vào giả định thứ tự trang do phía gói quyết định.
+Nếu kho chưa trả lời hoặc còn một phần kết quả chưa lấy, hãy hiện “chưa lấy được” cho số chưa biết. Hiện nhầm số 0 có thể khiến nhân viên yêu cầu tạo thêm đơn.
 
-Đổi yêu cầu thành “hiện mười gói có nhiều đơn nhất”. Nếu lấy mười gói đầu theo mã rồi mới hỏi kho, gói thứ mười một có thể có nhiều đơn hơn cả mười gói kia. Tăng số phần tử trong lô không sửa được sai sót trừ khi lấy hết ứng viên. Nếu chỉ xếp theo số đơn, thử để kho chọn các mã đứng đầu rồi lấy thông tin gói. Nếu còn phải lọc theo trạng thái gói đang hoạt động, việc chọn trước ở kho lại có thể loại nhầm. Lúc đó đáng xem xét lưu sẵn dữ liệu phục vụ đúng câu hỏi.
+Nếu cần mười gói nhiều đơn nhất, ta có thể lấy mười mã đầu như trên rồi đếm không? Gói thứ mười một có thể nhiều đơn hơn cả mười gói đó. Vì vậy hãy để kho xếp theo số đơn rồi trả mười mã đầu.
 
-Ngay cả lô nhỏ cũng có hai thời điểm đọc. Nhân viên vừa lấy danh sách gói đang hoạt động thì khách huỷ gói A. Kho trả về số đơn sau lúc huỷ. Hai bên đều trả đúng tại lúc được hỏi, nhưng dòng ghép chưa chắc mô tả một thời điểm chung. Mở chi tiết để xem trạng thái mới giúp người đọc, còn lệnh sửa địa chỉ phải để kho kiểm tra lại ngay khi thực hiện.
+Nhưng kho không biết gói nào đang hoạt động. Nếu chỉ lấy gói đang hoạt động, bên quản lý gói có thể phải hỏi thêm nhiều lượt mới đủ mười mã. Lúc này ta có thể ghép sẵn số đơn với trạng thái gói.
 
-#### ⏸ Dừng lại — đoán trước
+> **Nguồn.** [API Composition](https://microservices.io/patterns/data/api-composition.html) mô tả cách ghép trong bộ nhớ và chi phí khi phải lấy quá nhiều dữ liệu về để ghép.
 
-Kho đã ghi đơn thứ hai của A. Màn danh sách đọc từ một bản đọc riêng (mục dưới sẽ định nghĩa) còn ghi một đơn. Nhân viên bấm tải lại ba lần trong lúc thông báo về đơn mới vẫn chưa đến. Lần thứ ba sẽ thấy gì?
+### 2.3 Ghép sẵn để tra cứu
 
-- A. Hai đơn vì ba lần đọc đủ để buộc bản sao cập nhật.
-- B. Một đơn nếu cả ba lần vẫn đọc cùng bản sao và chưa có cập nhật nào khác.
-- C. Không có đơn vì hai bên trả kết quả khác nhau nên hệ thống tự huỷ lần ghi.
+**Bản sao đọc** (read model) là dữ liệu lưu sẵn cho một câu hỏi, có thể dựng lại từ nơi sở hữu. Khi mở đơn, kho gửi thông báo về việc vừa xảy ra, gọi là **sự kiện**. Bên quản lý gói lưu cặp mã đơn và mã gói để đếm.
 
-### 2.3 Ghép sẵn cho người đọc
+Muốn hiện cả trạng thái giao, kho cần báo mỗi lần trạng thái đổi. Kho đánh số riêng từng lần sửa trên **một đơn** để bên nhận biết tin nào mới hơn.
 
-Chọn B. Bản sao đọc (read model) là dữ liệu được lưu theo nhu cầu của một truy vấn và có thể dựng lại từ nguồn có thẩm quyền. Trong bài này bên quản lý gói giữ thêm từng cặp mã đơn và mã gói. Khi Delivery báo đã mở đơn, bên nhận thêm cặp đó vào bảng của mình. Màn hình đếm trên bảng này tại chỗ. Nếu muốn hiện cả trạng thái, phải nhận thêm các lần đổi trạng thái và biết bản nào mới hơn. Chỉ thông báo mở đơn mới đủ cho phép đếm các đơn từng được tạo.
-
-Nhất quán sau nghĩa là nếu ngừng ghi mới và các thay đổi còn thiếu cuối cùng đều được áp dụng đúng, bản đọc sẽ khớp nguồn. Tên gọi này không hứa mất bao nhiêu giây. Trong hình, giữ thông báo của đơn thứ hai đến giây 30. Nhìn số ô ở hai hàng khi nhân viên tải lại trang vào giây 29.
+**Nhất quán sau** nghĩa là nếu kho ngừng ghi một lúc, sau một khoảng trễ bản sao sẽ khớp với kho. Không có cam kết khoảng trễ dài bao lâu. Trong hình, tin mở đơn thứ hai của Lan đến muộn 30 giây.
 
 <step-flow>
 <svg viewBox="0 0 460 262" role="img" aria-labelledby="arch30-lag-t arch30-lag-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
@@ -91,195 +121,109 @@ Nhất quán sau nghĩa là nếu ngừng ghi mới và các thay đổi còn th
 </g>
 </svg>
 <step-note data-step="1">Kho vừa ghi đơn thứ hai. Màn tra cứu vẫn dùng dữ liệu đã nhận trước đó.</step-note>
-<step-note data-step="2">Tải lại trang vẫn đọc cùng bản sao vì sự kiện đang bị giữ lại.</step-note>
+<step-note data-step="2">Tải lại trang vẫn đọc cùng bản sao vì sự kiện chưa tới.</step-note>
 <step-note data-step="3">Khi nhận sự kiện, bản đọc thêm mã đơn mới nên cả hai bên cùng đếm được hai.</step-note>
 </step-flow>
 
-> **Nguồn.** [CQRS](https://microservices.io/patterns/data/cqrs.html) mô tả bản đọc cập nhật bằng sự kiện và độ trễ của bản sao. Ta chỉ mượn cách duy trì dữ liệu cho một cột. Chưa cần thay cách xử lý mọi lệnh trong ứng dụng.
+Giả sử nhân viên chấp nhận số đếm chậm tối đa 20 giây. Nếu bản sao chậm hơn hoặc chưa biết đã cập nhật đến đâu, hãy ghi “chưa xác nhận” và hỏi kho cho gói được chọn. Mục 4 chỉ cách kiểm tra tin còn thiếu.
 
-Để đặt giới hạn, hỏi người dùng họ sẽ làm gì với số đếm. Giả sử danh sách chỉ để chọn gói cần mở, bộ phận hỗ trợ chấp nhận lệch tối đa 20 giây. Nếu biết bản sao chậm hơn mức đó, hiện thời điểm dữ liệu đã được xác nhận và chuyển sang hỏi kho cho gói vừa chọn. Nếu không xác định được độ mới, ghi rõ chưa xác nhận. Nhân viên đang hứa với khách rằng còn kịp sửa địa chỉ cần câu trả lời từ kho ngay khi lưu, kể cả khi độ lệch mới một giây.
-
-Ghi thời điểm nguồn xác nhận thay đổi và thời điểm bản đọc áp dụng xong cùng mã đơn. Hiệu hai mốc cho biết độ trễ của thông báo đã đến nếu đồng hồ hai bên khớp. Nhưng nếu thông báo bị mất, ta không có mốc thứ hai. Cần thêm cách biết đã nhận đủ tới đâu, chẳng hạn kho đánh số liên tiếp các thông báo trên một luồng và định kỳ công bố số cuối. Nhận tới 42 nhưng thiếu 41 thì chỉ xác nhận liên tục đến 40. Lấy giờ nhận bản tin mới nhất sẽ che mất lỗ hổng ấy.
+> **Nguồn.** [CQRS](https://microservices.io/patterns/data/cqrs.html) tách phần xử lý thay đổi khỏi phần phục vụ truy vấn. Bài này dùng cách cập nhật bản đọc bằng sự kiện.
 
 ## 3. Con số và một phép tính thử
 
-Lab tạo ba gói A, B, C rồi dùng hàm của kho mở lần lượt A kỳ 1, B kỳ 1, A kỳ 2. Đếm số lần chuẩn bị câu SQL trong lúc đọc một trang. Mỗi câu ở đây chạy một lần. Đếm riêng số lời gọi API kho từ bên ghép, không tính lúc tạo dữ liệu hay cập nhật bản sao.
+Kho mở A₁, B₁ rồi A₂. Bản sao nằm trong cơ sở dữ liệu bên quản lý gói, nên một câu truy vấn (SQL) dùng LEFT JOIN giữa `subscriptions` và bản sao vẫn hiện C với 0 đơn. Bảng chỉ tính lúc mở trang, chưa tính công cập nhật bản sao.
 
-| Cách đọc một trang | SQL | Gọi API kho | A, B, C |
+| Cách lấy số đơn | Số câu SQL | Số lần gọi kho | Số đơn A, B, C |
 |---|---:|---:|---|
-| JOIN thẳng khi chung database | 1 | 0 | 2, 1, 0 |
-| Hỏi kho từng gói | 4 | 3 | 2, 1, 0 |
-| Hỏi kho theo lô | 2 | 1 | 2, 1, 0 |
-| Bản đọc tại giây 29 | 1 | 0 | 1, 1, 0 |
-| Bản đọc tại giây 30 | 1 | 0 | 2, 1, 0 |
+| JOIN trực tiếp khi còn dùng chung | 1 | 0 | 2, 1, 0 |
+| Hỏi riêng từng gói | 4 | 3 | 2, 1, 0 |
+| Hỏi cả lô | 2 | 1 | 2, 1, 0 |
+| Đọc bản sao ở giây 29 | 1 | 0 | 1, 1, 0 |
+| Đọc bản sao ở giây 30 | 1 | 0 | 2, 1, 0 |
 
-Với N gói, hỏi riêng cần một lần lấy danh sách cộng N lần đếm. Đó là lỗi N+1. Nếu một trang có 100 gói và kho nhận đủ 100 mã mỗi lượt, số câu SQL giảm từ 101 xuống 2, bớt 99. Nếu kho giới hạn 40 mã, cần ba lô 40, 40 và 20, tổng cộng bốn câu. Gọi song song 100 lần vẫn bắt kho xử lý 100 yêu cầu.
+Với N gói, một câu lấy danh sách rồi thêm N câu đếm đơn là cách truy vấn **N+1**. Nếu kho đếm cả lô bằng một câu và nhận đủ 100 mã, trang 100 gói giảm từ 101 câu xuống 2, bớt 99 câu. Nếu kho chỉ nhận 40 mã mỗi lần, cần ba lô 40, 40, 20 và một câu lấy danh sách, tổng cộng 4 câu.
 
-Tại giây 29, số đơn thiếu trên màn hình là (2 − 1) + (1 − 1) + (0 − 0) = 1. Một trong ba gói sai. Độ trễ áp dụng là 30 − 0 = 30 giây, vượt giới hạn giả định 20 giây đúng 10 giây. Chỉ kiểm tổng cuối ngày sẽ bỏ qua mười giây vi phạm này. Ngược lại, nếu chuyển nhầm một đơn từ A sang B, tổng vẫn là ba. Đối soát cần so cả mã đơn với mã gói.
+Ở giây 29, một trong ba gói sai. Độ trễ của A₂ là 30 − 0 = 30 giây, vượt mức chấp nhận 20 giây đúng 10 giây. Chỉ so tổng vào cuối ngày sẽ không thấy khoảng thời gian nhân viên đã tra phải số cũ.
 
-> **Chưa đo.** Các giây là mốc của đồng hồ mô phỏng. API là lời gọi hàm trong một tiến trình với hai database trong bộ nhớ. Chưa đo thời gian mạng, chi phí lưu bản sao hay tỷ lệ màn hình gặp dữ liệu cũ trong ngày.
+> **Chưa đo.** Các mốc giây là giả định. Chưa đo thời gian mạng, chi phí duy trì bản sao hay tỉ lệ nhân viên gặp số cũ trong ngày.
 
-## 4. Thực hành
+## 4. Mô hình hoá từng bước
 
-Dùng Node.js từ 22.18 tại gốc repo. `run.ts` chép s4 vào thư mục tạm, đặt truy vấn mới trong `src/subscriptions/support.ts` rồi chạy chương trình đọc và script kiểm ranh giới của chính bản sao. Mỗi lần chạy đều dọn bản sao. Bắt đầu với câu JOIN.
+Mỗi đơn có một mã riêng và thông báo mở đơn luôn giữ nguyên nội dung khi gửi lại. Bản sao chỉ thêm dòng khi mã đơn chưa có.
 
-```bash
-cd labs/architecture/arch-30-bo-join
-node run.ts --before
-```
+| Lượt | Việc xảy ra | Mã đơn trong bản sao | Số đơn A, B, C |
+|---:|---|---|---|
+| 1 | Nhận tin mở A₁ và B₁ | A₁, B₁ | 1, 1, 0 |
+| 2 | Giây 0, kho mở A₂ nhưng tin chưa tới | A₁, B₁ | 1, 1, 0 |
+| 3 | Giây 29, nhân viên tải lại | A₁, B₁ | 1, 1, 0 |
+| 4 | Giây 30, nhận tin mở A₂ | A₁, B₁, A₂ | 2, 1, 0 |
+| 5 | Kho gửi lại đúng tin mở A₂ | A₁, B₁, A₂ | 2, 1, 0 |
 
-```text
-join sql=1 A=2 B=1 C=0
-no such table: deliveries
-src/subscriptions/support.ts: bảng deliveries thuộc delivery
-```
-
-Ba dòng ứng với ba phép kiểm. Đầu tiên cả hai bảng cùng có mặt. Sau đó `demo.ts` thử lại câu lệnh trên kết nối chỉ có bảng bên gói. Cuối cùng script đọc mã nguồn và trả mã thoát 1 đúng như chương trình chạy lab đòi hỏi. Mở `join.ts` để tìm điều kiện giữ gói C.
-
-```ts
-    SELECT s.id, COUNT(d.id) AS n
-    FROM subscriptions s LEFT JOIN deliveries d ON d.subscription_id = s.id
-    GROUP BY s.id ORDER BY s.id
-```
-
-`LEFT JOIN` giữ dòng gói dù không tìm được đơn. Khi ấy `d.id` là NULL nên `COUNT(d.id)` bỏ qua. Thay bằng `COUNT(*)` sẽ đếm cả dòng giữ chỗ và cho C một đơn. Đây là lý do dữ liệu thử cần có cả gói chưa từng được giao.
-
-Bản sau thay truy vấn ấy bằng `support.ts` và thêm hàm trong `counts.ts` vào API của Delivery trên bản sao. Đọc câu SQL của kho. Mảng mã được truyền thành một tham số JSON, `json_each` biến từng phần tử thành một dòng để lọc. Phía gói chỉ nhận hàm đếm. Trong `demo.ts`, tìm biến `warehouse` xem kết nối nào thật sự được dùng lúc đếm.
-
-```bash
-npm test
-```
-
-Đọc tiếp từ dòng in đồ thị sau ba dòng của bản trước.
-
-```text
-subscriptions -> billing, delivery
-billing -> -
-delivery -> -
-api t=0 sql=2 A=2 B=1 C=0
-Delivery calls=1
-view t=0 sql=1 A=1 B=1 C=0
-view t=29 sql=1 A=1 B=1 C=0
-view t=30 sql=1 A=2 B=1 C=0
-replay sql=1 A=2 B=1 C=0
-```
-
-Trong `demo.ts`, hàm `create` lấy mã đơn vừa ghi trên cùng kết nối rồi tạo thông báo cho lab. Ba thông báo nằm trong mảng. Hai phần tử đầu được áp dụng ngay. Đến mốc 30 chương trình mới đưa phần tử cuối cho `project`. Đây là phần thêm của lab, s4 chưa phát thông báo mở đơn từ kho.
-
-```ts
-  db.prepare("INSERT OR IGNORE INTO order_copy (order_id, sub_id) VALUES (?, ?)").run(event.order, event.id);
-```
-
-Bảng `order_copy` dùng mã đơn làm khoá chính nên cuối chương trình gửi lại thông báo đó vẫn chỉ đếm hai đơn của A. Nếu chọn mã gói làm khoá chính, đơn thứ hai của A sẽ bị bỏ qua. Nếu cùng mã đơn được gửi với mã gói khác, câu lệnh hiện tại cũng bỏ qua khác biệt đó. Nó chỉ phù hợp với thông báo tạo mới có nội dung cố định.
-
-**Cố ý làm hỏng.** Sao chép lab và s4 sang thư mục tạm. Bật nhánh hỏi riêng từng gói. Trước khi xem lỗi, so ba con số của dòng API với lần chạy trước.
-
-```bash
-LAB=$PWD
-T=$(mktemp -d)
-cp -R ../s4-modular ../arch-30-bo-join "$T"
-cd "$T/arch-30-bo-join"
-node run.ts --individual
-```
-
-Trích phần cuối (phía trên còn output của bước kiểm bảng và đồ thị phụ thuộc):
-
-```text
-api t=0 sql=4 A=2 B=1 C=0
-Delivery calls=3
-```
-
-```text
-AssertionError [ERR_ASSERTION]: Vượt một lần gọi kho cho một trang
-
-3 !== 1
-```
-
-Sau lỗi này `run.ts` còn báo thêm một `AssertionError` thứ hai vì bước demo đã thất bại.
-
-**Tự tìm.** Script kiểm bảng đã qua, kết quả cũng đúng. Trong `support.ts`, đặt ngón tay vào chỗ tăng biến `calls` rồi lần ngược xem ai quyết định số lần vào hàm. Nếu chỉ viết test so nội dung trang, lỗi nào còn lọt?
+**Đổi một chi tiết.** Để tránh đếm trùng, người viết bản sao chỉ cho mỗi **mã gói** xuất hiện một lần. Ở lượt 4, gói A đã có từ lượt 1 nên bản sao bỏ qua A₂. Bây giờ dù chờ thêm một ngày và nhận lại tin ở lượt 5, Lan vẫn chỉ có một đơn trên màn hình.
 
 <details>
-<summary>Đối chiếu hai nhánh</summary>
+<summary>Làm sao phân biệt một thông báo gửi lại với một đơn mới của cùng gói?</summary>
 
-```ts
-  const rows = individual ? ids.flatMap(id => fetchCounts([id])) : fetchCounts(ids);
-  const byId = new Map(rows.map(row => [row.id, row.n]));
-  return { calls, rows: ids.map(id => ({ id, n: byId.get(id) ?? 0 })) };
-```
-
-`flatMap` gọi hàm ba lần, mỗi lần với mảng một mã. Nhánh sau gửi cả mảng một lần. Cả hai dựng cùng bảng tra theo mã, nên chỉ kiểm số đơn sẽ không phát hiện số cuộc gọi tăng theo độ dài trang.
+So mã đơn. A₁ và A₂ có cùng mã gói nhưng là hai đơn khác nhau. Hai tin về A₂ có cùng mã đơn và cùng mã gói mới là một lần gửi lại trong ví dụ này. Nếu cùng mã đơn mà khác mã gói, cần hỏi kho để xác minh.
 
 </details>
 
-**Khôi phục.** Bỏ cờ, chạy lại trên bản sao và kiểm cả số cuộc gọi lẫn kết quả sau khi phát lại.
+Để phát hiện tin bị mất, kho đánh số liên tiếp cho **mọi thông báo của tất cả các đơn**. Đây là số khác với số lần sửa của từng đơn. Nếu đã nhận đủ đến 40 rồi nhận 42, ta biết đang thiếu 41. Tin ấy có thể đến muộn hoặc đã mất.
 
-```bash
-npm test
-cd "$LAB"
-```
+Nếu mất tin cuối thì không có tin tiếp theo để lộ chỗ thiếu. Vì vậy kho định kỳ báo số cuối của tất cả thay đổi đến thời điểm chốt. Khi bản sao đã áp dụng đủ đến số ấy, dữ liệu đầy đủ tới thời điểm đó.
+
+Để đối chiếu, chụp danh sách cặp (mã đơn, mã gói) của kho và bản sao tại cùng một mốc. Tìm cặp có ở kho mà bản sao thiếu, rồi tìm cặp có ở bản sao mà kho thiếu. Nếu chỉ bản sao thiếu A₂, sửa bản sao, đừng tạo thêm đơn cho Lan.
 
 ## 5. Khi nào không dùng
 
-Khi xem một truy vấn xuyên ranh giới, hãy ghi cạnh mỗi cột tên người có thể sửa dữ liệu sai và việc người đọc sẽ làm tiếp. Dùng bốn câu hỏi để quyết định phần nào cần lưu riêng.
+**Hai bảng có cùng chủ.** Nếu chỉ cần lịch và giá của gói, bên quản lý gói có thể JOIN ngay hai bảng của mình. Tách thêm dịch vụ chỉ để lấy giá khiến màn hình phải chờ thêm một câu trả lời.
 
-| Câu hỏi | Cách làm ít việc hơn | Khi cần cách khác |
-|---|---|---|
-| Ai sở hữu các bảng? | Cùng chủ thì JOIN tại chỗ | Khác chủ thì lấy qua giao diện đã thoả thuận |
-| Bên nào chọn được trang? | Một bên chọn đủ mã thì hỏi theo lô | Lọc và xếp theo cả hai bên thì cân nhắc bản đọc |
-| Người xem có thể chờ không? | Có thể chờ kho thì hỏi trực tiếp | Kho dừng vẫn phải tra được thì giữ bản sao có mốc cập nhật |
-| Dữ liệu cũ dẫn tới việc gì? | Chỉ để tìm kiếm thì cho phép lệch có hạn | Quyết định giao hàng thì kiểm lại ở kho lúc ghi |
+**Nhân viên chỉ mở một đơn để sửa địa chỉ.** Hỏi kho khi mở rồi để kho kiểm lại lúc lưu. Giữ thêm bản sao trạng thái vừa tốn công cập nhật vừa không thay được lần kiểm cuối.
 
-Nếu màn chỉ cần lịch và giá của gói, giữ JOIN giữa `subscriptions` và `plans`. Cả hai thuộc Subscriptions, thêm một dịch vụ giá chỉ để đọc cột hiện có sẽ tạo thêm lượt chờ.
-
-Nếu hỗ trợ mỗi lần chỉ mở một gói và cần biết trạng thái mới nhất, hỏi thẳng kho khi mở. Bản sao đòi thêm xử lý sự kiện mà người trực vẫn phải hỏi lại trước khi sửa địa chỉ.
-
-Nếu đang chuyển một báo cáo cũ và chưa có API thay thế, có thể tạm giữ chung database. Để kho công bố một view chỉ đọc với các cột đã thoả thuận, ghi tên bên dùng, người chịu trách nhiệm chuyển và ngày kiểm tra lại. Khi báo cáo mới khớp từng gói trong kỳ đối soát đã chọn và không còn lượt đọc cũ, thu hồi quyền. Trong thời gian đó kho còn phải giữ view chạy được và hai bên vẫn có thể tranh tài nguyên. Với s4 chỉ có một kết nối, cần kiểm bằng code hoặc đổi cách cấp kết nối nếu muốn cưỡng chế quyền riêng.
-
-Kể cả khi đáng giữ bản sao, thông báo từ hôm nay không tự tạo lại đơn hôm qua. Lấy danh sách mã đơn và mã gói từ kho tại một mốc xác định, nạp dữ liệu cũ rồi áp các thay đổi từ mốc ấy. Đối chiếu hai chiều ở cùng mốc để tìm đơn thiếu, đơn thừa và đơn sai gói. Yêu cầu kho xác nhận trường hợp lệch rồi sửa hoặc dựng lại bản đọc. Đừng tạo thêm đơn thật chỉ vì bản sao thiếu một dòng.
+**Báo cáo cũ chưa chuyển sang API được.** Khi còn chung cơ sở dữ liệu, kho có thể cho đọc một bảng ảo (view), tức truy vấn có tên do kho giữ ổn định. Thu hồi quyền khi báo cáo mới đã khớp từng gói và không còn ai đọc bảng ảo.
 
 ## 6. Tự kiểm
 
-**1. Vì sao cấp quyền SELECT vẫn làm kho phải hỏi bên báo cáo trước khi đổi tên cột?**
+**1. Vì sao màn hình có thể hiện 0 cho C khi kho trả A và B, nhưng không được hiện 0 khi kho im lặng?**
 
 <details>
 <summary>Đáp án</summary>
 
-Truy vấn của báo cáo chứa tên cột thật. Quyền chỉ đọc không giữ tên ấy tồn tại. Đi qua API hoặc view do kho duy trì cho phép kho đổi cách lưu trong lúc vẫn giữ cách trả lời cũ.
+Kho đã hứa chỉ bỏ mã có số đếm bằng 0 trong câu trả lời đầy đủ. Khi kho chưa trả lời, cả ba số đều chưa biết.
 
 </details>
 
-**2. Vì sao một trang có đủ ba gói và tổng đúng ba đơn vẫn có thể sai?**
+**2. Vì sao danh sách đủ ba gói và tổng đúng ba đơn vẫn có thể sai?**
 
 <details>
 <summary>Đáp án</summary>
 
-Một đơn của A có thể bị gắn sang B. So cặp mã đơn và mã gói với nguồn rồi mới tính số đếm. So tổng không phát hiện được hai sai lệch bù nhau.
+Nếu A₂ bị ghi sang B thì A có một đơn, B có hai và tổng vẫn là ba. So từng cặp mã đơn và mã gói mới phát hiện được chỗ sai.
 
 </details>
 
-**3. Vì sao nhận thông báo mới nhất cách đây một giây vẫn chưa chứng minh bản đọc đạt giới hạn 20 giây?**
+**3. Vì sao nhận thông báo mới nhất cách đây một giây chưa chứng minh bản sao đạt giới hạn 20 giây?**
 
 <details>
 <summary>Đáp án</summary>
 
-Có thể thiếu một thông báo cũ ở giữa. Kiểm mốc liên tục đã xử lý so với mốc nguồn, rồi đối soát các đơn trong khoảng nghi thiếu.
+Tin 42 vừa tới nhưng 41 có thể vẫn thiếu. Nếu lần gần nhất bản sao có đủ tin là lúc kho chốt cách đây 25 giây, ta chưa thể bảo đảm giới hạn 20 giây.
 
 </details>
 
-**Ôn lại — Bài 29. Vì sao tách kho sang tiến trình riêng mà vẫn chờ nó và tự sửa bảng của nó có thể dẫn tới distributed monolith?**
+**Ôn lại — Bài 29. Vì sao kho chạy riêng mà vẫn có thể phải phát hành cùng nhóm làm màn hình?**
 
 <details>
 <summary>Đáp án</summary>
 
-Kho dừng vẫn làm bên gọi dừng theo. Đổi một cột còn buộc hai tiến trình lên đúng cặp phiên bản. Nhóm phải vận hành hai nơi mà chưa tự phát hành hay chịu lỗi riêng được.
+Nếu màn hình đọc thẳng cột trạng thái, kho bỏ cột đó thì màn hình lỗi ngay. Hai chương trình chạy riêng nhưng vẫn phải thay đổi như một khối, hiện tượng gọi là distributed monolith.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[ds-20-saga]] — Đọc khi một thao tác cần nhiều bên ghi dữ liệu và phải xử lý trường hợp một bên thất bại.
-- [[msg-16-cqrs]] — Đọc khi cân nhắc chi phí duy trì mô hình đọc riêng cho nhiều truy vấn.
-- [[ds-21-idempotency]] — Đọc khi một thông báo có thể tới nhiều lần và bạn cần xác định khoá nhận diện lần xử lý.
+- [[ds-20-saga]] — Xem cách xử lý khi một việc cần nhiều bên cùng ghi nhưng một bên thất bại.
+- [[msg-16-cqrs]] — Tìm hiểu cách duy trì dữ liệu riêng cho các truy vấn thường gặp.
+- [[ds-21-idempotency]] — Xem cách nhận lại cùng một thông báo mà không đếm thêm đơn.
 
-→ **Bài 31 — Contract giữa các phần** — Nếu kho đổi cách biểu diễn gói không có đơn, làm sao giữ cho bên gọi cũ vẫn hiểu đúng?
+→ **Bài 31 — Contract giữa các phần** — Nếu kho đổi cách biểu diễn gói không có đơn, làm sao để bên gọi cũ vẫn hiểu đúng?

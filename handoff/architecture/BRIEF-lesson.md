@@ -1,72 +1,83 @@
-# Brief tác giả — course Software Architecture
+# Brief tác giả — course Software Architecture (khuôn 22/12)
 
-Viết `lessons/architecture/arch-NN-slug.md`. Phạm vi từng bài: `handoff/architecture/PLAN.md` §3. Không lấn sang bài khác.
+Viết lại `lessons/architecture/arch-NN-slug.md`. Phạm vi từng bài: `handoff/architecture/PLAN.md` §3. Không lấn sang bài khác.
+
+**Vì sao viết lại.** Người đọc (dantt) chê bản cũ "lan man, những ý trọng tâm đọc rất khó hiểu", và hỏi "aggregate là gì?
+sao tự nhiên đi vào như vậy thì ai hiểu?". Gốc lỗi: khuôn cũ ép ≥13.000 ký tự nên bài độn chữ, mở phần giải thích bằng
+"Chọn B…", và dùng khái niệm khi chưa giải thích. Course **không còn lab**: không lệnh chạy, không output, không đường dẫn
+`labs/`. Khái niệm được **mô hình hoá** bằng ví dụ, bảng từng lượt và hình.
 
 ## Đọc trước
 
-1. `handoff/architecture/PLAN.md`, `handoff/architecture/LAB-DOMAIN.md`, `handoff/architecture/OPENINGS.md`.
-2. Giọng, nhịp, cách gắn nhãn nguồn: `lessons/aws-hub/hub-07-debug-accessdenied.md`. Không chép câu.
-3. Bài mẫu của course này, bám độ sâu và cách dẫn dắt: `lessons/architecture/arch-24-*.md`.
-4. Luật hình: `handoff/aws-hub/visuals/BRIEF-draw.md`, mục 7 của `BRIEF-codex.md`, mục BỔ SUNG cuối `BRIEF-dsa.md`.
-5. Code lab của bài trong `labs/architecture/`. **Chạy nó** trước khi viết.
+1. **Bài mẫu bắt buộc: `lessons/architecture/arch-25-aggregate-to-nho.md`.** Bám đúng cách dẫn dắt, độ dài, giọng.
+2. Bài cũ của chính bài mình (bản trong git `HEAD`): giữ lại các ý đúng, con số, nguồn, hình. Bỏ phần lab và chữ độn.
+3. `handoff/architecture/PLAN.md` (phạm vi), `handoff/architecture/LAB-DOMAIN.md` (luật nghiệp vụ app cà phê, dùng làm ví dụ).
 
 ## Người đọc
 
-Dev backend đã đi làm, biết TypeScript, chưa học kiến trúc bài bản. Đã học các bài có số nhỏ hơn. Ghét văn rỗng, tự kiểm lại
-con số. Tiếng Việt có dấu, số thập phân dùng dấu phẩy (trong code và output thì giữ nguyên).
+Dev backend đã đi làm, biết TypeScript, **chưa học kiến trúc**. Có thể nhảy thẳng vào bài này mà không nhớ bài trước.
+Tiếng Việt có dấu, số thập phân dùng dấu phẩy.
 
 ## Khuôn
 
 ```
 # Bài N — <tiêu đề>
-## 1. Tình huống                     4–6 câu, kết bằng câu hỏi
-## ⏸ Dừng lại — đoán trước           3–4 phương án; đáp án mở đầu mục 2
-## 2. Cơ chế                         tối đa 3 mục con, có thêm đúng một hộp "#### ⏸ Dừng lại — đoán trước"
-## 3. Con số và một phép tính thử
-## 4. Thực hành                      chạy bản trước → đọc code → chạy bản sau → cố ý làm hỏng → tự tìm → khôi phục
-## 5. Khi nào không dùng             dấu hiệu cụ thể, kiểm được trong code; nêu cách đơn giản hơn để thay
+## 1. Bắt đầu từ ví dụ
+### 1.1 <bối cảnh>          app tiệm cà phê bán gói đăng ký, luật nào đang cần giữ — nêu lại, đừng giả định người đọc nhớ
+### 1.2 <chuyện xảy ra>     một ca cụ thể, có đánh số bước nếu có trình tự
+### 1.3 <Khái niệm> là gì   định nghĩa bằng lời thường + một hình dung đời thường + cơ chế đi từng bước
+### 1.4 <Khái niệm> khác <khái niệm dễ nhầm> thế nào   (nếu có cái dễ nhầm; bảng 2 cột + ví dụ)
+### 1.x Câu hỏi của bài này  2–3 câu
+## 2. Ý chính                một câu in đậm đứng đầu, đọc riêng vẫn hiểu; rồi ≤3 mục con giải thích bằng ví dụ
+## 3. Con số và một phép tính thử   đếm trên mô hình; ghi "> **Chưa đo.**" cho thứ chưa đo thật
+## 4. Mô hình hoá từng bước          bảng từng lượt / trước–sau; rồi "đổi một chi tiết" để thấy chỗ hỏng; 1 khối <details>
+## 5. Khi nào không dùng             3 trường hợp: dấu hiệu → cách đơn giản hơn → lý do
 ## 6. Tự kiểm                        3 câu "vì sao" + 1 câu "Ôn lại — Bài X", đáp án trong <details>
-## 7. Đi sâu                         3–5 wiki link [[slug]] có thật, mỗi link một câu: đọc khi nào
+## 7. Đi sâu                         3–5 wiki link [[slug]] có thật, mỗi link một câu
 → **Bài N+1 — <tên>** — <một câu nối>
 ```
 
-Phần chữ, bỏ SVG: **13.000–18.000 ký tự**, nhắm 14.000–16.500. Dài quá thì cắt phạm vi, không nén câu.
+Bài không có "con số" tự nhiên (ví dụ bài 1, 4, 40) thì mục 3 đếm thứ đếm được trong mô hình: số file phải sửa, số chỗ
+giữ luật, số bước. Bài capstone 41–42: mục 4 là bài tập thiết kế trên giấy (đề, gợi ý trong `<details>`, đáp án mẫu).
 
-## Giọng
+**Độ dài: tối đa 13.000 ký tự phần chữ (bỏ SVG), nhắm 9.000–12.500.** Không có mức tối thiểu. Dài quá thì cắt phạm vi.
 
-- Câu liền mạch có lý lẽ: "vì… nên…". Mỗi đoạn một ý. Giọng người đi trước giải thích cho đồng nghiệp.
-- Định nghĩa một câu ngay lần đầu dùng thuật ngữ, giải thích bằng tác dụng của nó. Không đổ nhiều thuật ngữ vào một đoạn.
-- Bảng đứng sau lời giải thích. Không dùng gạch đầu dòng thay lời giải thích.
-- Không tính từ không mốc ("linh hoạt", "dễ bảo trì"). Nói rõ phải sửa mấy file, luật nằm mấy chỗ, test nào vỡ.
-- Không sáo ngữ, không emoji trang trí (chỉ ⏸ ✓ ✗), không ký tự khung vẽ, không tên công ty hay app thật của người đọc.
+## Giọng — đây là phần bị chê, làm cho đúng
 
-## Luật riêng của course
+- **Không dùng khái niệm trước khi giải thích nó.** Lần đầu một thuật ngữ xuất hiện, giải thích ngay bằng lời thường. Luật
+  nghiệp vụ mà ví dụ dựa vào ("không bỏ quá 2 kỳ liền") phải được nêu ra trước khi dùng.
+- Câu đủ chủ ngữ, có từ nối nói lý do: "vì…, nên…", "nhưng…", "nghĩa là…". Không viết câu cụt dồn nhiều ý.
+- Mỗi đoạn một ý, 2–4 câu. Ví dụ có trình tự thì đánh số bước 1, 2, 3.
+- Không dùng tên nội bộ người đọc không biết ("dòng S1", "phép so đầu tiên", tên biến lab). Code ngắn (≤12 dòng) chỉ dùng khi
+  khái niệm là về code (SOLID, refactor, interface); code là minh hoạ, không phải lệnh chạy.
+- Không mở bằng câu đố hay đáp án trắc nghiệm. Đi theo thứ tự: ví dụ → định nghĩa → ý chính → giải thích → mô hình.
+- Không tính từ không mốc ("linh hoạt", "dễ bảo trì"). Nói rõ sửa mấy file, luật nằm mấy chỗ, ai bị chặn.
+- Không sáo ngữ, không emoji (chỉ ✓ ✗), không ký tự khung vẽ, không tên công ty thật trừ case có nguồn công khai.
+- Các tác giả bất đồng thì nói rõ ai nói gì. Chỉ trích nguồn đã mở được; giữ hộp `> **Nguồn.**` của bài cũ nếu còn đúng.
+- Khái niệm có bài chủ: optimistic lock → 15; kích thước aggregate → 25; domain event → 26; value object → 23. Bài khác
+  vẫn **giải thích lại một câu bằng lời thường** rồi mới trỏ sang, không chỉ ghi "xem Bài 15".
 
-- **Trước và sau của cùng một yêu cầu**, kèm ít nhất một số đo đếm được từ code lab.
-- **Output phải là output chạy thật** từ lab, chép nguyên văn. Lab chạy tại máy nên không có lý do để minh hoạ.
-- Bước làm hỏng phải được chạy thật trên bản sao ở thư mục tạm; mô tả đúng cái đã thấy, kể cả khi khác dự đoán.
-- Đoạn code trong bài trích từ lab, cắt bớt bằng `// …`, không viết lại thành bản khác.
-- Các tác giả bất đồng thì nói rõ ai nói gì. Không viết "theo chuẩn" hay "best practice".
-- Không viết như đã đọc sách mà ta chỉ có mục lục. Chỉ trích nguồn đã mở được.
-- Khái niệm có bài chủ: optimistic lock → 15; kích thước aggregate và tranh chấp → 25; domain event → 26; value object → 23.
-  Bài khác chỉ nhắc một câu rồi trỏ sang.
+### Lỗi lượt đầu (8 bài, 22/12) hay gặp — tự soát trước khi báo xong
 
-- **Nói thẳng ý chính**: mục 2 có đúng một câu in đậm nêu kết luận của bài, đọc riêng câu đó vẫn hiểu. Đừng để người đọc tự
-  ghép từ các ví dụ. Bài 1 lượt đầu đọc hết vẫn không có câu nào nói kiến trúc là gì.
-- **Để lại cách ra quyết định**: một bảng 2–4 câu hỏi, có dấu hiệu nghiêng về mỗi phía, dùng được cho codebase khác app mẫu.
-- Câu dẫn phải nói rõ đang nhìn vào đâu và để thấy gì. Tránh câu ám chỉ khiến người đọc phải đoán ý.
-- **Mục 5 phải có nội dung thật**: ít nhất 3 trường hợp, mỗi trường hợp gồm dấu hiệu, cách đơn giản hơn và lý do; rồi nêu
-  cái giá còn lại cả khi nên dùng (kể cả dữ liệu cũ). Bài 24 lượt đầu chỉ viết một câu và bị trả lại.
-
-## Nguồn
-
-Ghi `tmp/sources/arch-NN.md`: mệnh đề | trích nguyên văn tiếng Anh | URL. Trong bài dùng nhãn `> **Nguồn.**`, `> **Suy luận.**`,
-`> **Chưa đo.**`, ít nhất 2 hộp. Không bịa URL, trích dẫn, output.
+- **Một thứ một tên, cả trong SVG.** Bản đầu lẫn "tự huỷ" (khách bấm / tự động), "kho / Delivery / giao hàng",
+  "job / chương trình", "Sửa / Xưởng", "về trước / đếm lùi / trái". Chọn một tên, dùng xuyên suốt.
+- **Nói chính xác luật.** Bài 24 bản đầu viết "bỏ quá hai kỳ" thay cho "bỏ quá hai kỳ liền nhau" — sai luật.
+- **Không câu tự mâu thuẫn**: "đạt cả hai điều kiện" ngay trước ví dụ nó trượt; "từ hôm nay" rồi "tuần tới".
+- **Không nhét một pattern vào một câu "khi… nếu…"** (outbox, Unit of Work). Hoặc giải thích bằng 3–4 câu có ví dụ, hoặc cắt và trỏ Đi sâu.
+- **Gọi tên kỹ thuật một lần** khi đã mô tả nó (outbox, idempotency, LEFT JOIN, partial unique index) để người đọc tra được.
+- **Bài tập phải đủ dữ kiện trong đề**, không bắt mở đáp án mới biết đề hỏi gì. Đáp án phải trả lời đúng từng ý đề hỏi.
+- **Con số không dùng lại thì cắt** (giá 18,90, "ba lần", phân bố 4–12 ms khi chỉ dùng trung bình).
+- Ví dụ "mỗi kỳ/mỗi lượt" trong bảng: đừng dùng lại chữ "lượt" với nghĩa khác ngay dưới bảng.
 
 ## Hình
 
-2–3 hình, chọn dạng theo bản chất: trạng thái đổi theo thời gian → step-flow; hai cách cùng bố cục → ab-toggle; cấu trúc → SVG tĩnh.
-id có tiền tố `archNN-`. Render bằng `rsvg-convert -b white` và **xem PNG**. Không mở trình duyệt.
+Giữ hình của bài cũ nếu còn khớp nội dung (bỏ hình về lab/output). 1–3 hình. id có tiền tố `archNN-`.
+Render bằng `rsvg-convert -b white` và xem PNG. Không mở trình duyệt.
+
+## Tự soát trước khi báo xong
+
+Đọc lại bài như một dev chưa học kiến trúc, nhảy thẳng vào bài này. Ghi vào report: mỗi thuật ngữ xuất hiện lần đầu ở dòng
+nào và được giải thích ở dòng nào. Thuật ngữ nào chưa được giải thích trước khi dùng thì sửa.
 
 ## Gate
 
@@ -77,6 +88,5 @@ id có tiền tố `archNN-`. Render bằng `rsvg-convert -b white` và **xem PN
 
 ## Phạm vi ghi
 
-Chỉ bài được giao, lab riêng của bài `labs/architecture/arch-NN-*/`, `tmp/sources/arch-NN*`, và `handoff/architecture/reports/arch-NN.md`.
-Không sửa `s0-crud` … `s5-extracted` (thấy lỗi thì báo), `web/`, bài khác, `OPENINGS.md` (ghi dòng đề nghị vào report).
-Lab riêng: Node 22.18 trở lên, không dependency, cú pháp TypeScript xoá được (không enum, không parameter property), có `package.json`. Không commit, không push. Không đụng `lessons/containers/ct-04-cgroup-v1-vs-v2.md`.
+Chỉ bài được giao và `handoff/architecture/reports/arch-NN.md`. Không sửa `labs/`, `web/`, bài khác, brief, gate.
+Không commit, không push. Không đụng `lessons/containers/ct-04-cgroup-v1-vs-v2.md`.

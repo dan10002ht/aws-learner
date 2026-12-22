@@ -1,43 +1,66 @@
 # Bài 42 — Chuyển app theo từng bước
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Tiệm vẫn phải nhận lịch mỗi ngày, nên không có tuần nào được phép dừng app để viết lại. Chủ tiệm đồng ý với sơ đồ hôm qua, nhưng sáng nay thu ngân vẫn phải lấy máy tính tay để kiểm tiền. Thợ muốn sửa kho trước vì vừa báo hết lọc rồi lại tìm thấy hai chiếc trên kệ. Bạn có thể giao từng bản nhỏ, miễn là cuối mỗi lần sửa lễ tân vẫn đặt được lịch. Bạn sẽ giao phần nào đầu tiên và dùng gì để chứng minh mình chưa làm hỏng phần còn lại?
+### 1.1 Luật thu tiền của tiệm sửa xe
 
-## ⏸ Dừng lại — đoán trước
+Thợ ghi số lọc dầu lên phiếu. Tiệm tính 50.000 đồng tiền công cộng 30.000 đồng mỗi lọc. Giá báo, số thu và biên nhận phải khớp nhau. Mỗi phiếu chỉ được thu một lần.
 
-Trên bản CRUD, bảy test đều qua. Bạn muốn đưa phép tính tiền ra khỏi route. Bước nào giúp phân biệt việc chuyển code với việc sửa giá?
+### 1.2 Khi nào thu thêm 10.000 đồng là đúng?
 
-- A. Dùng ngay một công thức chung, cập nhật tất cả test theo giá mới rồi chạy một lần.
-- B. Tách riêng hai phép tính đang có, chạy lại bảy test, sau đó đổi kỳ vọng của riêng ca thu tiền.
-- C. Xoá các test chốt lỗi vì chúng cản trở thay đổi.
+1. Thợ mở phiếu hai lọc. App báo 50.000 + 2 × 30.000 = 110.000 đồng.
+2. Thu ngân bấm thu. App lại nhân mỗi lọc với 25.000 đồng, nên chỉ thu và ghi 100.000 đồng.
+3. Dev đưa hai phép tính ra khỏi phần nhận yêu cầu. Thử lại trên phiếu mới giống hệt, app thu 110.000 đồng.
 
-## 2. Cơ chế
+Nếu chỉ dời phép tính mà số thu lại đổi, ta phải tìm ra nguyên nhân trước khi đi tiếp.
 
-Chọn B. Bạn sẽ phải giữ cả phép nhân sai trong một khoảng ngắn. Đổi lại, nếu số thu nhảy từ 100.000 lên 110.000 đồng ngay khi vừa di chuyển code, bạn biết mình đã vô tình thay đổi hành vi. Khi chủ động sửa lỗi, chính chênh lệch ấy lại là kết quả cần đạt.
+### 1.3 Chuyển app theo từng bước là gì
 
-**Hãy tách lần đổi cấu trúc khỏi lần đổi hành vi, rồi kiểm từng lần bằng kết quả quan sát được và dữ liệu còn lại sau khi yêu cầu kết thúc.**
+**Chuyển app theo từng bước là chia việc sửa thành những lần nhỏ, mỗi lần nói trước kết quả nào được phép đổi rồi kiểm lại cả những việc phải giữ nguyên.**
 
-### 2.1 Chia việc theo thứ có thể bàn giao
+Khi chép sổ, thu ngân cộng từng trang để biết đã chép đủ rồi mới ghi riêng các khoản điều chỉnh. Nếu sửa luôn khi chép, đến lúc lệch tổng chị phải dò lại cả trang.
 
-Mở `kich-ban.json` trong hồ sơ Bài 41. Chọn một kịch bản mà tiệm có thể xác nhận ngay. Bản mẫu bắt đầu từ K4 vì có hai bằng chứng độc lập là bảng giá và số tiền ghi trên phiếu. Nếu tiệm đang gọi nhầm khách mỗi giờ, bạn có thể chuyển K2 trước. Trình tự này phụ thuộc thiệt hại và khả năng đối chiếu, không phụ thuộc thứ tự khai báo bảng.
+Một **test** là phép thử so kết quả app trả về với kết quả mong đợi. Mỗi bước dưới đây bắt đầu với một phiếu hai lọc chưa thu.
 
-Một test ghi nhận hành vi hiện tại cho biết hôm qua ứng dụng làm gì. Nhìn test L4, bạn thấy cả số tiền trả về khi thu và số đọc lại. Nếu chỉ đổi phản hồi để hiển thị 110.000 mà vẫn lưu 100.000, thu ngân có thể không phát hiện tới lúc chốt sổ. Giữ cả hai phép so khi thay kỳ vọng. Đó là phần hữu ích của test ngay cả khi con số cũ sai.
+1. Ghi lại hành vi hiện tại bằng test. Phiếu báo 110.000 đồng, thu 100.000 đồng, mở lại vẫn thấy đã thu 100.000 đồng.
+2. Tách hai phép tính thành hai hàm, giữ nguyên từng đơn giá. Test cũ phải qua vì cả ba số đều phải giữ nguyên.
+3. Đổi số mong đợi lúc thu và lúc mở lại thành 110.000 đồng theo bảng giá. Kiểm tra rằng bản cũ trượt đúng chỗ ấy rồi cho cả hai nơi dùng chung hàm báo giá.
 
-> **Nguồn.** Martin Fowler đưa việc giữ hành vi quan sát được vào [định nghĩa refactoring](https://martinfowler.com/bliki/DefinitionOfRefactoring.html). Tách hai hàm tính giá thuộc bước này. Sửa số tiền thu là một thay đổi nghiệp vụ riêng.
+### 1.4 Refactor khác sửa lỗi thế nào
 
-Đừng giao cho tiệm một bản trung gian chỉ vì nó chạy được. Trong lab, chạy được nghĩa là có thể khởi động ứng dụng và đi qua các đường cũ sau từng bước. Trước khi để quầy dùng, còn phải kiểm giá đã hứa, người chịu trách nhiệm đối soát và việc nào vẫn cần làm bằng tay. Bản tách hàm đầu tiên vẫn thu sai nếu bỏ máy tính tay.
+**Refactor** là đổi cách tổ chức code mà vẫn giữ hành vi quan sát được từ bên ngoài. Bước 2 là refactor, bước 3 là sửa lỗi.
 
-### 2.2 Chọn phép thử mà cách sửa sai cũng có thể vượt qua
+| Refactor | Sửa lỗi |
+|---|---|
+| So với việc app làm trước khi chuyển code. | So với quy định chủ tiệm đã chốt. |
+| Nếu số thu đổi từ 100.000 lên 110.000 đồng, dừng lại tìm nguyên nhân. | Nếu số thu vẫn là 100.000 đồng, lỗi còn nguyên. |
 
-Giả sử bạn sửa lỗi kho bằng cách bỏ qua mọi yêu cầu có tổng mới bằng tổng cũ. Test lưu hai lần cùng số sẽ qua. Nếu sau đó tăng từ hai lên ba, code cũ lại trừ nguyên ba. Khi giảm về một, nó vẫn tiếp tục lấy thêm hàng. Vì vậy cùng một phiếu phải trải qua cả ba thao tác giữ nguyên, tăng và giảm.
+> **Nguồn.** Martin Fowler dùng tiêu chí giữ nguyên hành vi quan sát được trong [định nghĩa refactoring](https://martinfowler.com/bliki/DefinitionOfRefactoring.html).
 
-Đổi qua lại hai hình dưới đây. Mỗi ô ứng với một chiếc trong mười chiếc đầu ngày. Số trên ô chỉ để đếm, ứng dụng lưu số lượng. Cả hai bên đều nhìn thấy hai lọc trên phiếu sau khi bấm lưu lần thứ hai.
+### 1.5 Câu hỏi của bài này
 
-<ab-toggle data-labels="Trừ lại|Trừ phần tăng">
+Nên sửa các lỗi của tiệm theo thứ tự nào? Làm sao biết app ghi đúng dữ liệu và mỗi phần chỉ làm việc được giao?
+
+## 2. Ý chính
+
+**Mỗi lần chuyển code cần có bằng chứng về kết quả phải giữ, kết quả được phép đổi và cách xử lý dữ liệu đã ghi nếu phải quay lại bản trước.**
+
+### 2.1 Đọc lại bằng một yêu cầu khác
+
+Giả sử dev đổi số hiện ra sau khi thu thành 110.000 đồng nhưng vẫn lưu 100.000 đồng. Nếu chỉ kiểm màn hình, đến cuối ngày thu ngân mới thấy sổ lệch 10.000 đồng.
+
+Sau khi thu, hãy mở lại đúng phiếu bằng yêu cầu khác rồi thử thu lần nữa. Biên nhận phải ghi 110.000 đồng và lần thu thứ hai phải bị từ chối.
+
+### 2.2 Tìm một cách sửa vẫn còn sai
+
+Kho đầu ngày có 10 lọc. Thợ ghi **tổng số lọc đang giữ** trên một phiếu chưa thu tiền. Tăng tổng thì lấy thêm phần thiếu, giảm tổng thì trả lại lọc còn nguyên. Nếu thiếu hàng hoặc số lượng âm, app phải từ chối và giữ nguyên cả kho lẫn phiếu.
+
+Thợ lấy hai lọc rồi lưu số 2 hai lần. Trên kệ vẫn còn 8 chiếc. Đổi tab để so số tồn trong sổ, mỗi ô ứng với một lọc.
+
+<ab-toggle data-labels="Mỗi lần lưu trừ cả tổng|Chỉ trừ phần tăng">
 <svg viewBox="0 0 480 148" role="img" aria-labelledby="arch42-stock0-t arch42-stock0-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
 <title id="arch42-stock0-t">Mười lọc dầu sau hai lần lưu tổng hai</title>
-<desc id="arch42-stock0-d">Sáu lọc trong kho, hai trên phiếu và hai không giải thích được.</desc>
+<desc id="arch42-stock0-d">Sổ kho ghi sáu lọc, phiếu ghi hai, còn hai chiếc trên kệ bị bỏ sót.</desc>
 <defs><marker id="arch42-stock0-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="currentColor"/></marker></defs>
 <g font-family="sans-serif" font-size="14" text-anchor="middle">
 <rect x="11" y="47" width="41" height="46" rx="9" fill="#10b981" fill-opacity="0.14" stroke="currentColor"/><text x="31.5" y="75" fill="currentColor">1</text>
@@ -51,9 +74,10 @@ Giả sử bạn sửa lỗi kho bằng cách bỏ qua mọi yêu cầu có tổ
 <rect x="379" y="47" width="41" height="46" rx="9" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/><text x="399.5" y="75" fill="currentColor">9</text>
 <rect x="425" y="47" width="41" height="46" rx="9" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/><text x="445.5" y="75" fill="currentColor">10</text>
 
-<text x="145" y="28" fill="currentColor">Kho còn 6</text>
+<text x="145" y="28" fill="currentColor">Sổ kho còn 6</text>
 <text x="422" y="28" fill="currentColor">Phiếu 2</text>
-<text x="240" y="125" fill="currentColor">Lọc 7 và 8 không có trên phiếu</text>
+<text x="240" y="117" fill="currentColor">Lọc 7 và 8 vẫn trên kệ</text>
+<text x="240" y="137" fill="currentColor">nhưng sổ kho và phiếu đều không ghi.</text>
 </g>
 </svg>
 <svg viewBox="0 0 480 148" role="img" aria-labelledby="arch42-stock1-t arch42-stock1-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
@@ -72,163 +96,32 @@ Giả sử bạn sửa lỗi kho bằng cách bỏ qua mọi yêu cầu có tổ
 <rect x="379" y="47" width="41" height="46" rx="9" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/><text x="399.5" y="75" fill="currentColor">9</text>
 <rect x="425" y="47" width="41" height="46" rx="9" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/><text x="445.5" y="75" fill="currentColor">10</text>
 
-<text x="192" y="28" fill="currentColor">Kho còn 8</text>
+<text x="192" y="28" fill="currentColor">Sổ kho còn 8</text>
 <text x="422" y="28" fill="currentColor">Phiếu 2</text>
 <text x="240" y="125" fill="currentColor">Đủ 10 lọc</text>
 </g>
 </svg>
-<ab-note>Hai lần trừ hai khiến kho giảm bốn, trong khi phiếu chỉ giải thích được hai.</ab-note>
-<ab-note>Lần sau cần thêm không nên cả tám chiếc còn lại đều ở kho.</ab-note>
+<ab-note>Sổ thiếu hai lọc vì app trừ hai lần.</ab-note>
+<ab-note>Lần sau không cấp thêm, sổ vẫn ghi tám chiếc.</ab-note>
 </ab-toggle>
 
-#### ⏸ Dừng lại — đoán trước
+Bỏ qua lần lưu trùng cũng qua được ca này. Nhưng khi tăng từ 2 lên 3, app vẫn trừ cả 3, khiến sổ từ 8 xuống 5 dù chỉ giao thêm một chiếc. Vì thế phải thử cả tăng và giảm.
 
-Bạn vừa sửa phép trừ theo phần tăng. SQLite đã cập nhật tồn thì câu ghi phiếu báo lỗi. Nếu test chỉ gọi lại cùng yêu cầu và thấy lần sau thành công, điều gì vẫn có thể sai?
+Giả sử app đã trừ kho nhưng bước ghi phiếu lỗi. Một **giao dịch** gộp hai thay đổi để lưu hết hoặc huỷ hết. Khi ghi phiếu lỗi, app **hoàn tác**, tức là trả kho về số trước lần sửa. Hãy đọc lại ngay trước khi thử lần nữa.
 
-- A. Kho đã trừ ở lần thất bại, lần sau lại trừ vì phiếu vẫn mang số cũ.
-- B. Không có gì sai vì lần gọi sau đặt cùng tổng.
-- C. SQLite luôn ghép hai câu ghi liên tiếp thành một lần lưu.
+### 2.3 Để máy kiểm cả cách chia việc
 
-A. Tính phần tăng dựa trên phiếu cũ chỉ đúng khi kho và phiếu phản ánh cùng lần lưu. Hãy làm cho câu ghi thứ hai thất bại có chủ ý rồi đọc cả hai trước khi thử lại. Trong đáp án, một giao dịch bao lấy việc đọc phiếu, cập nhật kho và lưu tổng. Khi câu ghi phiếu ném lỗi, đường xử lý lỗi hoàn tác phần trừ đã chạy. Xem lại Bài 15 nếu cần phân biệt hoàn tác với phát hiện dữ liệu cũ.
+Một **module** là phần code phụ trách một nhóm việc. Các hàm nó cho bên khác gọi tạo thành **API công khai**. Ranh giới quy định bên nào được dùng API nào và phần nào phải giữ riêng.
 
-### 2.3 Biết lúc nào được đi tiếp
+Lễ tân chỉ nhắc lịch còn hiệu lực, nên Nhắc cần dữ liệu từ Lịch. Phần Sửa ở Bài 41 nay gọi là Xưởng, phụ trách phiếu, kho và tiền.
 
-Trước khi sửa, ghi vào sổ một dòng cho mỗi bước gồm hành vi cần giữ, khác biệt được phép, lệnh kiểm và cách trở về trạng thái dùng được. Bảng này cũng dùng cho một ứng dụng khác. Thử thay phiếu bằng đơn nhập hàng và tồn bằng hạn mức còn lại.
+Bài 41 vẽ chiều cấp dữ liệu Lịch → Nhắc. Hình này vẽ chiều `import`, tức là từ tệp dùng sang tệp cung cấp. Nhắc → Lịch chỉ lấy kiểu `Calendar` mô tả cách đọc lịch, không lấy code thực hiện. Các tệp `api.ts` cung cấp hàm công khai. Chỉ Xưởng được dùng công thức nội bộ trong `rules.ts`.
 
-| Câu hỏi | Có thể đi tiếp | Nên dừng ở bước hiện tại |
-|---|---|---|
-| Lần này chủ định đổi kết quả nào? | Tách hàm thì không đổi, sửa lỗi thì nêu được ca và giá trị | Nhiều màn đổi số mà không giải thích được từng màn |
-| Có nhìn thấy kết quả sau khi ghi? | Đọc lại bằng một yêu cầu khác hoặc đối chiếu sổ | Chỉ dựa vào mã thành công của yêu cầu ghi |
-| Có trở về cách cũ được không? | Biết bản nào đọc được dữ liệu vừa ghi và ai xử lý phần lệch | Chỉ biết cách thay file chạy, chưa thử dữ liệu mới |
-| Luật nào cần máy kiểm mỗi lần sửa? | Cài sai một chỗ đã làm lệnh kiểm thất bại | Lệnh luôn qua dù bỏ qua API công khai |
-
-> **Suy luận.** Nếu bản trước vẫn thu sai, chuyển lại toàn bộ quầy sang bản ấy sẽ khôi phục cả lỗi cũ. Có thể tiếp tục nhận lịch trong lúc tạm giữ riêng phiếu có chênh lệch để thu ngân đối chiếu thủ công. Hãy hỏi tiệm chấp nhận cách xử lý đó trong bao lâu.
-
-## 3. Con số và một phép tính thử
-
-Từ gốc repo, đếm mọi file TypeScript bên dưới `src`, kể cả dòng trống. Tách test và script kiểm ra khỏi phép đếm để thấy riêng phần ứng dụng. Mỗi thư mục có một lệnh khởi động.
-
-```bash
-cd labs/architecture
-find capstone-crud/src -name '*.ts' -exec wc -l {} +
-find capstone-crud-dap-an/src -name '*.ts' -exec wc -l {} +
-```
-
-| Chỉ số | CRUD | Đáp án |
-|---|---|---|
-| File trong `src` | 3 | 7 |
-| Dòng trong `src` | 90 | 178 |
-| Dòng trong `src/routes.ts` | 61 | 46 |
-| Công thức tính giá | 2 | 1 |
-| Lỗi còn tái hiện trong năm ca của `LOI.md` | 5 | 0 |
-
-Phần ngoài route tăng từ 90 − 61 = 29 lên 178 − 46 = 132 dòng. Trong 103 dòng tăng thêm ấy có cả việc mở giao dịch, xử lý xung đột lịch và công bố hàm cho module khác gọi. Nói “route ngắn đi 15 dòng” mà bỏ qua 103 dòng này sẽ khiến người bảo trì đánh giá thiếu phần cần đọc.
-
-Kiểm lại bằng tồn kho. Với một phiếu duy nhất, các tổng 2, 2, 3, 1 ở bản cũ lấy khỏi kho 2 + 2 + 3 + 1 = 8 chiếc. Chỉ còn 2 trong kho và 1 trên phiếu, hụt dấu vết 7 chiếc. Bản sau lấy lần lượt 2, 0, 1, −2. Tổng lấy là 1 nên còn 9. Nếu có phiếu khác, phải cộng tất cả lượng đã giữ trước khi so với mười.
-
-> **Chưa đo.** Số dòng và năm ca trên không cho biết thời gian chờ ghi khi nhiều thợ dùng cùng lúc. Cả hai bản chạy một tiến trình, cùng dữ liệu giả trong bộ nhớ. Chưa có phép đo gián đoạn khi thay phiên bản ở tiệm thật.
-
-## 4. Thực hành
-
-Từ `labs/architecture/`, dùng Node.js từ 22.18. Tạo hai bản sao ở thư mục tạm riêng. `bai` là nơi bạn làm, `goc` giữ test và code ban đầu để so. Chỉ mở đáp án sau khi thử từng bước. Để tự chấm, ghi lại lệnh và kết quả ngay khi chạy.
-
-```bash
-LAB="$PWD"
-RUN=$(mktemp -d)
-cp -R capstone-crud "$RUN/goc"
-cp -R capstone-crud "$RUN/bai"
-cd "$RUN/bai"
-npm test
-```
-
-### 4.1 Chốt hành vi qua HTTP (Bài 6)
-
-Mở `test/http.test.ts`. Mỗi ca mở cổng trống và SQLite riêng. Đọc `ticket(t)` trước khi tính tồn vì hàm này đã tạo phiếu và cấp hai lọc. Chạy `npm start` tại bản sao, mở terminal khác và gọi thử như bên dưới. Dừng server bằng Ctrl+C sau khi thử. Chỉ dùng dữ liệu giả trên máy cá nhân, lab không có đăng nhập.
-
-```bash
-curl -s http://127.0.0.1:4141/stock
-```
-
-```text
-{"leftover":10}
-```
-
-Tồn là mười dù bạn vừa chạy test cấp lọc. Server vừa mở dùng bộ nhớ riêng. Vì thế, nếu muốn kiểm một lần thu, phải tạo phiếu, ghi số lượng, thu và đọc lại trên cùng server. Không khởi động lại giữa hai lần đọc để giả lập hoàn tác.
-
-Chọn hai test đầu làm đối chứng. Một ca giữ khả năng nhận xe khác thợ, khác giờ và đặt lại sau khi huỷ. Ca kia đòi phiếu thứ hai và kho đứng yên khi hàng không đủ hoặc số lượng âm. Tự viết thêm một phép so cho lịch đã huỷ, chẳng hạn đọc danh sách và kiểm đúng mã còn lại thay vì chỉ đếm số dòng.
-
-### 4.2 Tách nơi ra quyết định khỏi HTTP (Bài 11, 13)
-
-Trong `src/routes.ts`, tìm hai phép nhân ở GET phiếu và POST thu. Tạo `src/rules.ts`. Đưa riêng từng biểu thức vào một hàm nhận số lượng và trả số đồng, giữ nguyên hai đơn giá khác nhau. Đưa việc chuyển kiểu về số đến chỗ gọi. Hàm mới không cần biết mã HTTP, kết nối SQLite hay tên bảng.
-
-Chạy `npm test` trước khi đụng vào kỳ vọng. Nếu L4 đã hỏng, quay lại đối chiếu từng hệ số với `$RUN/goc/src/routes.ts`. Khi bảy test qua, lưu một bản bằng `cp -R "$RUN/bai" "$RUN/tach"`. Bạn có thể chạy lại bản đó khi nghi việc di chuyển làm đổi kết quả.
-
-Vẫn giữ cách viết mỗi thao tác thành một hàm xử lý tuần tự. Với một bảng giá và một loại lọc, đọc hai phép tính đặt cạnh nhau đủ để quyết định cách gộp. Không cần xây một hệ phân cấp lớp để làm bước này.
-
-### 4.3 Sửa mỗi lần một lời phàn nàn
-
-Làm từng hàng theo thứ tự dưới đây. Chỉ đổi kỳ vọng trong test mang mã của hàng ấy, chạy cả bộ và tìm đúng một test thất bại. Sau đó sửa code, chạy lại, đọc kết quả và chép bản đang qua ra thư mục cùng cấp, chẳng hạn `cp -R "$RUN/bai" "$RUN/sau-L4"`. Giữ đường đặt lịch chạy được ở mỗi mốc.
-
-| Ca | Thay kỳ vọng trước | Tự kiểm sau khi sửa |
-|---|---|---|
-| L4 | Thu và đọc lại 110.000 đồng | Báo cũng 110.000, thu nữa bị 409 |
-| L5 | Sửa sau thu trả 409 | Kho 8, phiếu 2, giá 110.000, biên nhận giữ nguyên |
-| L3 | Sau lần cấp đầu, ba lần lưu tiếp còn 8, 7, 9 | Đọc lại từng tổng, chạy ca thiếu hàng; ép câu ghi phiếu ném lỗi thì kho không đổi |
-| L1 | Xe sau cùng thợ cùng giờ nhận 409 | Danh sách chỉ có xe đầu, huỷ rồi đặt lại được |
-| L2 | Bỏ dòng lịch 1 khỏi kết quả nhắc | Lịch 2 cùng khách vẫn có tên |
-
-<details>
-<summary>Mở sau khi đã thử sửa từng ca và lưu mốc</summary>
-
-Ở bước này code của bạn vẫn nằm trong `src/routes.ts` và `src/rules.ts`; các đường dẫn module dưới đây là chỗ đáp án đặt chúng sau mục 4.4. Với L4, bỏ phép tính thu cũ và dùng chung hàm báo giá. L5 cần chặn trước câu cập nhật kho. Với L3, đưa hai hàm dưới đây vào `rules.ts`. `null` là bị chặn, còn 0 là một lần đặt tổng hợp lệ.
-
-```ts
-export function price(qty: number) {
-  return 50000 + qty * 30000;
-}
-
-export function required(oldQty: number, qty: number, paid: number | null) {
-  if (paid !== null) return null;
-  return qty - oldQty;
-}
-```
-
-Trong `src/workshop/api.ts`, `write` mở giao dịch trước khi đọc. Câu giảm tồn chỉ chạy khi còn đủ cho phần tăng. Nếu nó không đổi dòng nào, chưa có thay đổi để hoàn tác. Một ngoại lệ ở câu ghi phiếu sau đó lại cần hoàn tác. Đọc `test/transaction.test.ts` để xem cách cài một trigger, đoạn lệnh SQLite tự chạy trước khi cập nhật phiếu, buộc lần ghi này thất bại. Test đọc tồn 10 và tổng 0 rồi mới gỡ trigger và thử lại.
-
-L1 dùng một chỉ mục duy nhất có điều kiện trong `src/schedule/api.ts`. Chỉ những dòng còn hiệu lực mới tranh cùng cặp thợ và giờ.
-
-```ts
-    CREATE UNIQUE INDEX busy ON visits(mechanic, slot) WHERE active = 1;
-```
-
-Khi trùng, câu chèn bỏ qua đúng xung đột đó. Hàm `book` kiểm số dòng đã đổi trước khi trả mã lịch. Nếu chỉ lấy mã chèn gần nhất, bạn có thể đưa cho xe sau mã của xe đầu. L2 dùng cùng truy vấn lịch hiệu lực như màn lễ tân rồi chọn ba trường cần cho người gọi nhắc.
-
-</details>
-
-Một cách kiểm độc lập là mang riêng file `http.test.ts` của đáp án (bảy test HTTP) sang bản CRUD nguyên vẹn. Chạy trong bản sao thứ ba để không mất mốc của bạn.
-
-```bash
-cp -R "$RUN/goc" "$RUN/doi-chieu"
-cp "$LAB/capstone-crud-dap-an/test/http.test.ts" "$RUN/doi-chieu/test/"
-(cd "$RUN/doi-chieu" && npm test)
-```
-
-Đây là hai dòng tổng kết trên bản cũ. Lệnh này phải thất bại. Kiểm tên năm ca từ L1 đến L5 trước khi kết luận. Lỗi không mở được cổng không chứng minh bất cứ luật nào.
-
-```text
-# pass 2
-# fail 5
-```
-
-### 4.4 Dựng ranh giới có thể kiểm (Bài 28, 35)
-
-Chuyển phần đặt và huỷ lịch vào `schedule/api.ts` trước, giữ đường gọi cũ ở route. Chạy test. Chuyển cách chọn người nhận sang `reminders/api.ts`, chỉ đưa cho nó khả năng lấy lịch còn hiệu lực. Chạy lại. Cuối cùng chuyển mở phiếu, ghi số lượng, báo và thu vào `workshop/api.ts`, đặt luật thuần ở `workshop/rules.ts`. Mỗi lần chuyển, xoá đúng phần tạo bảng đã giao cho module mới để tránh tạo hai lần.
-
-Dùng hình sau để so với import của bạn. Mũi tên chỉ từ file sử dụng tới file cung cấp. Cạnh dưới bên trái chỉ dùng kiểu khi viết TypeScript. Đối tượng lịch lúc chạy do route đưa vào.
+Khi khởi động, `routes.ts` tạo API của Lịch. Khi có yêu cầu lập danh sách, nó truyền API ấy vào Nhắc. Cách truyền sẵn thứ Nhắc cần để Nhắc không phải tự tạo nó gọi là **dependency injection**.
 
 <svg viewBox="0 0 480 276" role="img" aria-labelledby="arch42-mod-t arch42-mod-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
 <title id="arch42-mod-t">Chiều phụ thuộc giữa các module</title>
-<desc id="arch42-mod-d">Route dùng ba API. Nhắc phụ thuộc kiểu của Lịch. Chỉ Xưởng sử dụng luật nội bộ.</desc>
+<desc id="arch42-mod-d">Phần nhận yêu cầu dùng ba API. Nhắc phụ thuộc kiểu của Lịch. Chỉ Xưởng sử dụng luật nội bộ.</desc>
 <defs><marker id="arch42-mod-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="currentColor"/></marker></defs>
 <g font-family="sans-serif" font-size="14" text-anchor="middle">
 <rect x="158" y="7" width="164" height="43" rx="9" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/><text x="240" y="33.5" fill="currentColor">routes.ts</text>
@@ -246,107 +139,148 @@ Dùng hình sau để so với import của bạn. Mũi tên chỉ từ file s�
 </g>
 </svg>
 
-Bản mẫu chủ động giữ kho và thu tiền trong Xưởng. Kho chỉ cấp một loại hàng cho phiếu, thu ngân chỉ ghi tiền mặt. Nếu chia kho riêng, phải quyết định bên nào mở giao dịch khi ghi phiếu lỗi. Hiện chưa có bên nào khác cần cấp hàng. Nhắc có một hàm riêng để thử ranh giới người tiêu thụ dữ liệu, chưa cần bảng riêng, tiến trình nền hay hệ thống gửi tin.
+**Tích hợp liên tục (CI)** là thường xuyên ghép thay đổi vào bản chung và tự động kiểm tra mỗi lần ghép. Ngoài test hành vi, ta kiểm cả các dòng import để phát hiện Nhắc lấy hàm của Xưởng dù chưa gọi.
 
-### 4.5 Cho máy kiểm tra như một lượt CI
+Kiểm import không cho biết module đọc bảng nào nếu câu truy vấn cơ sở dữ liệu (SQL) tự ghép tên bảng lúc chạy. Vì thế, hãy cho Nhắc đọc lịch qua API thay vì cấp quyền truy cập bảng.
 
-Một fitness function ở đây là phép kiểm khách quan cho một đặc tính kiến trúc. Chọn luật “module khác chỉ được dùng API công khai theo chiều đã định”. Trong `check-boundaries.ts` của đáp án, đọc `allowed`, cách chuẩn hoá đường dẫn và cách đối chiếu chủ bảng. Viết phép kiểm tương tự cho cách chia của bạn. Khi phát hiện sai, tiến trình phải trả mã khác không để dừng lệnh ghép.
+> **Nguồn.** Neal Ford, Rebecca Parsons và Patrick Kua mô tả cách kiểm một đặc tính kiến trúc bằng tiêu chí khách quan trong [Building Evolutionary Architectures](https://nealford.com/books/buildingevolutionaryarchitectures.html). Chiều gọi trong hình là lựa chọn riêng của tiệm.
 
-> **Nguồn.** Neal Ford, Rebecca Parsons và Patrick Kua mô tả cách đánh giá khách quan một đặc tính kiến trúc trong [Building Evolutionary Architectures](https://nealford.com/books/buildingevolutionaryarchitectures.html). Luật import và chủ bảng là lựa chọn riêng của lab.
+## 3. Con số và một phép tính thử
 
-Chạy bản sau rồi cố ý làm hỏng trên bản sao đáp án. Kiểm `pwd` trỏ đúng thư mục tạm trước khi nối thêm dòng.
+Số liệu lấy từ hai bản mẫu của tác giả. Số dòng chỉ tính mã ứng dụng TypeScript, kể cả dòng trống.
 
-```bash
-cp -R "$LAB/capstone-crud-dap-an" "$RUN/thu"
-cd "$RUN/thu"
-pwd
-npm run ci
-printf '%s\n' 'import { price } from "../workshop/rules.ts";' >> src/reminders/api.ts
-npm test
-npm run ci
-```
+| Chỉ số | Bản đầu | Bản sau |
+|---|---:|---:|
+| Số tệp ứng dụng | 3 | 7 |
+| Tổng số dòng | 90 | 178 |
+| Dòng xử lý yêu cầu | 61 | 46 |
+| Công thức tính giá | 2 | 1 |
+| Lỗi trong năm tình huống ở mục 4 | 5 | 0 |
 
-Cả tám test vẫn qua khi chạy riêng. Lệnh CI ghép kiểm ranh giới với test bằng `&&`, dừng ở bước đầu với mã 1.
+Phần xử lý yêu cầu giảm 15 dòng. Phần còn lại tăng từ 90 − 61 = 29 lên 178 − 46 = 132 dòng. Tổng cộng app dài thêm 103 − 15 = 88 dòng.
 
-```text
-src/reminders/api.ts: import nội bộ ../workshop/rules.ts
-```
+So sổ với số thật trên kệ sau khi ghi 2, 2, 3, 1. Phiếu giữ 1 nên kệ còn 9 chiếc. Bản cũ trừ 2 + 2 + 3 + 1 = 8, sổ chỉ còn 2, thiếu 9 − 2 = 7 chiếc. Bản sau trừ 2 + 0 + 1 − 2 = 1, sổ còn đúng 9.
 
-Tự tìm vì sao một import chưa hề gọi vẫn bị chặn. Nếu đổi thành đường dẫn API của Xưởng, Nhắc có được dùng nó không? Tìm câu trả lời ở cả hai điều kiện kiểm đường dẫn và chiều phụ thuộc.
+> **Chưa đo.** Hai bản dùng dữ liệu giả trong bộ nhớ. Chưa đo thời gian chờ khi nhiều thợ cùng ghi hay thời gian quầy gián đoạn khi đổi bản.
+
+## 4. Mô hình hoá từng bước
+
+**Đề bài.** Tiệm muốn ngừng thất thu trước. Thợ không được sửa phiếu đã thu. Mỗi thợ nhận tối đa một xe mỗi giờ tròn, huỷ lịch thì nhả chỗ. Một khách có thể đặt nhiều giờ. App mẫu chỉ lưu dữ liệu trong bộ nhớ, nên tắt app sẽ mất dữ liệu.
+
+| Việc | Năm lỗi của app cũ |
+|---|---|
+| Đặt chỗ | Hai xe cùng đặt được một thợ lúc 9 giờ |
+| Kho | Ghi 2, 2, 3, 1 từ kho 10 thì sổ còn 8, 6, 3, 2 |
+| Giá | Hai lọc báo 110.000 nhưng thu và lưu 100.000 đồng |
+| Nhắc | Khách hẹn 9 và 10 giờ, huỷ 9 giờ vẫn hiện cả hai |
+| Phiếu đã thu | Sửa từ 2 xuống 1 vẫn được, kho từ 8 xuống 7 |
+
+Hãy lập kế hoạch trên giấy.
+
+1. Viết hai test cho việc đang đúng và năm test ghi lại đúng kết quả sai hiện nay. Cả bảy phải qua ở bản đầu và sau khi tách hàm tính giá.
+2. Xếp thứ tự sửa, mỗi lượt một lỗi. Ghi kết quả phải đọc lại.
+3. Thử thêm rồi bỏ một mũi tên sai ở hình 2.3. Chọn một lượt cần quay lại bản trước và nêu cách xử lý phiếu đã ghi.
 
 <details>
-<summary>Đối chiếu rồi khôi phục bản sao</summary>
+<summary>Gợi ý khi cả bảy test đều qua ở bản đầu</summary>
 
-File luật nằm sau API công khai. Kể cả đi qua API, Nhắc chỉ được phụ thuộc Lịch. Việc tính giá chưa chạy nên các phép so hành vi không thấy gì khác. Script đọc mã nguồn nên thấy cạnh vừa thêm. Nó dùng biểu thức chính quy cho cách viết import và SQL tĩnh trong lab. Chuỗi ghép lúc chạy có thể lọt, còn đoạn code trong chú thích có thể bị nhận nhầm.
-
-```bash
-cp "$LAB/capstone-crud-dap-an/src/reminders/api.ts" src/reminders/
-npm run ci
-```
-
-```text
-# tests 8
-# suites 0
-# pass 8
-# fail 0
-```
+Kẻ hai cột ghi việc app đang làm và điều tiệm muốn. Mỗi lượt chỉ thay một kỳ vọng rồi kiểm cả bảy ca.
 
 </details>
 
-### 4.6 Tự chấm và bàn giao
+### Đáp án mẫu
 
-Mở lại sáu hàng ở Bài 41. Đặt cạnh mỗi hàng một bằng chứng của chính bạn. Ví dụ, hàng ranh giới được 2 nếu có cả lần qua, lần chặn và lần qua sau khôi phục. Hàng chuyển dần chỉ được 1 nếu bạn mới so hai đầu và chưa giữ bằng chứng từng lần đổi. Không lấy điểm từ lần chạy đáp án để cộng cho bản mình.
+**Hai ca giữ nguyên** là những việc vốn đúng cần kiểm lại sau mỗi lần sửa. Khác thợ hoặc khác giờ vẫn đặt được, huỷ xong đặt lại được. Khi kho còn 8, phiếu mới xin 9 hoặc nhập số âm đều bị từ chối, phiếu vẫn 0 và kho vẫn 8.
 
-Chọn một mốc để tập lùi. Quay lại `$RUN/tach`, chạy test và xác nhận L4 vẫn chốt 100.000. Bản này đọc được dữ liệu giả của chính nó, nhưng khởi động lại đã mất toàn bộ phiếu. Đánh dấu rõ phần chưa chứng minh trên dữ liệu bền. Đưa cho chủ tiệm bảng năm lỗi, ca đối chứng và danh sách việc còn phải kiểm bằng tay trước khi trả lời có thể bỏ máy tính tay hay chưa.
+**Thứ tự sửa.** Sửa giá trước để ngừng thất thu, rồi chặn sửa phiếu đã thu để giữ số vừa chốt. Lúc này chỉ phiếu còn mở mới được thay đổi số lọc, nên ta sửa phép trừ kho trên các phiếu ấy. Cuối cùng, chặn đặt trùng trước khi sửa Nhắc vì danh sách gọi dựa vào những lịch đã nhận.
+
+| Lượt | Kết quả phải đọc lại |
+|---:|---|
+| 1. Giá | Báo, thu và biên nhận cùng 110.000 đồng, thu lại bị từ chối |
+| 2. Phiếu đã thu | Từ chối sửa, phiếu vẫn 2, kho 8, biên nhận 110.000 đồng |
+| 3. Kho | Phiếu lần lượt ghi 2, 2, 3, 1 và kho còn 8, 8, 7, 9 |
+| 4. Đặt chỗ | Chỉ xe đầu có lịch. Huỷ lịch đó rồi đặt được xe sau |
+| 5. Nhắc | Danh sách chỉ còn đúng mã lịch 10 giờ |
+
+Lượt 4 dùng **chỉ mục duy nhất có điều kiện** (partial unique index). Cơ sở dữ liệu chỉ cấm trùng cặp thợ và giờ trên các lịch còn hiệu lực, nên lịch huỷ không chiếm chỗ.
+
+**Đổi một chi tiết ở lượt 3.** Trong test thứ tám, cố ý làm bước ghi phiếu thất bại sau khi trừ 2 lọc. Đọc ngay phải thấy kho 10, phiếu 0 như ban đầu. Thử lại thành công mới được thấy kho 8, phiếu 2.
+
+**Kiểm ranh giới.** Sau khi chia module, thử ranh giới bằng ba lượt sau.
+
+| Lượt | Thay đổi | Test hành vi | Kiểm ranh giới |
+|---|---|---|---|
+| 1 | Nhắc chỉ dùng Lịch | 8 ca đạt | Đạt |
+| 2 | Nhắc lấy hàm giá nội bộ của Xưởng nhưng chưa gọi | 8 ca vẫn đạt | Chặn vì Nhắc chỉ được dùng Lịch và hàm giá là nội bộ của Xưởng |
+| 3 | Bỏ dòng vừa thêm | 8 ca đạt | Đạt lại |
+
+**Quay từ bản sửa kho (lượt 3) về bản chặn sửa phiếu đã thu (lượt 2).** Giả sử bản sửa kho thỉnh thoảng cộng hai lần khi trả lọc. Khởi động lại sẽ xoá dữ liệu trong bộ nhớ. Trước khi dừng app, quầy tạm ngừng ghi và chép lịch, số tồn cùng toàn bộ phiếu ra sổ riêng.
+
+Trước khi đổi bản, thu ngân chốt danh sách phiếu đã thu bằng bản 3, đối chiếu từng mã và số tiền với biên nhận rồi giữ riêng phiếu lệch. Thủ kho kiểm đếm để sửa số tồn bị cộng thừa. Chỉ quay về bản 2 khi đã kiểm tra có thể phục hồi dữ liệu từ sổ. Nếu chưa làm được, quầy tiếp tục dùng sổ giấy. Dù dùng cách nào, quầy không thu lại phiếu đã trả tiền và thủ kho vẫn ghi tay vì bản 2 còn lỗi kho.
+
+### Tự chấm theo thang 12 điểm
+
+Bốn hàng đầu kế thừa Bài 41. Hàng nào thiếu bằng chứng được 0 điểm.
+
+| Tiêu chí | 1 điểm | 2 điểm |
+|---|---|---|
+| Kịch bản | Có số cần kiểm | Phủ năm lỗi, đổi sang thợ trống để thấy cả hai xe được nhận |
+| Luồng công việc | Chỉ có lần cấp đủ | Có cả nhánh từ chối |
+| Sơ đồ | Chỉ vẽ các phần | Có chiều cấp dữ liệu và hai mức sơ đồ C4 (ai dùng app, chương trình và kho dữ liệu) |
+| Quyết định | Nêu một phương án khác | Hai quyết định có lý do loại phương án khác, cái giá và lúc xét lại |
+| Chuyển dần | Chỉ so hai đầu | Có kết quả từng lượt, lần đọc lại và cách lùi |
+| Ranh giới | Chỉ có ví dụ đúng | Chỉ ra lần đạt, lần bị chặn và lần đạt lại |
+
+Điểm trên giấy đánh giá kế hoạch. Dù đủ 12 điểm, vẫn phải đối chiếu biên nhận cũ và kiểm kho thực tế trước khi bàn giao quầy.
 
 ## 5. Khi nào không dùng
 
-Nếu chỉ đổi một nhãn và không đổi yêu cầu HTTP, so màn hình và chạy test sẵn có là đủ. Tạo thêm module vì nhãn thuộc về một phòng ban sẽ làm tăng số file mà không bảo vệ thêm luật nào.
+**Chỉ đổi chữ trên nút.** Nếu dữ liệu gửi đi vẫn như cũ, so màn hình và dùng test sẵn có. Tách module không giúp bắt lỗi chính tả.
 
-Nếu tiệm sắp bỏ hẳn danh sách gọi tay và không có bên khác dùng nó, sửa truy vấn rồi giữ một test huỷ lịch. Một quy tắc phụ thuộc riêng cho phần sắp xoá sẽ buộc bạn duy trì cả script lẫn API đến ngày bỏ.
+**Sắp bỏ danh sách gọi tay.** Nếu chỉ màn lễ tân dùng danh sách, sửa cách chọn lịch và giữ test huỷ hẹn. API riêng sẽ sớm bị bỏ.
 
-Nếu truy vấn được sinh từ nhiều đoạn lúc chạy, đừng dùng kết quả quét chữ để cam kết quyền truy cập bảng. Kiểm bằng một ca tích hợp qua kết nối giới hạn quyền khi hệ quản trị hỗ trợ, hoặc chỉ cho module nhận đúng hàm đọc cần thiết như Nhắc. Khi đó phạm vi cam kết trùng với thứ bạn kiểm được.
-
-Ngay cả khi đi từng bước, dữ liệu cũ vẫn tốn công. Hai lịch trùng có thể khiến việc tạo chỉ mục thất bại. Cần xác nhận lại với cả hai khách trước khi huỷ một lượt. Kho hụt cần kiểm đếm thật, biên nhận thiếu tiền cần đối chiếu riêng. Chạy lại công thức mới trên lịch sử không cho biết khách đã trả bao nhiêu.
+**App chưa lưu được qua lần khởi động lại.** Hãy tập chuyển trên dữ liệu giả trước. Quay về bản cũ có thể làm mất cả sổ thật.
 
 ## 6. Tự kiểm
 
-**1. Vì sao bảy test HTTP xanh ở cả hai bản chưa nói được lỗi nào đã sửa?**
+**1. Vì sao bảy test đều qua ở hai đầu mà vẫn chưa biết lỗi nào đã sửa?**
 
 <details>
 <summary>Đáp án</summary>
 
-Năm kỳ vọng đã đổi. Mang cùng bộ test cuối chạy trên bản đầu mới thấy đúng năm ca bị bắt, rồi kiểm từng mốc để biết lần sửa nào làm chúng qua.
+Năm kỳ vọng đã đổi. Với bảy kỳ vọng cuối, bản đầu phải trượt đúng năm ca và vẫn qua hai ca giữ nguyên.
 
 </details>
 
-**2. Vì sao trả 409 sau khi trừ tồn vẫn có thể làm sai kho?**
+**2. Vì sao phải đọc tồn trước khi thử lại lần ghi lỗi?**
 
 <details>
 <summary>Đáp án</summary>
 
-Mã HTTP không hoàn tác SQL. Chặn phiếu đã thu trước khi ghi và kiểm riêng lỗi ở câu ghi thứ hai bằng cách đọc cả kho lẫn phiếu.
+Lần sau thành công chỉ cho biết phiếu đã nhận hai lọc. Nếu lần đầu đã trừ kho mà không hoàn tác, kho sẽ còn 6 thay vì 8.
 
 </details>
 
-**3. Vì sao cần thử phá script ngay cả khi mọi import hiện tại đều đúng?**
+**3. Vì sao đổi sang gọi API công khai của Xưởng vẫn sai với Nhắc?**
 
 <details>
 <summary>Đáp án</summary>
 
-Một script bỏ qua cả thư mục cũng trả thành công. Cài một cạnh sai đã biết rồi xem tên file và mã thoát mới chứng minh nó nhìn thấy trường hợp cần chặn.
+Luật quy định cả ai được gọi lẫn hàm nào được gọi. Nhắc chỉ cần lịch còn hiệu lực, nên không được phụ thuộc Xưởng.
 
 </details>
 
-**Ôn lại — Bài 36. Nếu so song song hai cách tính khi thu, bên nào được ghi tiền?**
+**Ôn lại — Bài 36. Khi so hai cách tính trên cùng một phiếu, bên nào được ghi tiền?**
 
 <details>
 <summary>Đáp án</summary>
 
-Chỉ bên đang được giao quyền ghi. Bên kia nhận cùng dữ kiện và trả số để so. Chuyển quyền sau khi giải thích được lệch và biết cách xử lý phiếu đã ghi nếu phải lùi.
+Chỉ bên được giao quyền thu. Bên kia nhận cùng dữ kiện và trả số để so, vì cho cả hai cùng ghi có thể khiến một phiếu bị thu hai lần.
 
 </details>
 
 ## 7. Đi sâu
 
-Nếu muốn thử bài toán này ở quy mô khác, đọc [[sd-27-hotel-reservation]] khi một lượt giữ chỗ kéo dài nhiều giờ. Chuyển sang [[dst-19-migrations-online-schema]] khi cần thêm ràng buộc trên bảng có dữ liệu mà quầy vẫn ghi. Khi thay tiền mặt bằng cổng thu có thể mất phản hồi, đọc [[ds-21-idempotency]] rồi viết lại ca thử thu lần thứ hai.
+- [[sd-27-hotel-reservation]] — Khi một lượt đặt kéo dài nhiều giờ, phải kiểm cả khoảng thời gian bị chiếm.
+- [[dst-19-migrations-online-schema]] — Xem cách đổi cấu trúc bảng khi quầy vẫn nhận lịch mới.
+- [[ds-21-idempotency]] — Xem cách xử lý lần thử lại khi bên thu tiền chưa trả lời.

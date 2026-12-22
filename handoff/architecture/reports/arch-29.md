@@ -1,63 +1,46 @@
-# Bài 29 — Khi nào tách service
+# Báo cáo bài 29
 
-## Đề nghị cho OPENINGS.md
-
-| 29 | Đề nghị của giám đốc sau họp sự cố | Tách cả ba module trong quý tới để kho ngừng ghi đơn mà bên thu vẫn hoàn thành |
+Phần chữ có 12159 ký tự sau khi bỏ SVG. Đã xem từng hình PNG nền trắng bằng rsvg-convert, chữ và mũi tên hiển thị đầy đủ.
 
 ## Gate
 
-Đã chạy gate-arch.py, check-visuals.py, check-emoji.py và git diff --check theo brief. File mới chưa được Git theo dõi nên đã quét riêng khoảng trắng cuối dòng. mr-pattern-scan không xét TypeScript trong labs (0 file khớp). Đã chạy check-svg.mjs trên bản sao chỉ chứa hai bài, render nền trắng bằng rsvg-convert và xem PNG của cả hai hình.
-
 ```text
-arch-29-khi-nao-tach-service.md: 16176 ký tự, 2 svg, 3 nhãn -> PASS
+python3 handoff/architecture/gate-arch.py lessons/architecture/arch-29-*.md (exit 0)
+arch-29-khi-nao-tach-service.md: 12159 ký tự, 2 svg -> PASS
+python3 handoff/architecture/tools/check-visuals.py lessons/architecture/arch-29-*.md (exit 0)
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 0, icon dùng 0
+python3 handoff/aws-hub/check-emoji.py lessons/architecture/arch-29-*.md (exit 0)
 OK: 1 file sạch emoji
-diff=0
-✓ 4 inline SVG đều render OK và có <title>.
+git diff --check (exit 0)
+
 ```
 
-## Lab Node 22.23.4
+## Thuật ngữ
 
-npm test tại s4-modular trả # pass 29, # fail 0. Lab chạy npm test, rồi trên bản sao tạm chạy node --no-warnings split.ts --break và khôi phục bằng npm test. Trích stdout và stderr, bỏ cảnh báo SQLite và phần cuối stack trace. test, broken, restored là mã thoát ghi bằng echo.
+Tính từ dòng tiêu đề, kể cả các dòng SVG.
 
-```text
-> test
-> node score.ts && node network.ts && node split.ts
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| Service | 1 | 23–31 |
+| Gói đăng ký, kỳ | 7 | 7 |
+| Lịch | 9 | 9 |
+| Phát hành | 23 | 23 |
+| API | 30 | 30 |
+| Gọi đồng bộ | 31 | 31–33 |
+| Module | 35 | 37–45 |
+| Phát hành độc lập | 57 | 57 |
+| Mở rộng riêng | 63 | 63 |
+| Cô lập lỗi | 64 | 64 |
+| Quay lui | 65 | 65 |
+| Người trực (on-call), mã yêu cầu, nhật ký (log) | 68 | 68 |
+| Định luật Conway | 74 | 74 |
+| Inverse Conway | 76 | 76 |
+| Cột trạng thái status | 82 | 82 |
+| Distributed monolith | 99 | 97–99 |
+| ms | 105 | 105 |
+| Giao dịch, outbox | 137 | 137 |
+| Tính luỹ đẳng (idempotency) | 153 | 153 |
 
-module in out waitIn waitOut shared changes score
-subscriptions 0 2 0 2 0 2 -8
-billing 1 0 1 0 0 1 -5
-delivery 1 0 1 0 0 8 1
-0 ms 0 0.000 error% 0.0000 0.0000
-1 ms 8 8.002 error% 1.0000 0.9950
-2 ms 16 16.002 error% 1.9900 2.0072
-3 ms 24 24.005 error% 2.9701 2.9704
-local 1
-worker 0 ok rows 2
-test=0
-broken=1
-local 1
-worker 1 table deliveries has no column named status rows 1
-node:internal/modules/run_main:123
-    triggerUncaughtException(
-    ^
+## Sau phản biện
 
-AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-
-1 !== 0
-
-restored=0
-```
-
-## Mệnh đề và nguồn
-
-Mệnh đề | Trích nguyên văn tiếng Anh | URL
----|---|---
-Conway phản ánh giao tiếp | a copy of the organization's communication | https://martinfowler.com/bliki/ConwaysLaw.html
-Inverse Conway | Change the communication patterns of the designers to encourage the desired software architecture. | https://martinfowler.com/bliki/ConwaysLaw.html
-Chi phí vận hành | You need a mature operations team to manage lots of services, which are being redeployed regularly. | https://martinfowler.com/articles/microservice-trade-offs.html
-Độ trễ | add up to some horrible latency characteristics. | https://martinfowler.com/articles/microservice-trade-offs.html
-
-## Giới hạn và chỗ chưa chắc
-
-Điểm là suy luận theo trọng số tự chọn, chỉ đo cạnh import, chỗ chờ và bảng SQL tĩnh trên s4. Tần suất đổi, nhóm trực và nhu cầu cô lập là giả định. Mô phỏng dùng xác suất độc lập, không đo mạng. split.ts chạy tiến trình con thật và dùng chung file SQLite, không triển khai service HTTP. Kết luận distributed monolith dựa trên phép đổi cột, phiên bản cũ lỗi và bên gọi chờ đồng bộ.
+Đã phân biệt việc thu tiếp với việc mở đúng một đơn, nêu giả định không mất phản hồi và cách chống trùng. Đã thống nhất tên trong chữ và hình, giải thích quyền đổi cột, hai lần bàn giao, cách tổ chức nhóm và chi phí vận hành. Bảng điểm dùng nhóm trực có sẵn và chi phí mỗi lượt chờ. Lược phân bố thời gian và phép tính lỗi lượt thứ ba để tập trung vào hai lượt của ví dụ.
