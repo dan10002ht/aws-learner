@@ -1,54 +1,57 @@
 # Bài 37 — Tách database
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Bảng `deliveries` phải sang database của Delivery trong khi cửa hàng vẫn bán cà phê. Lần chuyển thử đầu tiên làm mất ba đơn trên danh sách đóng hàng. Cả ba khách đã bị trừ tiền, còn người chạy lệnh chép nhớ rất rõ màn hình báo đã gửi đủ hai đơn có trong bảng lúc ấy. Bật lại đường đọc cũ thì cả năm đơn đều hiện ra. Lần sau, trước khi giao danh sách cho kho, bạn sẽ kiểm điều gì để biết có thể đổi đường đọc?
+### 1.1 Bảng đơn phải sang database của kho
 
-## ⏸ Dừng lại — đoán trước
+Tiệm cà phê bán gói đăng ký gồm sáu lần giao, mỗi lần gọi là một **kỳ**. Đến hạn, tiệm thu tiền của kỳ đó, và tiệm giữ một luật:
 
-Bạn chỉ được chọn một điều kiện để chặn lần chuyển tiếp theo. Điều kiện nào bắt được cả trường hợp hai nơi bỏ sót cùng một đơn?
+> Mỗi kỳ thu tiền thành công phải có đúng một đơn giao hàng.
 
-- A. Lệnh chép kết thúc thành công và Delivery trả lời được.
-- B. Hai bảng có cùng số dòng và cùng mã đơn lớn nhất.
-- C. Với từng gói và kỳ đã thu, mỗi bên có đúng một đơn, trạng thái khớp nhau, không bên nào có đơn ngoài tập ấy.
+**Phần quản lý gói** thu tiền và ghi kỳ đã trả tiền vào bảng kỳ của nó. Các kỳ đang ở trạng thái đã trả tiền trong bảng kỳ gọi là **danh sách kỳ đã trả tiền**. Sau đó nó nhờ **kho** mở đơn. Đơn nằm trong **bảng đơn**, nơi nhân viên kho lấy **danh sách đóng hàng** mỗi sáng. Hiện bảng đơn vẫn nằm chung database với bảng gói và bảng kỳ.
 
-## 2. Cơ chế
+Kho đã chạy thành chương trình riêng (Bài 29), và nhóm muốn kho giữ dữ liệu của mình trong database riêng (Bài 30). Việc tiếp theo là chuyển bảng đơn sang đó trong khi tiệm vẫn bán hằng ngày. Trong bài, **bảng cũ** là bảng đơn trong database chung, **bảng mới** là bảng đơn trong database riêng của kho.
 
-### 2.1 Ai còn ghi sau khi bạn chép xong?
+### 1.2 Lần chuyển thử đầu tiên mất ba đơn
 
-Chọn C. Trong cửa hàng này, một kỳ thu thành công phải sinh đúng một đơn. Nếu tiến trình chết ngay sau khi lưu kỳ đã thu, cả hai bảng đơn đều có thể thiếu cùng một dòng. So hai bảng với nhau sẽ cho kết quả khớp. Bằng chứng về nghĩa vụ giao hàng nằm trong `cycles`, ở trạng thái `paid`.
+1. Bảng cũ có 2 đơn, của gói A và B. Lệnh chép đọc cả 2 rồi ghi sang bảng mới, báo "đã chép 2".
+2. Nhóm sửa app: từ giờ mỗi đơn mới được ghi vào bảng cũ, rồi gửi sang kho để ghi vào bảng mới.
+3. Kho tắt vài phút để sửa lỗi. Đúng lúc đó gói C, D, E trả tiền kỳ 1. Ba đơn được ghi vào bảng cũ, nhưng gửi sang kho đều lỗi. Kỳ của cả ba vẫn được lưu là đã trả tiền.
+4. Kho chạy lại. Nhóm đổi danh sách đóng hàng sang đọc bảng mới. Danh sách có 2 đơn.
 
-**Chỉ chuyển đường đọc khi đã đối soát từng đơn với nghĩa vụ giao hàng và biết cách bắt kịp những lần ghi phát sinh từ lúc bắt đầu chép.**
+Ba khách đã trả tiền mà không có tên trên danh sách đóng hàng. Bật lại đường đọc bảng cũ thì cả 5 đơn hiện ra. Lần sau, trước khi đổi danh sách sang bảng mới, phải kiểm điều gì?
 
-Đối soát là dựng lại cái đáng lẽ phải có từ một căn cứ độc lập, rồi tìm từng chỗ dữ liệu thực tế khác căn cứ ấy. Trước khi mở công cụ chuyển, hỏi người ở kho xem cái gì được tính là một đơn. Nếu một kỳ được tách làm hai kiện gửi riêng, cặp mã gói và số kỳ có thể nhận diện được yêu cầu giao, nhưng không nhận diện được từng kiện. Đặt ràng buộc duy nhất lên cặp đó ở bảng kiện sẽ làm rơi kiện thứ hai một cách rất đều đặn.
+### 1.3 Expand/contract là gì
 
-Ở s4, mở `src/delivery/api.ts`. Cột `id INTEGER PRIMARY KEY` do SQLite cấp khi thêm đơn. Hai file SQLite có thể cấp cùng số 3 cho hai đơn khác nhau. Trong s5, người gọi biết mã gói và số kỳ từ trước khi giao, nên dùng cặp ấy để nhận ra cùng một yêu cầu qua hai nơi. Trước khi áp dụng cách này ở hệ khác, tìm cả khoá ngoại, đường dẫn tra cứu trong thư cũ và mã đã in trên nhãn. Nếu ai đó dùng số 3 để tra lại, cần giữ mã đó hoặc lưu bảng ánh xạ cho họ.
+**Expand/contract là cách đổi nơi lưu dữ liệu mà không dừng app, bằng ba pha: mở rộng (thêm nơi mới, cho nó nhận dữ liệu mới và chép dữ liệu cũ sang, trong khi nơi cũ vẫn phục vụ), chuyển (đưa người đọc sang nơi mới), rồi thu gọn (bỏ nơi cũ khi không còn ai cần nó).**
 
-Cách chuyển có tên expand/contract. Mở rộng (expand) bằng cách thêm nơi mới trong khi nơi cũ còn phục vụ. Di chuyển (migrate) cả dữ liệu lẫn người dùng dữ liệu sang nơi mới. Thu gọn (contract) khi đã bỏ được phụ thuộc vào nơi cũ. Chạy xong câu tạo bảng chỉ làm được một phần của bước đầu.
+Hình dung tiệm đổi sang sổ ghi đơn mới mà vẫn bán. Đơn mới được ghi vào cả hai quyển, trang cũ được chép dần sang. Khi hai quyển khớp, nhân viên mới tra sổ mới, và sổ cũ được giữ thêm một thời gian phòng khi phải quay lại.
 
-> **Nguồn.** Danilo Sato mô tả ba pha trong [Parallel Change](https://martinfowler.com/bliki/ParallelChange.html) cho thay đổi giao diện làm hỏng bên dùng cũ. Ở đây ta áp dụng cách chia ấy cho nơi lưu đơn. Việc kiểm theo kỳ đã thu đến từ luật của cửa hàng.
+Với bảng đơn, pha mở rộng gồm hai việc. Việc đầu là **ghi kép**: mỗi khi có đơn mới, phần quản lý gói ghi vào bảng cũ, rồi gửi sang kho để kho ghi vào bảng mới, như bước 2 ở mục 1.2. Việc sau là chép các đơn cũ sang bảng mới. Pha chuyển là đổi danh sách đóng hàng sang đọc bảng mới, gọi tắt là **đổi đọc**.
 
-Trên hình, mỗi dải ngang phủ những nơi nhận đơn phát sinh ở pha đó. Theo chấm tròn để thấy kho lấy danh sách ở đâu. Lượt chép lịch sử không tính là một đường ghi đơn phát sinh. Pha "ghi kép" là lúc ứng dụng ghi cùng một đơn vào cả hai nơi.
+Chuyển sang pha sau cần một bước kiểm gọi là **đối chiếu**: dựng danh sách những đơn đáng lẽ phải có từ một nguồn khác, rồi so từng dòng với từng bảng để tìm đơn thiếu, đơn thừa và đơn sai trạng thái. Với luật ở mục 1.1, nguồn đó là danh sách kỳ đã trả tiền: mỗi kỳ trong đó phải có đúng một đơn.
+
+Trong hình, dải ngang phủ những bảng nhận đơn mới ở mỗi pha, chấm tròn là nơi danh sách đóng hàng đọc.
 
 <step-flow>
 <svg viewBox="0 0 460 196" role="img" aria-labelledby="arch37-move-t arch37-move-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
-<title id="arch37-move-t">Ghi và đọc trong bốn pha</title>
-<desc id="arch37-move-d">Dải dài là nơi còn nhận đơn mới. Chấm tròn là nguồn đọc của kho.</desc>
+<title id="arch37-move-t">Ghi và đọc trước và trong ba pha</title>
+<desc id="arch37-move-d">Dải ngang là những bảng nhận đơn mới. Chấm tròn là nơi danh sách đóng hàng đọc.</desc>
 <g fill="currentColor" font-family="sans-serif" font-size="14" text-anchor="middle">
-<text x="60" y="26">Pha</text><text x="194" y="26">Bảng cũ</text><text x="360" y="26">Delivery</text>
+<text x="60" y="26">Pha</text><text x="194" y="26">Bảng cũ</text><text x="360" y="26">Bảng mới</text>
 <path d="M194 40V181 M360 40V181" stroke="currentColor" stroke-dasharray="3 5"/>
 <g data-step="1">
-<text x="60" y="61">Chép</text>
+<text x="60" y="61">Trước</text>
 <rect x="121" y="42" width="146" height="28" rx="8" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
 <circle cx="194" cy="56" r="6"/>
 </g>
 <g data-step="2">
-<text x="60" y="97">Ghi kép</text>
+<text x="60" y="97">Mở rộng</text>
 <rect x="121" y="78" width="312" height="28" rx="8" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
 <circle cx="194" cy="92" r="6"/>
 </g>
 <g data-step="3">
-<text x="60" y="133">Đổi đọc</text>
+<text x="60" y="133">Chuyển</text>
 <rect x="121" y="114" width="312" height="28" rx="8" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
 <circle cx="360" cy="128" r="6"/>
 </g>
@@ -59,71 +62,75 @@ Trên hình, mỗi dải ngang phủ những nơi nhận đơn phát sinh ở ph
 </g>
 </g>
 </svg>
-<step-note data-step="1">Chép lịch sử vẫn để nơi cũ nhận đơn phát sinh.</step-note>
-<step-note data-step="2">Mở rộng vùng ghi để nuôi bản mới trong lúc kho vẫn tra bản cũ.</step-note>
-<step-note data-step="3">Đổi nguồn đọc sau khi khớp, giữ đường lùi nhờ tiếp tục ghi cũ.</step-note>
-<step-note data-step="4">Từ đây đơn phát sinh chỉ có ở Delivery nên quay về cần chép ngược.</step-note>
+<step-note data-step="1">Chỉ bảng cũ nhận đơn mới, danh sách đóng hàng đọc bảng cũ.</step-note>
+<step-note data-step="2">Mở rộng: ghi kép đưa đơn mới vào cả hai bảng, đơn cũ được chép sang, danh sách vẫn đọc bảng cũ.</step-note>
+<step-note data-step="3">Chuyển: đổi đọc sang bảng mới sau khi đối chiếu khớp, vẫn ghi kép để còn đường quay về.</step-note>
+<step-note data-step="4">Thu gọn: đơn mới chỉ còn ở bảng mới, quay về phải chép ngược.</step-note>
 </step-flow>
 
-Có một khoảng hở ngay trên hình. Lệnh chép đọc xong hai dòng đầu. Đơn thứ ba tới trước khi bật ghi kép. Đơn thứ ba chỉ có mặt ở bảng cũ. Kể cả từ giây đó trở đi mọi lần ghi kép đều thành công, đơn thứ ba vẫn thiếu. Trong lab, ta có thể đọc lại toàn bộ bảng cũ sau khi bật ghi kép và gửi lại. Phần sau sẽ giải thích vì sao hai dòng đầu không nhân đôi.
+> **Nguồn.** Danilo Sato mô tả ba pha expand, migrate, contract trong [Parallel Change](https://martinfowler.com/bliki/ParallelChange.html), cho thay đổi giao diện làm hỏng bên dùng cũ. Bài này áp cách chia đó cho nơi lưu đơn.
 
-Một lựa chọn khác là bắt đầu lưu các thay đổi trước khi lấy bản chụp dữ liệu. Phải biết thay đổi nào đã nằm trong bản chụp để phát lại phần còn lại. Chẳng hạn, nếu đơn vừa chuyển từ đang chuẩn bị sang đã gửi, bản chụp cũ đến muộn không được phép đưa đơn về đang chuẩn bị. Chỉ so mã đơn lớn nhất bỏ lọt mọi sửa đổi trên mã nhỏ hơn.
+### 1.4 Đối chiếu khác so hai bảng thế nào
 
-### 2.2 Một lời gọi thất bại để lại mấy bản ghi?
+| So hai bảng với nhau | Đối chiếu với kỳ đã trả tiền |
+|---|---|
+| Đếm số dòng, so mã đơn lớn nhất. | Với từng kỳ đã trả tiền, tìm đơn của nó ở mỗi bảng. |
+| Hai bảng cùng thiếu một đơn thì vẫn khớp nhau. | Thấy ngay kỳ nào thiếu đơn ở cả hai bảng. |
 
-Đọc `s5-extracted/src/delivery/api.ts` theo thứ tự thực thi. Khi `mode` là `dual` hoặc `read-new`, cả hai điều kiện đều đúng. Câu ghi vào bảng cũ kết thúc rồi bên gọi mới gửi HTTP tới Delivery.
+Hai bảng cùng thiếu một đơn khi phần quản lý gói lưu kỳ đã trả tiền rồi dừng đột ngột trước khi ghi đơn. So hai bảng với nhau thì thấy khớp, chỉ danh sách kỳ đã trả tiền còn giữ dấu khách này.
 
-```ts
-    if (mode !== "new") {
-      db.prepare("INSERT INTO deliveries (subscription_id, cycle_number, status) VALUES (?, ?, 'preparing')")
-        .run(id, number);
-    }
-    if (mode !== "old") await send({ subscription_id: id, cycle_number: number, status: "preparing" });
-```
+### 1.5 Câu hỏi của bài này
 
-Kỳ đã được lưu trước khi vào đoạn này. Nếu đĩa cũ từ chối ghi thì hàm dừng ngay, bên mới chưa nhận gì. Nếu đĩa cũ ghi được nhưng Delivery đang tắt thì chỉ bên cũ có đơn. Đảo thứ tự hai lệnh làm đổi phía thiếu. Một transaction mở trên kết nối SQLite của Subscriptions không thể hoàn tác lần ghi mà tiến trình Delivery đã chốt trên file riêng.
+Thứ tự chép và bật ghi kép thế nào để không đơn nào lọt giữa hai bước? Một lần ghi kép thất bại để lại dữ liệu ra sao, và bù thế nào mà không tạo đơn thứ hai? Lúc nào được đổi danh sách đóng hàng sang bảng mới, và lúc nào mới được bỏ bảng cũ?
 
-#### ⏸ Dừng lại — đoán trước
+## 2. Ý chính
 
-Hết 200 ms, bên gọi chưa nhận được câu trả lời. Lúc ấy ở Delivery có bao nhiêu đơn cho kỳ này, giả sử ban đầu chưa có?
+**Chỉ đổi nơi đọc khi đã đối chiếu từng đơn với danh sách kỳ đã trả tiền, và chỉ bỏ nơi ghi cũ sau khi đã đọc nơi mới qua một khoảng thời gian đã hẹn mà không cần quay về.** Đổi đọc và bỏ ghi cũ là hai bước riêng, mỗi bước có phép kiểm riêng.
 
-- A. Chắc chắn chưa có vì bên gọi đã hết thời gian chờ.
-- B. Có thể chưa có, cũng có thể đã có một đơn.
-- C. Chắc chắn có một đơn vì bảng cũ đã ghi thành công.
+### 2.1 Khoảng hở giữa chép và ghi kép
 
-Chọn B. Có thể yêu cầu đầu còn đợi xử lý. Cũng có thể Delivery đã ghi và kết nối đứt trước khi bên gọi nhận được phản hồi. Thời gian chờ chỉ giới hạn việc đợi của bên gọi. Hãy thử hình dung nhân viên in nhãn ngay sau khi ghi. Khách sẽ nhận hai túi nếu mỗi lần thử lại sinh ra một đơn mới.
+Ở mục 1.2, nhóm chép trước rồi mới bật ghi kép. Giả sử đơn của gói G tới đúng lúc lệnh chép đã đọc xong bảng cũ nhưng app chưa bật ghi kép. Đơn G chỉ nằm ở bảng cũ. Từ giây sau, mọi lần ghi kép đều thành công, nhưng G vẫn thiếu ở bảng mới mãi mãi.
 
-s5 gửi cùng khoá `idempotency-key` cho cả hai lần thử. Khoá này cho bên nhận biết hai lần gọi cùng muốn thực hiện một việc. Delivery kiểm khoá khớp với nội dung rồi dựa vào `UNIQUE(subscription_id, cycle_number)` trong `src/delivery/store.ts`. Nếu cặp ấy đã có, `ON CONFLICT(subscription_id, cycle_number) DO NOTHING` bỏ qua lần thêm. Hai yêu cầu đến gần nhau cũng phải qua cùng một ràng buộc. Đọc trước để kiểm tra rồi mới ghi mà không có ràng buộc sẽ để cả hai cùng thấy chỗ trống.
+Cách bịt khoảng hở là đảo thứ tự: bật ghi kép trước, rồi mới chép. Lệnh chép có thể gặp lại đơn đã được ghi kép, nên bảng mới phải nhận ra "đơn này có rồi" và bỏ qua. Muốn vậy cần một khoá nhận diện giống nhau ở hai bảng. Mã đơn tự tăng không dùng được, vì hai database cấp số độc lập và có thể cùng cấp số 3 cho hai đơn khác nhau. Cặp (mã gói, số kỳ) thì dùng được, vì phần quản lý gói biết cặp này trước khi nhờ mở đơn. Từ đây gọi cặp này là **khoá đơn**.
 
-Cách đó đủ cho lệnh tạo đơn trong lab. Gửi lại với trạng thái khác cũng bị bỏ qua, vì thế lệnh chép không sửa được trạng thái sai. Nếu hệ thống có thao tác in nhãn, việc giữ một dòng trong SQLite cũng chưa chứng minh máy in chỉ chạy một lần. Cần lần theo tác dụng tới nơi cuối cùng trước khi hứa với kho.
+### 2.2 Một lần ghi kép thất bại để lại mấy bản
 
-> **Nguồn.** [AWS Prescriptive Guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) phân tích lỗi khi một lần ghi database đi cùng một thông báo sang hệ khác. Hai thao tác có thể thành công riêng rẽ. Trong s5 thao tác thứ hai là HTTP, và lab không có hàng đợi bền.
+Ghi kép là hai lần ghi vào hai database, không có **transaction** (giao dịch: ghi tất cả hoặc không ghi gì) nào bao được cả hai. Phần quản lý gói ghi bảng cũ trước, rồi gửi sang kho. Mỗi cách hỏng để lại một kết quả:
 
-### 2.3 Đường nào đưa dữ liệu mới sang kịp?
-
-Bắt đầu từ việc dữ liệu có thể thay đổi thế nào. Chép theo lô là đọc một nhóm dòng rồi ghi sang đích. Với bảng chỉ thêm như lab, quét lại và bỏ qua khoá đã có đủ để bắt phần thêm muộn. Nếu cho phép xoá, một dòng biến mất không tự để lại thông báo cho lần chép sau. Phải tìm cả dòng thừa bên đích.
-
-Khi đã có luồng sự kiện nghiệp vụ được lưu bền, có thể cho Delivery nhận tin về từng kỳ đã thu. Cần kiểm tra có đọc lại được từ trước thời điểm chụp hay không. Sự kiện nội bộ của Bài 26 chạy xong trong tiến trình nên không cung cấp lịch sử đó. Một lựa chọn khác là CDC (change data capture), lấy các thay đổi từ nguồn, chẳng hạn nhật ký giao dịch, để chuyển tiếp. CDC thấy cả lần sửa bằng SQL ngoài ứng dụng, nhưng bên nhận phải hiểu một lần sửa dòng có nghĩa gì. Bài dst-19 đi sâu về chuyển lược đồ, msg-11 về CDC.
-
-Khi xem một codebase khác, hãy tìm bằng chứng cho ba câu hỏi sau trước khi nhận thêm một đường đồng bộ chạy liên tục.
-
-| Câu hỏi | Nghiêng về chép lại theo lô | Nghiêng về theo dõi thay đổi liên tục |
+| Chuyện xảy ra | Bảng cũ | Bảng mới |
 |---|---|---|
-| Quét lại hết có kịp hạn kho cần số liệu? | Đo trên bản sao thấy quét và kiểm xong trước hạn | Lượt trước chưa xong thì kho đã cần bản kế |
-| Ghi mới để lại dấu gì? | Chỉ thêm, khoá ổn định, có thể gửi lại | Sửa và xoá cả dòng cũ, cần giữ thứ tự hoặc dấu xoá |
-| Ai có thể ghi ngoài ứng dụng? | Đã kiểm hết đường ghi, có thể dừng ngắn lúc chốt | Nhiều tác vụ ghi thẳng, cần bắt thay đổi tại nguồn hoặc gom lại đường ghi |
+| Ghi bảng cũ lỗi | không có | không có, vì chưa gửi |
+| Ghi bảng cũ xong, kho đang tắt | có | không có |
+| Ghi bảng cũ xong, hết thời gian chờ kho trả lời | có | chưa biết |
 
-Dù chọn cách nào, phải xác định mốc hai bên cùng được đem ra so. Đọc bảng cũ lúc có năm đơn rồi đọc bảng mới sau khi đơn thứ sáu vừa tới có thể báo thừa oan. Trong lab ta để lượt thu kết thúc, ngừng khởi chạy lượt mới trong lúc chốt và chỉ chạy một lệnh chuyển mỗi lần. Ở hệ không thể dừng ghi, cần ghi lại vị trí trong luồng thay đổi và đợi đích xử lý tới mốc đó, rồi so hai ảnh dữ liệu tương ứng. Nếu chưa dựng được hai ảnh cùng mốc, kết quả lệch cần điều tra lại.
+Hàng cuối là hàng khó. Hết thời gian chờ chỉ có nghĩa phần quản lý gói thôi đợi. Kho có thể chưa nhận yêu cầu, cũng có thể đã ghi đơn rồi mất phản hồi trên đường về. Nếu phần quản lý gói gửi lại và kho cứ tạo đơn mới, khách nhận hai túi cà phê.
+
+Kho xử lý bằng **tính luỹ đẳng** (idempotency): nhận cùng một yêu cầu nhiều lần mà kết quả vẫn như nhận một lần. Bảng mới đặt **ràng buộc duy nhất** (unique constraint) trên khoá đơn, tức database không cho hai dòng cùng một khoá đơn, và lần thêm thứ hai bị bỏ qua.
+
+Cách này có giới hạn. Một lần gửi lại mang trạng thái khác cũng bị bỏ qua, nên chép lại không sửa được đơn sai trạng thái. Đơn sai trạng thái phải được kho, bên sở hữu trạng thái đơn, xem lại.
+
+> **Nguồn.** [AWS Prescriptive Guidance, Transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html) phân tích lỗi khi một lần ghi database đi cùng một thông báo sang hệ khác: hai việc có thể thành công riêng rẽ.
+
+### 2.3 Đường nào đưa dữ liệu mới sang kịp
+
+Có hai cách giữ bảng mới đuổi kịp bảng cũ. **Chép lại theo lô**: định kỳ đọc bảng cũ theo từng nhóm dòng, gửi sang, bảng mới bỏ qua khoá đơn đã có. **Theo dõi thay đổi**: bắt từng lần thêm, sửa, xoá ngay tại database nguồn rồi chuyển tiếp, kỹ thuật này gọi là **CDC** (change data capture).
+
+| Câu hỏi | Nghiêng về chép lại theo lô | Nghiêng về CDC |
+|---|---|---|
+| Quét lại cả bảng có kịp trước giờ kho cần số liệu? | Kịp | Lượt trước chưa xong đã tới lượt sau |
+| Dữ liệu thay đổi kiểu gì? | Chỉ thêm, khoá đơn không đổi | Có sửa và xoá dòng cũ |
+
+Bảng đơn ở đây chỉ thêm, nên chép lại theo lô là đủ. Dù chọn cách nào, hai bảng phải được so tại cùng một mốc: đọc bảng cũ lúc có 5 đơn rồi đọc bảng mới sau khi đơn thứ 6 vừa tới sẽ báo thừa oan. Cách đơn giản nhất là tạm ngừng mở **buổi thu tiền** mới, tức lượt chạy thu mọi kỳ đến hạn, trong lúc đối chiếu.
 
 ## 3. Con số và một phép tính thử
 
-Gọi tắt năm mã gói là A đến E. Mỗi gói vừa trả kỳ 1. Hai đơn đầu đã chép, ba đơn sau gặp lỗi ở nửa thứ hai của lần ghi kép. Đọc dọc từng cột để tìm nơi cần bù.
+Đếm trên code mẫu của khoá học, đúng ca ở mục 1.2: năm gói A đến E, mỗi gói vừa trả kỳ 1. Đọc dọc từng cột để tìm đơn cần bù.
 
 <svg viewBox="0 0 456 171" role="img" aria-labelledby="arch37-diff-t arch37-diff-d" style="width:100%;max-width:456px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
-<title id="arch37-diff-t">Năm kỳ đã thu và ba đơn thiếu</title>
-<desc id="arch37-diff-d">Mỗi cột là một khoá gói và kỳ. Ba ô rỗng cuối hàng Delivery là ba đơn cần bù.</desc>
+<title id="arch37-diff-t">Năm kỳ đã trả tiền và ba đơn thiếu</title>
+<desc id="arch37-diff-d">Mỗi cột là một khoá đơn. Ba ô rỗng cuối hàng bảng mới là ba đơn cần bù.</desc>
 <g fill="currentColor" font-family="sans-serif" font-size="14" text-anchor="middle">
-<text x="56" y="66">Kỳ đã thu</text>
+<text x="56" y="66">Đã trả tiền</text>
 <text x="139" y="24">A:1</text><rect x="115" y="45" width="48" height="30" rx="6" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><circle cx="139" cy="60" r="5"/>
 <text x="208" y="24">B:1</text><rect x="184" y="45" width="48" height="30" rx="6" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><circle cx="208" cy="60" r="5"/>
 <text x="277" y="24">C:1</text><rect x="253" y="45" width="48" height="30" rx="6" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><circle cx="277" cy="60" r="5"/>
@@ -135,7 +142,7 @@ Gọi tắt năm mã gói là A đến E. Mỗi gói vừa trả kỳ 1. Hai đ�
 <rect x="253" y="87" width="48" height="30" rx="6" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><circle cx="277" cy="102" r="5"/>
 <rect x="322" y="87" width="48" height="30" rx="6" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><circle cx="346" cy="102" r="5"/>
 <rect x="391" y="87" width="48" height="30" rx="6" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><circle cx="415" cy="102" r="5"/>
-<text x="56" y="150">Delivery</text>
+<text x="56" y="150">Bảng mới</text>
 <rect x="115" y="129" width="48" height="30" rx="6" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><circle cx="139" cy="144" r="5"/>
 <rect x="184" y="129" width="48" height="30" rx="6" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><circle cx="208" cy="144" r="5"/>
 <rect x="253" y="129" width="48" height="30" rx="6" stroke="currentColor" stroke-dasharray="4 4" fill="none"/>
@@ -144,176 +151,91 @@ Gọi tắt năm mã gói là A đến E. Mỗi gói vừa trả kỳ 1. Hai đ�
 </g>
 </svg>
 
-Có 5 khoá cần giao, 2 khoá có mặt ở đích, 3 khoá thiếu. Tỉ lệ nghĩa vụ chưa thấy ở đích là 3 / 5 = 60%. Thử thay E bằng một đơn lạ F sau khi đã bù. Cả hai bảng có năm dòng, hiệu hai tổng bằng 0. Lấy tập phải giao trừ tập thực có tìm được E, lấy chiều ngược lại tìm được F. Kết quả là một thiếu và một thừa. Tự xoá F để làm đẹp số liệu có thể khiến kho mất dấu một đơn đã gửi.
+Danh sách kỳ đã trả tiền có 5 khoá đơn, bảng cũ có cả 5, bảng mới có 2. Số đơn thiếu ở bảng mới là 5 − 2 = 3, tức 3 / 5 = 60% số kỳ đã trả tiền. Con số này đến từ việc cố ý tắt kho, không phải xác suất sự cố.
 
-Script còn đếm số dòng cũ vượt số khoá phân biệt và số khoá trùng nhau nhưng sai trạng thái. Vì một khoá có thể vi phạm nhiều điều kiện, `diff` là tổng số lỗi theo các phép kiểm, không dùng nó làm số khách phải liên hệ. Ví dụ một kỳ đã thu thiếu ở cả hai nơi đóng góp một vào `legacyGap` và một vào `missing`.
+Đếm số dòng cũng không đủ. Nếu bảng mới thiếu E nhưng có một đơn lạ F, cả hai bảng vẫn có 5 dòng. Lấy danh sách kỳ đã trả tiền trừ các đơn ở bảng mới thì ra E thiếu, lấy chiều ngược lại thì ra F thừa. Đừng tự xoá F cho số đẹp: F có thể là một đơn đã gửi, phải điều tra trước.
 
-> **Suy luận.** Mốc chuyển của lab là không còn sai lệch nào vì chỉ cần thiếu một đơn là kho có thể bỏ sót một khách đã trả tiền. Tỉ lệ 60% đến từ việc chủ động tắt dịch vụ đúng ba lần bán, không ước lượng xác suất sự cố.
+> **Chưa đo.** Chưa đo thời gian chép, thời gian đối chiếu hay số đơn thiếu trên dữ liệu thật.
 
-## 4. Thực hành
+## 4. Mô hình hoá từng bước
 
-Chạy từng nhóm lệnh từ cùng một shell, bắt đầu tại gốc repo với Node từ 22.18. Dùng cổng 14371 còn trống. Ta sao cả hai thư mục vì lệnh `seed` dùng chính code s4 để tạo hai gói và thu kỳ đầu. Chỉ dùng file mới trong thư mục tạm.
+Đi lại ca ở mục 1.2 với thứ tự đúng: bật ghi kép trước, chép sau, đối chiếu trước mỗi lần đổi. Cột "Đã trả tiền / cũ / mới" là số kỳ đã trả tiền, số đơn ở bảng cũ và ở bảng mới sau bước đó.
 
-```bash
-work=$(mktemp -d)
-cp -R labs/architecture/{s4-modular,s5-extracted} "$work/"
-cd "$work/s5-extracted"
-unset DB_FILE DELIVERY_FILE FAULT
-export NODE_NO_WARNINGS=1 DELIVERY_PORT=14371
-node migrate.ts seed
-node src/delivery/server.ts & pid=$!
-```
+| Bước | Đơn mới ghi vào | Danh sách đọc | Đã trả tiền / cũ / mới | Quay về bằng cách |
+|---|---|---|---|---|
+| 1. Bật ghi kép | cả hai | bảng cũ | 2 / 2 / 0 | tắt ghi kép |
+| 2. Chép đơn A, B | cả hai | bảng cũ | 2 / 2 / 2 | tắt ghi kép |
+| 3. Kho tắt, C, D, E trả tiền | cả hai, gửi sang kho lỗi | bảng cũ | 5 / 5 / 2 | tắt ghi kép |
+| 4. Kho chạy lại | cả hai | bảng cũ | 5 / 5 / 2 | tắt ghi kép |
+| 5. Đối chiếu | cả hai | bảng cũ | thiếu 3 ở bảng mới, chặn đổi đọc | tắt ghi kép |
+| 6. Bù C, D, E từ danh sách kỳ đã trả tiền | cả hai | bảng cũ | 5 / 5 / 5 | tắt ghi kép |
+| 7. Đổi đọc | cả hai | bảng mới | 5 / 5 / 5 | đọc lại bảng cũ |
+| 8. Một gói nữa trả tiền | cả hai | bảng mới | 6 / 6 / 6 | đọc lại bảng cũ |
+| 9. Thu gọn: ngừng ghi bảng cũ | bảng mới | bảng mới | 6 / 6 / 6 | chép ngược rồi mới đọc bảng cũ |
+| 10. Một gói nữa trả tiền | bảng mới | bảng mới | 7 / 6 / 7 | chép ngược rồi mới đọc bảng cũ |
 
-Đợi thấy cả hai dòng rồi mới chép.
+Bước 5 là bước lần chuyển thử ở mục 1.2 đã bỏ qua. Bước 6 chỉ gửi khoá đơn bảng mới còn thiếu, và chỉ làm được khi kho đã chạy lại. Chạy lại buổi thu tiền không bù được, vì buổi thu tiền chỉ chọn kỳ chưa trả tiền.
 
-```text
-sold=2 deliveryErrors=0
-Delivery http://127.0.0.1:14371
-```
-
-Mở `migrate.ts`, tìm `legacy`, `paid` và nhánh `read`. Nhánh này là người đọc danh sách ở kho trong bài tập. API khách s4 không có đường đọc bảng đơn. Nếu chỉ thử xem gói qua HTTP, bạn có thể thấy lịch đúng suốt buổi chuyển dù kho chẳng nhận được dòng nào.
-
-```bash
-node migrate.ts copy
-node migrate.ts dual
-node migrate.ts read
-```
-
-```text
-sent=2
-old -> dual
-source=old orders=2
-```
-
-Bây giờ dừng đúng tiến trình vừa mở, đợi nó thoát rồi bán thêm ba gói. `sell` gọi hàm thu riêng từng lượt và đếm lỗi giao. Xem `src/subscriptions/app/events.ts` để tự xác định kỳ đã lưu chưa khi lệnh gửi bị lỗi.
-
-```bash
-kill "$pid"
-wait "$pid" 2>/dev/null || true
-node migrate.ts sell 3
-node src/delivery/server.ts & pid=$!
-```
-
-```text
-sold=3 deliveryErrors=3
-Delivery http://127.0.0.1:14371
-```
-
-Trước khi bù, hãy dự đoán kết quả của `read` nếu người vận hành bỏ qua cảnh báo và vẫn yêu cầu chuyển. Chạy từng lệnh kể cả khi lệnh trước trả mã khác 0.
-
-```bash
-node migrate.ts check
-echo $?
-node migrate.ts read-new
-node migrate.ts read
-```
+**Đổi một chi tiết.** Sau bước 10, kho phát hiện bảng mới ghi sai trạng thái và muốn quay về đọc bảng cũ. Bảng cũ chỉ có 6 đơn. Danh sách đóng hàng đọc bảng cũ sẽ bỏ sót khách thứ bảy, dù khách đó đã trả tiền.
 
 <details>
-<summary>Đối chiếu dự đoán và tìm chỗ chặn</summary>
+<summary>Sau thu gọn, muốn quay về phải làm gì?</summary>
 
-```text
-paid=5 old=5 new=2 missing=3 extra=0 changed=0 legacyGap=0 duplicates=0 diff=3
-2
-paid=5 old=5 new=2 missing=3 extra=0 changed=0 legacyGap=0 duplicates=0 diff=3
-source=old orders=5
-```
-
-Tìm `if (!await audit(action === "repair"))`. Lệnh đổi đọc tự kiểm lại và chỉ gọi `switchTo` khi tổng lỗi bằng 0. Mã thoát 2 cho phép một script bên ngoài dừng theo. Nếu Delivery vẫn tắt, không lấy được danh sách để so thì lệnh báo lỗi kết nối, không được coi bên mới có 0 đơn.
+Phải chép ngược đơn thứ bảy từ bảng mới về bảng cũ, rồi đối chiếu bảng cũ với 7 kỳ đã trả tiền trước khi cho danh sách đọc. Giữ lại file database cũ vẫn có ích cho điều tra, nhưng từ bước 9 file đó không còn nhận đơn mới, nên không thể đọc lại ngay. Vì vậy chỉ thu gọn sau khi đã giữ bước 7 qua một khoảng thời gian đã hẹn mà không cần quay về.
 
 </details>
-
-Khôi phục bằng cách bù theo kỳ đã thu. Hàm `audit` chỉ gửi những khoá Delivery còn thiếu rồi đọc lại để kiểm; khi chưa đổi đọc sang bản mới, `repair` cũng chèn vào bảng cũ các khoá bảng cũ còn thiếu. Chạy lại job thu không giúp gì vì `dueCycles` chỉ chọn kỳ chờ hoặc kỳ thu lỗi. Sau khi đổi đọc, bán thêm một gói để thử đường lùi còn được nuôi hay không.
-
-```bash
-node migrate.ts repair
-node migrate.ts read-new
-node migrate.ts read
-node migrate.ts sell
-node migrate.ts check
-```
-
-```text
-paid=5 old=5 new=5 missing=0 extra=0 changed=0 legacyGap=0 duplicates=0 diff=0
-paid=5 old=5 new=5 missing=0 extra=0 changed=0 legacyGap=0 duplicates=0 diff=0
-dual -> read-new
-source=new orders=5
-sold=1 deliveryErrors=0
-paid=6 old=6 new=6 missing=0 extra=0 changed=0 legacyGap=0 duplicates=0 diff=0
-```
-
-Lúc này có thể dùng `node migrate.ts rollback` để đọc cũ nếu đã kiểm bảng cũ còn đúng, rồi `node migrate.ts read-new` để trở lại. Qua bước sau, thử tìm bằng chứng rằng bảng cũ thực sự đã ngừng nhận đơn. Dấu `-` trong báo cáo chỉ có nghĩa là phép so đã bỏ qua bảng đó.
-
-```bash
-node migrate.ts contract
-node migrate.ts sell
-node migrate.ts check
-node -e 'const {DatabaseSync}=require("node:sqlite"); console.log(new DatabaseSync("subscriptions.sqlite").prepare("SELECT count(*) AS n FROM deliveries").get().n)'
-kill "$pid"
-```
-
-```text
-paid=6 old=6 new=6 missing=0 extra=0 changed=0 legacyGap=0 duplicates=0 diff=0
-read-new -> new
-sold=1 deliveryErrors=0
-paid=7 old=- new=7 missing=0 extra=0 changed=0 legacyGap=0 duplicates=0 diff=0
-6
-```
-
-Bảng cũ còn sáu dòng. Lúc này bật lại code s4 trên file ấy sẽ bỏ sót đơn thứ bảy. Muốn quay về phải chuyển phần phát sinh ngược lại và kiểm lại trước khi cho kho đọc. Giữ file cũ giúp điều tra, nhưng không làm nó tự cập nhật.
 
 ## 5. Khi nào không dùng
 
-Nếu người duy nhất cần xem đơn là một báo cáo chạy cuối ngày, kiểm thử quyền đọc và thời hạn của báo cáo trước. Một bản xuất theo giờ chốt có thể đủ vì bên nhận không cần sở hữu thao tác tạo đơn. Thêm đường ghi kép sẽ đưa lỗi của báo cáo vào ngay lúc thu tiền.
+**Chỉ có một báo cáo cuối ngày cần đơn.** Dấu hiệu: không ai ngoài báo cáo đọc đơn từ phía kho. Cách đơn giản hơn: xuất bảng đơn theo giờ chốt mỗi ngày cho báo cáo. Lý do: ghi kép đưa lỗi của bên nhận vào ngay lúc thu tiền.
 
-Nếu đo được thời gian dừng ghi cho phép dài hơn cả chép, kiểm và thử khôi phục, hãy cân nhắc khoá ghi một lần trong cửa sổ đó. Có bản sao để quay về, kiểm xong mới mở ghi. Bớt được khoảng hai ứng dụng cùng nhận thay đổi và không phải xử lý thứ tự hai luồng.
+**Tiệm chịu được dừng ghi một lúc.** Dấu hiệu: thời gian được phép dừng nhận đơn dài hơn tổng thời gian chép, đối chiếu và thử quay về. Cách đơn giản hơn: tạm dừng ghi, chép một lần, đối chiếu, rồi mở lại. Lý do: bỏ được giai đoạn hai bảng cùng nhận đơn và mọi ca hỏng của ghi kép.
 
-Nếu hai nhóm đang sửa cùng một trạng thái đơn qua SQL và chưa thống nhất ai có quyền quyết định, giữ một bảng và gom thao tác sửa qua một API trước. Khi nơi này nói đã gửi còn nơi kia nói đã huỷ, chạy lại chép không thể phân xử giúp người phụ trách kho.
-
-Ngay cả khi nên tách, bạn vẫn phải tính thời gian giữ dữ liệu cũ, quyền truy cập bản sao, lúc xoá và cách phục hồi đúng cặp file. Trong lab, `BEGIN IMMEDIATE` giữ khoá ghi ở app trong khi đợi mạng và script nạp cả danh sách vào bộ nhớ. Với kho lớn, đo thời gian chặn ghi và bộ nhớ trước khi chọn kích thước lô. Sau khi bù đơn, thư báo thu bị lỡ vẫn chưa gửi. Phải kiểm riêng nếu đó cũng là cam kết với khách.
+**Chưa rõ ai quyết định trạng thái đơn.** Dấu hiệu: hai nhóm cùng sửa trạng thái đơn bằng SQL. Cách đơn giản hơn: giữ một bảng, gom mọi thao tác sửa qua một API của kho trước. Lý do: khi một bảng nói "đã gửi" còn bảng kia nói "đã huỷ", chép lại không phân xử được.
 
 ## 6. Tự kiểm
 
-**1. Vì sao chép lại hết bảng có thể bù đơn thiếu nhưng không sửa đơn sai trạng thái?**
+**1. Vì sao chép lại cả bảng bù được đơn thiếu nhưng không sửa được đơn sai trạng thái?**
 
 <details>
 <summary>Đáp án</summary>
 
-Lệnh thêm ở đích bỏ qua khoá đã tồn tại. Khoá thiếu được thêm, khoá sai vẫn giữ giá trị cũ. Cần xác minh nơi có quyền quyết định trạng thái trước khi cập nhật.
+Bảng mới bỏ qua khoá đơn đã có. Khoá thiếu được thêm, đơn đã có giữ nguyên trạng thái cũ dù sai. Sửa trạng thái phải do kho, bên sở hữu trạng thái đơn, làm.
 
 </details>
 
-**2. Vì sao hai bảng cùng thiếu một đơn vẫn có thể phát hiện được?**
+**2. Vì sao hai bảng cùng thiếu một đơn vẫn phát hiện được?**
 
 <details>
 <summary>Đáp án</summary>
 
-Kỳ đã thu được lưu trước khi tạo đơn. So từng khoá với tập kỳ đã thu cho thấy cả hai bên thiếu. Nếu nghiệp vụ cho phép hoàn tiền và thôi giao thì phải sửa lại cách lập tập nghĩa vụ.
+Kỳ đã trả tiền được lưu trước khi đơn được tạo, nên vẫn nằm trong danh sách kỳ đã trả tiền. Đối chiếu với danh sách này thấy kỳ đó không có đơn ở bảng nào.
 
 </details>
 
-**3. Vì sao đổi đọc và ngừng ghi cũ nên là hai bước riêng?**
+**3. Vì sao đổi đọc và ngừng ghi bảng cũ nên là hai bước riêng?**
 
 <details>
 <summary>Đáp án</summary>
 
-Kho có thể phát hiện lỗi đọc sau khi có đơn mới. Còn ghi cũ thì có thể kiểm rồi đổi lại nguồn đọc. Ngừng ghi cũ ngay khiến đường lùi thiếu mọi đơn vừa phát sinh.
+Lỗi đọc ở bảng mới có thể chỉ lộ ra sau khi đã có đơn mới. Nếu vẫn ghi kép, bảng cũ vẫn đủ đơn, và danh sách quay về được ngay. Ngừng ghi bảng cũ cùng lúc thì đường quay về thiếu mọi đơn vừa phát sinh.
 
 </details>
 
-**Ôn lại — Bài 36. Khi chuyển dần một luồng, đặt quyết định gọi bản cũ hay bản mới ở đâu để có thể đổi lại?**
+**Ôn lại — Bài 36. Khi chuyển dần việc mở đơn sang bản mới, đặt bộ chọn ở đâu để mỗi gói luôn ở cùng một bản?**
 
 <details>
 <summary>Đáp án</summary>
 
-Đặt ở điểm gọi chung mà mọi đường đều đi qua: ở Bài 36 là module `delivery/api.ts`, nhận mã gói và số kỳ. Cờ chia nhóm theo băm mã gói nên một gói luôn ở cùng một bên, và đổi lại chỉ là hạ ngưỡng về 0. Với dữ liệu, còn phải xác nhận bản được chọn có đủ thay đổi trước khi đổi hướng; đó là việc của `check` ở bài này.
+Đặt ở hàm `deliver`, nơi mọi lần mở đơn đi qua và nhận đúng mã gói và số kỳ. Bộ chọn băm mã gói ra một số cố định rồi so với ngưỡng, nên cùng gói luôn đi cùng một bản qua mọi kỳ.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[dst-19-migrations-online-schema]] — Đọc khi phải giữ hai phiên bản ứng dụng cùng dùng được lược đồ đang đổi.
-- [[msg-11-kafka-connect]] — Đọc khi cần lấy thay đổi từ nhật ký thay cho quét lại toàn bảng.
-- [[ds-21-idempotency]] — Đọc khi cần định nghĩa khoá cho một yêu cầu có thể được thử lại.
-- [[msg-17-saga-outbox]] — Đọc khi cần giữ lại thông báo cùng lúc lưu kỳ đã thu.
+- [[dst-19-migrations-online-schema]] — Giữ hai phiên bản app cùng dùng được cấu trúc bảng đang đổi.
+- [[msg-11-kafka-connect]] — Lấy thay đổi từ nhật ký của database thay vì quét lại cả bảng.
+- [[ds-21-idempotency]] — Chọn khoá cho một yêu cầu có thể được gửi lại.
+- [[msg-17-saga-outbox]] — Lưu yêu cầu mở đơn cùng lúc với kỳ đã trả tiền để không mất khi chương trình dừng.
 
-→ **Bài 38 — Đánh giá kiến trúc** — Chuyển đủ cả bảy đơn rồi, ta dựa vào đâu để kết luận việc tách Delivery đáng công?
+→ **Bài 38 — Đánh giá kiến trúc** — Chuyển đủ cả bảy đơn rồi, dựa vào đâu để kết luận việc tách kho đáng công?
