@@ -1,72 +1,61 @@
-# Bài 10
+# Báo cáo bài 10 — Thiết kế interface của module
 
-| Mệnh đề | Trích nguyên văn | URL |
-|---|---|---|
-| Parnas 1972, phần kết, giao quyết định cho một module | “Each module is then designed to hide such a decision from the others.” | https://www.cs.lafayette.edu/~gexia/cs301/resources/parnas.html |
-| Ousterhout, chương 6 trang 40, interface đủ dùng cho nhiều nơi | “Instead, the interface should be general enough to support multiple uses.” | https://web.stanford.edu/~ouster/cgi-bin/aposd2ndEdExtract.pdf |
-| Ousterhout, trang 44, cân số hàm với độ đơn giản | “Reducing the number of methods makes sense only as long as the API for each individual method stays simple.” | https://web.stanford.edu/~ouster/cgi-bin/aposd2ndEdExtract.pdf |
-| LG 03-07, khó dùng sai | “hard to misuse” | https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html |
-| LG 03-10, xử lý lỗi xuyên suốt | “design cross-cutting concepts, for example persistence, communication, GUI, error handling, concurrency, energy efficiency” | https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html |
-| Cách gán kiểu ảnh hưởng kiểm trường thừa | “Where and how an object is assigned a type can make a difference in the type system.” | https://www.typescriptlang.org/docs/handbook/2/objects.html |
-| Node bỏ kiểu | “Node.js will replace TypeScript syntax with whitespace, and no type checking is performed.” | https://nodejs.org/api/typescript.html |
+Phần chữ có 12963 ký tự sau khi bỏ SVG. Đã bỏ lab, lệnh chạy, output, hộp đoán trước, phần kiểm `arguments.length` và cờ thừa `preview`, phần dữ liệu cũ và chi phí tra cứu theo lô. Giữ: hàm `bill` bảy tham số với hai cờ đảo, `collect({ id, number })`, Parnas 1972, Ousterhout chương 6, iSAQB LG 03-07/03-10, bảng chín điều (9 − 6 = 3, 2 × 6 = 12), 18,90 × 100 = 1889,9999999999998 nên làm tròn xuống ra 1.889 (đã chạy lại trong Python để kiểm), bảng đổi sang làm tròn gần nhất 2 so với 0+1, ca `throw` đổi thành `return;` tạo đơn giao cho thẻ bị từ chối.
 
-## Gate và lab
+Hình: giữ hình chín ô (đổi "Nơi gọi" thành "Chỗ gọi" cho khớp chữ); giữ ab-toggle hai nhánh, đổi nhãn "await admin / Dừng giao hàng / Giao kỳ s3/1" thành "Nút Thu ngay chờ collect / Không tạo đơn giao / Tạo đơn giao cho Chi". Đã render bằng `rsvg-convert -b white` và xem PNG.
+
+## Gate
 
 ```text
-arch-10-interface-module.md: 17057 ký tự, 3 svg, 4 nhãn -> PASS
+$ python3 handoff/architecture/gate-arch.py lessons/architecture/arch-10-interface-module.md
+arch-10-interface-module.md: 12963 ký tự, 3 svg -> PASS
+(exit 0)
+$ python3 handoff/architecture/tools/check-visuals.py lessons/architecture/arch-10-interface-module.md
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 1, icon dùng 0
+(exit 0)
+$ python3 handoff/aws-hub/check-emoji.py lessons/architecture/arch-10-interface-module.md
 OK: 1 file sạch emoji
-git diff --check (exit 0)
-✓ 6 inline SVG đều render OK và có <title>.
-
-npm run -s truoc
-job paid
-admin paid
-swapped preview
-cents [1889,1889] receipts 2
-
-npm run -s sau
-job paid
-admin paid
-blocked expected { id, number }
-s3 declined
-cents [1889,1889] receipts 2
-deliveries []
-# pass 3
-# fail 0
-
-Đổi cách chọn tiền trên bản sao, dòng chung của hai bản
-cents [1890,1890] receipts 2
-
-Nuốt lỗi sau khi trả lại cách tính ban đầu
-job paid
-admin paid
-blocked expected { id, number }
-cents [1889,1889] receipts 2
-deliveries ["s3/1"]
-not ok 3 - thẻ bị từ chối không được báo thành công
-  error: 'Missing expected rejection.'
-# pass 2
-# fail 1
-
-Khôi phục
-job paid
-admin paid
-blocked expected { id, number }
-s3 declined
-cents [1889,1889] receipts 2
-deliveries []
-# pass 3
-# fail 0
-diff -qr (exit 0)
+(exit 0)
+$ git diff --check
+(exit 0, không output)
 ```
 
-Đã xem 3 PNG nền trắng bằng rsvg-convert, chạy check-svg.mjs riêng hai bài. Lab lấy gateway.ts nguyên từ s1-clean, phần pricing và thứ tự xử lý trong jobs/charge.ts theo README. Mỗi bên có hai nơi gọi. diff -u cho thấy hai dòng chọn tiền trong truoc/callers.ts và một dòng trong sau/billing.ts, không sửa sau/callers.ts.
+## Thuật ngữ
 
-## OPENINGS.md
+Số dòng tính từ dòng tiêu đề, kể cả dòng SVG.
 
-| 10 | Hai tham số boolean bị đảo suốt hai tháng | Hàm bảy tham số chạy xem thử thay vì thu thật và gửi biên lai |
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| Interface, module | 1 (tiêu đề) | 36–38 |
+| Gói đăng ký, kỳ | 7 | 7 |
+| Cổng thanh toán | 7 | 7 |
+| Cent, luật làm tròn xuống | 9 | 9 |
+| `toFlooredCents` | 21 | 21 (chú thích: tính tiền, chưa trừ), 45 |
+| Biên lai, đơn giao | 10 | 10 |
+| Job buổi sáng, nút Thu ngay | 13 | 13 |
+| Cờ | 15 (tiêu đề mục) | 26 |
+| Billing | 36 | 36 |
+| Chữ ký hàm | 38 | 38 |
+| Information hiding | 49 | 49 |
+| Độ sâu, module sâu, module nông | 53 (tiêu đề mục) | 55–61 |
+| Log | 69 | 69 (nhật ký chương trình), 102 |
+| `Declined` | 84 | 94 |
+| Transaction | 98 (tiêu đề mục) | 103 |
+| Mối quan tâm xuyên suốt | 100 | 100 |
+| Người trực sự cố | 102 | 102 |
+| `recordPayment`, hàm điều phối | 103 | 103 |
+| Đối soát | 105 | 105 |
+| Adapter | 235 | 235 |
 
-## Giới hạn
+Chỗ còn lệch: dòng 100 nói "mở transaction" ba dòng trước định nghĩa ở dòng 103 (cùng một mục, ngay dưới tiêu đề có chữ transaction).
 
-Chín câu hỏi là thước đo của bài, không phải chỉ số chuẩn. Đếm trên luồng thu thật, giữ song song hai cách làm tròn. Không đo truy vấn hay chạy transaction thật. Bản trích Ousterhout đọc trực tiếp qua ảnh trang in 39, 40, 44. Không suy diễn từ mục lục. mr-pattern-scan origin/main quét 0 file vì phạm vi mặc định chỉ gồm JavaScript của app Avada.
+## Còn phân vân
+
+- Bảng mục 4 dùng 1.889 cent theo luật làm tròn xuống hiện hành; mục 3 mới nói tới đổi sang 1.890. Hai chỗ nhất quán nhưng người đọc có thể hỏi vì sao không sửa luôn.
+- Đã đổi "người gọi" thành "chỗ gọi" ở mọi nơi cho một thứ một tên; câu ý chính vì vậy đọc hơi máy móc.
+
+## Sau lượt đọc thử của người mới
+
+Đã sửa: đổi `chargeWithFlooredCents(c.price, c)` thành `const cents = toFlooredCents(c.price)` ở cả hai đoạn code, có chú thích "tính tiền, chưa trừ" (giả định hàm bài 5 sau khi đổi tên nhận giá và trả số cent; nếu bài 5 vẫn trả object `{ amount, cents }` thì cần khớp lại); log: một lần thu hỏng ra hai dòng chứ không phải ba; "bảy điều" thành bảy tham số kèm chín quy ước (mục 3); hàm điều phối nêu rõ là `recordPayment` chạy sau khi `collect` trả `"paid"`; mục 5 tách hai phương án (billing đọc email nhận biên lai đã lưu, hoặc tham số `receiptTo`); thêm ngữ cảnh "màn xem giá vẫn gọi hàm thu với cờ xem thử"; thêm câu nối ở luật 1, mục 3 và mục 4 rằng bảng dùng luật làm tròn xuống hiện hành.
+
+Để giữ dưới 13.000 đã cắt: câu màn xem giá cuối 2.1 (trùng mục 5), câu cuối hộp Nguồn iSAQB, rút gọn hộp Chưa đo, câu Ousterhout và hình dung quầy giữ đồ.

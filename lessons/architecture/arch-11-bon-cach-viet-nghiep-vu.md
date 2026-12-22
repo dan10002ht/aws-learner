@@ -1,260 +1,216 @@
 # Bài 11 — Bốn cách viết nghiệp vụ
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Hai màn nội bộ của cửa hàng cà phê do cùng một nhóm phụ trách, nằm cạnh nhau trong danh sách việc tuần này. Màn sửa địa chỉ giao chỉ thay một trường sau khi kiểm tra địa chỉ có chữ. Màn huỷ gói có hẳn bảy luật, từ việc khách phải ghi lý do đến chuyện xử lý những kỳ chưa giao. Một người đề nghị viết cả hai theo cùng một khuôn để ai nhận việc tuần sau cũng biết mở file nào. Trước khi chốt khuôn, bạn muốn biết điều gì về lần sửa tiếp theo của mỗi màn?
+### 1.1 Hai màn và một job
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**. Khách mua một gói, tiệm giao cà phê 6 lần, mỗi lần gọi là một **kỳ**. Tuần này nhóm làm hai màn nội bộ cho nhân viên.
 
-- A. Công ty có bao nhiêu người để quyết định khi nào cần viết lớp cho từng bảng?
-- B. Lần tới đổi điều kiện huỷ, những đường nào phải đổi theo và cần biết chuyện gì đã xảy ra trước đó?
-- C. Màn nào có nhiều ô nhập hơn để dành cho nó cách viết nhiều lớp hơn?
+**Màn sửa địa chỉ** chỉ có một luật: địa chỉ mới, sau khi bỏ khoảng trắng hai đầu, không được rỗng.
 
-## 2. Cơ chế
+**Màn huỷ gói** có bảy luật. Bốn điều kiện chặn được xét theo thứ tự; gặp điều kiện chặn đầu tiên đúng thì dừng và trả mã tương ứng:
 
-Chọn B. Ô lý do có thể là ô nhập duy nhất trên màn huỷ. Nhưng để quyết định có nhận yêu cầu hay không, chương trình còn phải biết khách đã qua thời hạn cam kết chưa và có lần thu tiền nào đang chạy hay không. Đếm ô nhập sẽ bỏ sót cả hai dữ kiện này.
+1. Gói đã huỷ từ trước: trả `already`.
+2. Nhân viên không ghi lý do: trả `no_reason`.
+3. Gói còn trong **thời hạn cam kết**, tức khoảng thời gian đầu khách đã hứa không huỷ; app lưu ngày hết cam kết trong `committedUntil`: trả `committed`.
+4. Đang có một lần thu tiền chạy dở: trả `charging`.
 
-**Để chọn cách viết nghiệp vụ cho từng thao tác, hãy tìm nơi các luật phải đổi cùng nhau, dữ liệu chúng cần và phần lịch sử phải dựng lại được.**
+Qua cả bốn thì trả `ok` và áp ba quy định: (5) gói chuyển sang "đã huỷ"; (6) mọi kỳ "chờ giao" chuyển sang "đã huỷ"; (7) các kỳ khác giữ nguyên, nên kỳ thu lỗi vẫn ghi là lỗi.
 
-### 2.1 Lần theo một lần ghi từ màn hình xuống database
+Ngoài màn huỷ, còn một **job ban đêm**, tức chương trình tự chạy mỗi đêm, huỷ gói của những khách đã chuyển ra khỏi vùng giao.
 
-Thử giao màn địa chỉ cho một người mới. Bạn dặn người ấy tìm thủ tục đổi địa chỉ, đọc gói theo mã, kiểm tra chuỗi sau khi bỏ khoảng trắng rồi cập nhật dòng vừa đọc. Đọc từ đầu đến cuối thủ tục là biết một yêu cầu đi qua những bước nào. Cách tổ chức luật theo từng việc người dùng yêu cầu như vậy gọi là transaction script. Dữ liệu lâu dài nằm trong database, còn trong lúc chạy thì thủ tục cầm những dòng nó cần, dưới dạng biến cục bộ.
+### 1.2 Thêm một luật, job đi đường tắt
 
-Chữ transaction ở đây chỉ công việc cần hoàn thành cho người gọi. Đặt tên hàm là `cancel` chưa khiến một chuỗi lệnh ghi tự động cùng thành công hoặc cùng bị huỷ khi có lỗi. Hãy tìm chỗ mở và kết thúc giao dịch database nếu cần kiểm chứng điều ấy. Lab bên dưới chủ ý gói cả lịch vào một dòng để chỉ có một lệnh ghi khi huỷ.
+Kho xin thêm luật 8: gói có đơn đang đi giao thì không được huỷ, trả `shipping`. Nếu gói vừa đang thu tiền vừa đang giao, vẫn trả `charging` trước.
 
-Giờ giả sử cả màn tạo gói và màn sửa địa chỉ đều cần chuẩn hoá địa chỉ. Có thể tách một hàm dùng chung rồi giữ nguyên hai thủ tục. Cũng có thể cho đối tượng đại diện một dòng gói biết cách đọc và lưu chính nó, đồng thời kiểm tra địa chỉ trước khi lưu. Đó là active record. Khi đọc code, bạn thấy cả thuộc tính địa chỉ, luật về địa chỉ lẫn cách ghi dòng trong cùng một đối tượng. Đổi tên cột có thể buộc bạn mở đúng lớp vừa sửa vì thay luật.
+1. Nhóm thêm luật 8 vào hàm huỷ của màn huỷ gói. Màn chạy đúng.
+2. Job ban đêm không gọi hàm huỷ. Nó tự đọc dòng gói, gán trạng thái "đã huỷ" rồi lưu.
+3. Đêm đó job huỷ một gói đang có đơn đi giao. Gói thành "đã huỷ", nhưng hai kỳ cuối vẫn "chờ giao".
 
-Đến đây thử hỏi nhân viên giao hàng “khi đổi địa chỉ, túi đã đóng gói đi đâu?”. Nếu câu trả lời là vẫn đi địa chỉ cũ, việc chỉ sửa một dòng gói có đúng hay không còn tuỳ nơi lưu địa chỉ của đơn. Nếu nhãn được in bằng cách đọc lại địa chỉ hiện tại của gói thì đơn cũ cũng đi theo địa chỉ mới. Một yêu cầu tưởng chỉ liên quan tới chuỗi ký tự hoá ra cần phân biệt địa chỉ dùng cho kỳ tới và địa chỉ đã chốt cho đơn này.
+Kết quả sai hai luật: luật 8 (đang giao vẫn bị huỷ) và luật 6 (kỳ chờ giao không bị huỷ). Luật huỷ có viết đúng, nhưng nằm ở chỗ mà một **đường ghi** khác, tức một đoạn code khác cũng ghi trạng thái gói, đi vòng qua được.
 
-Domain model là cách biểu diễn các khái niệm nghiệp vụ bằng những đối tượng mang cả dữ liệu lẫn hành vi. Chẳng hạn gói biết đổi nơi giao cho các kỳ sau, đơn biết có còn được sửa nhãn hay không. Mỗi đối tượng có đủ trạng thái trong bộ nhớ để trả lời phần việc của mình. Trong cách cài ở lab, code bên ngoài đọc dữ liệu, dựng đối tượng gói, yêu cầu nó huỷ rồi lưu kết quả. Bạn có thể thử luật huỷ trên một gói trong bộ nhớ mà không cần dạy gói câu lệnh SQL nào.
+### 1.3 Transaction script và domain model là gì
 
-Đổi tab và nhìn vị trí của dấu thoi. Nó đánh dấu nơi có quyền từ chối huỷ. Đường nối với SQLite cho biết ai phải biết cách lấy và cất dữ liệu.
+**Logic nghiệp vụ** là phần code quyết định theo luật của tiệm: có cho huỷ không, kỳ nào bị huỷ. Nó khác code đọc ghi database và code vẽ màn hình. **Cách viết nghiệp vụ** là cách tổ chức phần code đó: luật nằm ở đâu, và đâu là dữ liệu gốc. Bài này so bốn cách hay gặp, bắt đầu từ hai cách chính.
 
-<ab-toggle data-labels="Thủ tục|Đối tượng">
-<svg viewBox="0 0 460 195" role="img" aria-labelledby="arch11-0-t arch11-0-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch11-0-t">Luật trong thủ tục</title><desc id="arch11-0-d">Dấu thoi nằm ở nơi xét điều kiện huỷ. Chỉ phần điều phối nối với SQLite.</desc>
-<g font-size="15" fill="currentColor" text-anchor="middle"><rect x="12" y="14" width="436" height="67" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="230" y="40">Điều phối đọc và ghi</text><text x="163" y="65">read()</text><text x="296" y="65">save()</text><rect x="263" y="126" width="176" height="54" rx="7" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="351" y="158">SQLite</text><path d="M350 81V126 M344 119L350 126L356 119 M344 88L350 81L356 88" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M230 48l12 12 -12 12 -12 -12Z" fill="#f59e0b" stroke="currentColor"/></g>
-</svg>
-<svg viewBox="0 0 460 195" role="img" aria-labelledby="arch11-1-t arch11-1-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch11-1-t">Luật trong gói</title><desc id="arch11-1-d">Dấu thoi nằm ở nơi xét điều kiện huỷ. Chỉ phần điều phối nối với SQLite.</desc>
-<g font-size="15" fill="currentColor" text-anchor="middle"><rect x="12" y="14" width="436" height="67" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="230" y="40">Điều phối đọc và ghi</text><text x="163" y="65">read()</text><text x="296" y="65">save()</text><rect x="263" y="126" width="176" height="54" rx="7" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="351" y="158">SQLite</text><path d="M350 81V126 M344 119L350 126L356 119 M344 88L350 81L356 88" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="18" y="126" width="190" height="54" rx="7" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="130" y="158">Subscription</text><path d="M113 81V126 M107 119L113 126L119 119" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M42 141l12 12 -12 12 -12 -12Z" fill="#f59e0b" stroke="currentColor"/></g>
-</svg>
-<ab-note>Thủ tục quyết định ngay giữa lần đọc và lần ghi.</ab-note>
-<ab-note>Phần điều phối hỏi gói trước khi lưu. Gói không gọi SQLite.</ab-note>
-</ab-toggle>
-
-> **Nguồn.** Trong [catalog Patterns of Enterprise Application Architecture](https://martinfowler.com/eaaCatalog/), Martin Fowler xếp Transaction Script và Domain Model vào nhóm tổ chức logic nghiệp vụ, còn Active Record thuộc nhóm truy cập nguồn dữ liệu. Vì vậy một đối tượng có hành vi nghiệp vụ vẫn có thể tự lưu theo kiểu Active Record. Bốn cách trong bài là bốn lựa chọn để đối chiếu khi đọc code, không phải bốn mục cùng cấp trong catalog.
-
-### 2.2 Cần biết quá khứ đến mức nào?
-
-Một gói đang tạm dừng. Khách hỏi thứ hai tuần trước, khi cửa hàng chốt danh sách giao, gói của mình có đang tạm dừng không. Cột trạng thái hiện tại trả lời được cho hôm nay. Thêm thời điểm tạm dừng gần nhất vẫn chưa đủ nếu khách đã mở lại rồi tạm dừng lần nữa vào hôm qua. Bạn cần biết lần tạm dừng nào đi cùng lần mở lại nào.
-
-Nếu câu hỏi chỉ là “ai bấm huỷ?”, có thể giữ mã nhân viên và thời điểm huỷ cùng kết quả. Nếu kế toán cần đúng danh sách đã gửi kho cuối ngày, lưu một bản danh sách ấy còn trả lời được cả trường hợp hôm đó chương trình chọn nhầm gói. Chạy lại luật chọn gói đã sửa của hôm nay trên dữ liệu cũ có thể cho một danh sách khác.
-
-#### ⏸ Dừng lại — đoán trước
-
-Bạn có bảng ghi mọi lần khách bấm nút, gồm cả lần bị từ chối. Có thể bỏ bảng gói và dùng bảng đó để dựng lại lịch giao không?
-
-- A. Có, miễn là sắp theo thời điểm bấm.
-- B. Có, chỉ cần bỏ các lần bấm trùng trong cùng một giây.
-- C. Chưa đủ, vì chưa biết thay đổi nào được chấp nhận và còn thiếu những thay đổi do job thực hiện.
-
-Chọn C. Hai khách cùng bấm huỷ có thể nhận hai kết quả khác nhau vì một người đang trong thời hạn cam kết. Nếu bảng chỉ lưu yêu cầu, muốn suy ra kết quả bạn lại phải tìm thời hạn khi ấy, phiên bản luật khi ấy và cả kết quả thu tiền mà job đã nhận.
-
-Với event-sourced domain model, đối tượng vẫn quyết định có nhận yêu cầu mới dựa trên trạng thái trong bộ nhớ, nhưng dữ liệu gốc để dựng trạng thái ấy là chuỗi thay đổi đã xảy ra, chẳng hạn gói được tạo, tạm dừng rồi mở lại. Khi đọc, áp dụng lần lượt các thay đổi đã ghi đến mốc cần xét. Khi chấp nhận việc mới, ghi nối tiếp kết quả. Bạn phải giữ cách đọc cả những bản ghi cũ sau khi cấu trúc dữ liệu đổi. [Bản thảo Event Sourcing của Fowler](https://martinfowler.com/eaaDev/EventSourcing.html) mô tả riêng cách lưu này. Xem [[msg-15-event-sourcing]] để thử dựng lại trạng thái.
-
-Đặt bốn cách cạnh nhau, khác biệt nằm ở chỗ luật được viết và thứ được coi là dữ liệu gốc.
-
-| Cách | Luật nằm ở | Dữ liệu gốc | Hợp khi |
-|---|---|---|---|
-| Transaction script | Thủ tục của từng thao tác | Dòng hiện tại | Ít luật, mỗi thao tác khá độc lập |
-| Active record | Đối tượng của một dòng, tự đọc và lưu | Dòng hiện tại | Luật xoay quanh đúng một dòng |
-| Domain model | Đối tượng nghiệp vụ, không biết cách lưu | Dòng hiện tại | Nhiều thao tác phải giữ chung luật |
-| Event-sourced domain model | Đối tượng nghiệp vụ, dựng từ lịch sử | Chuỗi thay đổi | Cần trạng thái ở mốc bất kỳ trong quá khứ |
-
-### 2.3 Thử đổi một luật trước khi đổi cách viết
-
-Quay lại bảy luật của màn huỷ. Trong lab riêng, nhóm thống nhất bốn điều kiện xét lần lượt. Gói đã huỷ thì trả về `already` dù lý do trống. Với gói còn lại, phải có lý do, phải hết cam kết và không được có lần thu đang chạy. Nếu qua cả bốn, ba quy định về kết quả là chuyển gói sang `cancelled`, huỷ mọi kỳ `scheduled` và giữ nguyên mọi kỳ khác. Vì vậy một kỳ thu lỗi vẫn mang dấu vết lỗi. Đây là hợp đồng của bài tập, kể cả khi bạn muốn chọn chính sách khác cho cửa hàng của mình.
-
-Hãy thử đổi quy định cuối cùng thành “huỷ cả kỳ thu lỗi”. Nếu cả nhân viên và job đều gọi cùng thủ tục, bạn chỉ sửa một phép chọn kỳ. Nếu mỗi bên tự duyệt lịch, bạn phải tìm cả hai vòng lặp dù trong repo đã có lớp tên là Subscription. Bằng chứng có ích khi review là danh sách đường ghi thực sự đi qua quyết định ấy.
-
-Đem ba câu hỏi dưới đây đến lần review tiếp theo. Hãy lấy một yêu cầu đã sửa gần đây để trả lời, vì người đề xuất cách viết nào cũng có thể tưởng tượng ra một tương lai có lợi cho cách đó.
-
-| Câu hỏi khi đọc thay đổi | Dấu hiệu giữ cách đơn giản | Dấu hiệu nên thử cách khác |
-|---|---|---|
-| Cần đọc gì để quyết định? | Một việc đọc rồi ghi vài trường, dùng thủ tục | Nhiều việc đều kiểm cùng luật trên một dòng, thử active record nếu chấp nhận gắn luật với cách lưu |
-| Sửa một điều kiện phải lần theo những đâu? | Các đường vào đã gọi chung một hàm | Huỷ, dời và mở lại đều tự tính kỳ nào còn sửa được, thử giao quyết định ấy cho đối tượng giữ lịch |
-| Câu hỏi về quá khứ cần chính xác tới đâu? | Cần người thao tác hoặc bản chốt cuối ngày, lưu đúng dữ kiện ấy | Phải dựng trạng thái ở nhiều mốc bất kỳ từ từng thay đổi đã chấp nhận, cân nhắc lưu chuỗi thay đổi |
-
-## 3. Con số và một phép tính thử
-
-Yêu cầu thứ tám đến sau khi đã có dữ liệu về giao hàng. Nếu có đơn đang giao, từ chối huỷ với kết quả `shipping`. Nếu đồng thời đang thu tiền, vẫn báo `charging` trước. Để so sánh cùng một việc, cả hai bản đã có cờ `shipping`, cùng hàm đọc ghi và cùng bộ ca thử. Đếm dòng vật lý trong từng file xử lý, kể cả dòng trống giữa các hàm, bỏ phần trống cuối file. Không tính bộ chạy và phần lưu dùng chung.
-
-<svg viewBox="0 0 460 160" role="img" aria-labelledby="arch11-2-t arch11-2-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch11-2-t">Chi phí thêm luật</title><desc id="arch11-2-d">Cả hai thanh dài thêm đúng một dòng.</desc>
-<g font-size="15" fill="currentColor" text-anchor="middle"><text x="52" y="44">Thủ tục</text><rect x="109" y="24" width="117" height="30" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="167.5" y="44">13</text><rect x="226" y="24" width="9" height="30" fill="#f59e0b"/><text x="256" y="44">14</text><text x="52" y="101">Đối tượng</text><rect x="109" y="81" width="279" height="30" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="248.5" y="101">31</text><rect x="388" y="81" width="9" height="30" fill="#f59e0b"/><text x="418" y="101">32</text><text x="230" y="143">Độ dài theo số dòng · màu cam là dòng thêm</text></g>
-</svg>
-
-| File xử lý | Trước | Sau | Số nơi sửa | Dòng thêm / xoá |
-|---|---:|---:|---:|---:|
-| `script.ts` | 13 | 14 | 1 | 1 / 0 |
-| `model.ts` | 31 | 32 | 1 | 1 / 0 |
-
-Transaction script thắng về lượng code phải giữ ở mức này. Sau khi thêm luật, bản đối tượng vẫn dài hơn 32 − 14 = 18 dòng. Xét riêng công sửa theo số vị trí và số dòng đổi thì hoà. Đọc phần chênh bạn sẽ thấy chỗ nhận bản sao dữ liệu, chỗ lấy kết quả ra và hàm đứng ngoài lo đọc ghi. Với một hành vi duy nhất, chưa có hành vi thứ hai nào tận dụng được cách giữ trạng thái đó.
-
-> **Chưa đo.** Chênh lệch 18 dòng không cho biết người mới mất thêm bao nhiêu phút để hiểu code. Nếu cờ đang giao chưa tồn tại, còn phải đo phần lấy dữ liệu từ đơn, kể cả xử lý gói cũ thiếu thông tin. Phép thử này đã loại chi phí ấy khỏi cả hai bên.
-
-Thử tính thêm một đại lượng độc lập. Có hai đường gọi là màn nội bộ và job chạy theo lịch. Nếu chỉ một đường kiểm điều kiện, tỉ lệ đường được kiểm là 1/2 = 50% dù số nơi định nghĩa luật vẫn bằng một. Đây là tỉ lệ theo đường vào. Muốn suy ra bao nhiêu yêu cầu huỷ thực tế có nguy cơ lọt thì phải biết mỗi đường nhận bao nhiêu yêu cầu và trong số đó có bao nhiêu đơn đang giao.
-
-## 4. Thực hành
-
-Dùng Node.js từ 22.18, chạy từ gốc repo. Tuỳ chọn dưới đây tắt cảnh báo thử nghiệm của SQLite để dễ so kết quả. Mỗi lần chạy dùng database mới trong bộ nhớ.
-
-```sh
-cd labs/architecture/arch-11-huy-hai-cach
-node --disable-warning=ExperimentalWarning run.ts truoc
-```
-
-```text
-truoc script 9 PASS
-job ok cancelled
-truoc model 9 PASS
-job ok cancelled
-```
-
-Mở `run.ts` và tìm `cases`. Ba ca đầu đổi trạng thái xuất phát của gói. Mỗi ca kiểm cả giá trị trả về lẫn dòng đọc lại từ SQLite. Đặc biệt, hai kỳ cuối đều đang chờ. Nếu chỉ huỷ kỳ đầu tiên tìm thấy, hàm vẫn trả về `ok` nhưng phép so cả lịch sẽ báo sai. Dòng `job` bên dưới mỗi kết quả là một lần gọi thêm, nằm ngoài chín ca có kiểm tự động.
-
-Trong `truoc/script.ts`, đọc từ `read()` tới `save(plan)`. Thử chỉ tay vào dòng đầu tiên thay đổi dữ liệu sau các lệnh trả về sớm. Sau đó mở cuối `truoc/model.ts` để xem hàm nào còn có quyền ghi.
+**Transaction script** là một hàm cho mỗi việc người dùng yêu cầu, chứa trọn các bước từ đầu đến cuối. Giống tờ hướng dẫn cho một việc: đọc từ trên xuống là biết làm gì. Chữ "transaction" ở đây là "một việc cần làm xong", không phải transaction của database. Đây là hàm huỷ viết theo cách này, trước khi có luật 8:
 
 ```ts
-export function cancel(reason: string) {
-  const subscription = new Subscription(read());
-  const result = subscription.cancel(reason);
-  if (result === "ok") save(subscription.snapshot());
+export function cancel(id: string, reason: string) {
+  const plan = read(id);                          // đọc dòng gói và các kỳ
+  if (plan.status === "cancelled") return "already";
+  if (!reason.trim()) return "no_reason";
+  if (plan.committedUntil > today()) return "committed";
+  if (plan.charging) return "charging";
+  plan.status = "cancelled";
+  for (const c of plan.cycles) if (c.status === "scheduled") c.status = "cancelled";
+  save(plan);
+  return "ok";
+}
+```
+
+**Domain model** là cách biểu diễn khái niệm của tiệm bằng đối tượng mang cả dữ liệu lẫn hành vi. Ở đây có **đối tượng gói** (lớp `Subscription`) tự biết mình có được huỷ không và huỷ những kỳ nào. Đối tượng gói không biết gì về database. Một hàm điều phối lo phần đọc và ghi:
+
+```ts
+export function cancel(id: string, reason: string) {
+  const sub = new Subscription(read(id));
+  const result = sub.cancel(reason);              // luật 1–7 nằm trong lớp
+  if (result === "ok") save(sub.snapshot());
   return result;
 }
 ```
 
-Bên trong lớp, `cancel` chỉ sửa bản sao riêng. Dù phương thức đã trả về `ok`, nếu bỏ lời gọi `save` thì lần đọc tiếp theo vẫn thấy gói cũ. Cách tách này cho phép thử riêng quyết định huỷ, nhưng khi nghiệm thu vẫn cần thử cả phần lưu.
+Đi từng bước với domain model:
 
-Giờ chạy bản sau và đo chênh lệch. Mở `measure.ts` để xem nó tìm đúng một dòng chứa `plan.shipping` ở từng bản sau, bỏ dòng ấy rồi so toàn bộ phần còn lại với bản trước. Nếu có thêm một sửa đổi ngoài dự kiến thì chương trình dừng ở phép so.
+1. Hàm điều phối đọc dòng gói và các kỳ từ database.
+2. Nó dựng đối tượng gói từ dữ liệu đó, rồi hỏi đối tượng gói "huỷ với lý do này được không".
+3. Đối tượng gói xét luật 1–4. Nếu qua, nó tự đổi trạng thái của mình và các kỳ theo luật 5–7.
+4. Hàm điều phối lấy bản sao dữ liệu đã đổi (`snapshot`) và lưu.
 
-```sh
-node --disable-warning=ExperimentalWarning run.ts sau
-node measure.ts
-```
+Vì đối tượng gói không chạm database, có thể thử luật huỷ trên một gói dựng sẵn trong bộ nhớ. Trong hình, dấu thoi cam là nơi xét luật huỷ.
 
-```text
-sau script 9 PASS
-job shipping active
-sau model 9 PASS
-job shipping active
-script 13 -> 14 +1 -0 if (plan.shipping) return "shipping";
-model 31 -> 32 +1 -0 if (plan.shipping) return "shipping";
-```
+<ab-toggle data-labels="Transaction script|Domain model">
+<svg viewBox="0 0 460 195" role="img" aria-labelledby="arch11-0-t arch11-0-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto">
+<title id="arch11-0-t">Luật huỷ nằm trong transaction script</title><desc id="arch11-0-d">Dấu thoi đánh dấu nơi xét luật huỷ. Nó nằm ngay trong hàm, giữa read và save.</desc>
+<g font-size="15" fill="currentColor" text-anchor="middle"><rect x="12" y="14" width="436" height="67" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="230" y="40">Hàm huỷ</text><text x="163" y="65">read()</text><text x="296" y="65">save()</text><rect x="263" y="126" width="176" height="54" rx="7" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="351" y="158">Database</text><path d="M350 81V126 M344 119L350 126L356 119 M344 88L350 81L356 88" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M230 48l12 12 -12 12 -12 -12Z" fill="#f59e0b" stroke="currentColor"/></g>
+</svg>
+<svg viewBox="0 0 460 195" role="img" aria-labelledby="arch11-1-t arch11-1-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto">
+<title id="arch11-1-t">Luật huỷ nằm trong đối tượng gói</title><desc id="arch11-1-d">Dấu thoi nằm trong đối tượng gói. Chỉ hàm điều phối nối với database.</desc>
+<g font-size="15" fill="currentColor" text-anchor="middle"><rect x="12" y="14" width="436" height="67" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="230" y="40">Hàm điều phối</text><text x="163" y="65">read()</text><text x="296" y="65">save()</text><rect x="263" y="126" width="176" height="54" rx="7" fill="#14b8a6" fill-opacity="0.15" stroke="currentColor"/><text x="351" y="158">Database</text><path d="M350 81V126 M344 119L350 126L356 119 M344 88L350 81L356 88" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="18" y="126" width="190" height="54" rx="7" fill="#8b5cf6" fill-opacity="0.15" stroke="currentColor"/><text x="130" y="158">Đối tượng gói</text><path d="M113 81V126 M107 119L113 126L119 119" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M42 141l12 12 -12 12 -12 -12Z" fill="#f59e0b" stroke="currentColor"/></g>
+</svg>
+<ab-note>Hàm huỷ xét luật ngay giữa lần đọc và lần ghi.</ab-note>
+<ab-note>Hàm điều phối hỏi đối tượng gói trước khi lưu. Đối tượng gói không gọi database.</ab-note>
+</ab-toggle>
 
-Tìm ca có cả hai cờ bật. Đặt điều kiện mới lên trên phép kiểm đang thu tiền sẽ đổi kết quả ca đó. Đây là lý do cần giữ một ca có hai điều kiện cùng đúng dù đã thử riêng từng điều kiện.
+### 1.4 Domain model khác active record thế nào
 
-**Cố ý làm hỏng đường job.** Tạo bản sao và kiểm tra đường dẫn cuối lệnh kết thúc bằng `/copy`.
+**Active record** là đối tượng đại diện cho đúng một dòng trong bảng, tự đọc và tự lưu chính nó, có thể kèm vài luật. Ví dụ đối tượng địa chỉ tự kiểm "không rỗng" rồi gọi `save()` của chính nó. Hai cách này hay bị nhầm vì đều là "lớp có hàm nghiệp vụ".
 
-```sh
-LAB=$PWD
-WORK=$(mktemp -d)
-cp -R "$LAB" "$WORK/copy" && cd "$WORK/copy"
-pwd
-```
+| Active record | Domain model |
+|---|---|
+| Một đối tượng ứng với một dòng của một bảng | Đối tượng theo khái niệm của tiệm, có thể gom nhiều bảng (gói và sáu kỳ) |
+| Tự biết đọc và lưu chính nó | Không biết database, hàm điều phối lo đọc ghi |
+| Hợp khi luật xoay quanh đúng một dòng | Hợp khi nhiều thao tác cùng giữ một bộ luật trên nhiều dòng |
 
-Trong `run.ts` của bản sao, thay dòng `const job = () => cancel("move");` bằng đoạn sau. Vòng lặp sẽ thử cùng một cách ghi tắt ở cả hai bản.
+> **Nguồn.** Trong [catalog Patterns of Enterprise Application Architecture](https://martinfowler.com/eaaCatalog/), Martin Fowler xếp Transaction Script và Domain Model vào nhóm tổ chức logic nghiệp vụ, còn Active Record thuộc nhóm truy cập dữ liệu.
 
-```ts
-  const job = () => {
-    save({ ...read(), status: "cancelled" });
-    return "ok";
-  };
-```
+### 1.5 Câu hỏi của bài này
 
-Chạy lại `node --disable-warning=ExperimentalWarning run.ts sau`.
+Nhóm muốn viết mọi màn theo cùng một khuôn. Nên chọn cách nào cho màn sửa địa chỉ, cách nào cho màn huỷ gói? Và cách nào chặn được đường tắt của job ban đêm?
 
-```text
-sau script 9 PASS
-job ok cancelled
-sau model 9 PASS
-job ok cancelled
-```
+## 2. Ý chính
 
-**Tự tìm.** Ngoài việc gói đang giao bị huỷ, còn dữ liệu nào sai nếu nhìn theo quy định về một lần huỷ thành công? Vì sao dấu `#` trước trường riêng của lớp không giúp phát hiện lần ghi này?
+**Chọn cách viết cho từng thao tác theo ba điều: những luật nào phải đổi cùng nhau, cần đọc gì để quyết định, và có phải dựng lại trạng thái ở quá khứ không.**
+
+### 2.1 Ít luật, một đường gọi: transaction script là đủ
+
+Màn sửa địa chỉ đọc gói, kiểm chuỗi, cập nhật một trường. Một hàm 5 dòng đọc từ trên xuống là hiểu, không cần lớp nào.
+
+Nhưng hãy kiểm luật có thật sự ít không. Nếu nhãn giao hàng in bằng cách đọc lại địa chỉ hiện tại của gói, sửa địa chỉ hôm nay sẽ đổi luôn nơi giao của đơn đã đóng thùng. Khi đó đơn giao phải lưu bản sao địa chỉ lúc đóng thùng, còn màn sửa chỉ đổi địa chỉ cho các kỳ sau.
+
+### 2.2 Nhiều đường cùng giữ một luật: đặt luật ở một chỗ
+
+Màn huỷ chỉ có một ô nhập là lý do, nhưng cần đọc ngày hết cam kết, lần thu đang chạy và đơn đang giao; đếm ô nhập sẽ xếp nó ngang màn địa chỉ. Màn huỷ gói và job ban đêm cùng cần luật 1–8. Bằng chứng nên xem khi review là danh sách mọi đường ghi trạng thái gói, và đường nào đi qua chỗ giữ luật.
+
+- Nếu cả hai đường ghi cùng gọi một transaction script, thêm luật 8 chỉ sửa một hàm.
+- Nếu repo có lớp `Subscription` nhưng job không gọi tới nó mà tự duyệt các kỳ, thêm luật 8 vẫn phải tìm và sửa cả vòng lặp của job.
+
+Domain model đáng dùng khi nhiều thao tác (huỷ, tạm dừng, dời kỳ, mở lại) cùng phải biết "kỳ nào còn sửa được". Khi đó đối tượng gói giữ quyết định ấy một lần. Nhưng domain model không tự chặn đường tắt: job ở mục 1.2 không dựng đối tượng gói nào, nên không đi qua luật.
+
+### 2.3 Cần biết quá khứ: event-sourced domain model
+
+Một khách hỏi: "Thứ Hai tuần trước, lúc tiệm chốt danh sách giao, gói của tôi có đang tạm dừng không?" Cột trạng thái chỉ trả lời cho hôm nay. Lưu thêm ngày tạm dừng gần nhất cũng không đủ nếu khách đã mở lại rồi tạm dừng lần nữa hôm qua.
+
+**Event-sourced domain model** vẫn dùng đối tượng gói để quyết định, nhưng dữ liệu gốc là **chuỗi thay đổi đã được chấp nhận**: gói được tạo, tạm dừng, mở lại, tạm dừng. Muốn biết trạng thái ở một mốc, áp dụng lần lượt các thay đổi tới mốc đó. Chấp nhận việc mới thì ghi nối thêm vào chuỗi.
+
+Bảng ghi mọi lần nhân viên bấm nút không thay được chuỗi này. Nó có cả lần bị từ chối, và thiếu các thay đổi do job làm. Cái giá là phải giữ cách đọc mọi bản ghi cũ sau khi cấu trúc dữ liệu đổi. [Bài viết Event Sourcing của Fowler](https://martinfowler.com/eaaDev/EventSourcing.html) mô tả riêng cách lưu này.
+
+## 3. Con số và một phép tính thử
+
+Đếm công thêm luật 8 trên bản cài đầy đủ của nhóm cho cả hai cách, tính cả dòng trống và khai báo kiểu, không tính phần đọc ghi dùng chung. Code ở mục 1.3 là bản rút gọn (11 dòng), nên con số 13 và 31 không đếm lại được từ bài.
+
+<svg viewBox="0 0 460 160" role="img" aria-labelledby="arch11-2-t arch11-2-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto">
+<title id="arch11-2-t">Số dòng trước và sau khi thêm luật 8</title><desc id="arch11-2-d">Transaction script 13 lên 14 dòng, domain model 31 lên 32 dòng. Màu cam là dòng thêm.</desc>
+<g font-size="15" fill="currentColor" text-anchor="middle"><text x="12" y="18" text-anchor="start">Transaction script</text><rect x="12" y="26" width="117" height="30" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="70.5" y="46">13</text><rect x="129" y="26" width="9" height="30" fill="#f59e0b"/><text x="160" y="46">14</text><text x="12" y="84" text-anchor="start">Domain model</text><rect x="12" y="92" width="279" height="30" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/><text x="151.5" y="112">31</text><rect x="291" y="92" width="9" height="30" fill="#f59e0b"/><text x="322" y="112">32</text><text x="230" y="150">Độ dài theo số dòng, màu cam là dòng thêm</text></g>
+</svg>
+
+Công sửa hoà nhau: mỗi bản sửa một chỗ, thêm một dòng. Nhưng domain model vẫn dài hơn 32 − 14 = 18 dòng, gồm phần dựng đối tượng gói, lấy bản sao và hàm điều phối. Với một thao tác duy nhất là huỷ, chưa có thao tác thứ hai nào dùng lại được phần dài thêm đó.
+
+> **Chưa đo.** 18 dòng chênh không cho biết người mới đọc chậm hơn bao lâu.
+
+## 4. Mô hình hoá từng bước
+
+Bảng dưới là bảy ca thử hàm huỷ sau khi có luật 8. Cột "Đang thu" và "Đang giao" là ✓ khi gói đang ở trạng thái đó. Ở ca 2–7, gói có kỳ 1–3 đã thu, kỳ 4 thu lỗi, kỳ 5–6 chờ giao. Ở ca 1, gói đã huỷ từ trước nên theo luật 6 kỳ 5–6 đã là "đã huỷ".
+
+| Ca | Gói | Lý do | Còn cam kết | Đang thu | Đang giao | Kết quả |
+|---:|---|---|:-:|:-:|:-:|---|
+| 1 | Đã huỷ | (trống) | ✗ | ✗ | ✗ | `already` |
+| 2 | Hoạt động | (trống) | ✗ | ✗ | ✗ | `no_reason` |
+| 3 | Hoạt động | "chuyển nhà" | ✓ | ✗ | ✗ | `committed` |
+| 4 | Hoạt động | "chuyển nhà" | ✗ | ✓ | ✗ | `charging` |
+| 5 | Hoạt động | "chuyển nhà" | ✗ | ✗ | ✓ | `shipping` |
+| 6 | Hoạt động | "chuyển nhà" | ✗ | ✓ | ✓ | `charging`, vì luật 4 xét trước luật 8 |
+| 7 | Hoạt động | "chuyển nhà" | ✗ | ✗ | ✗ | `ok`: gói và kỳ 5–6 đã huỷ, kỳ 4 vẫn ghi lỗi |
+
+**Đổi một chi tiết.** Cho job ban đêm chạy ca 5 bằng đường tắt ở mục 1.2: đọc dòng gói, gán trạng thái "đã huỷ", lưu. Kết quả: gói "đã huỷ" dù đơn đang đi giao, kỳ 5–6 vẫn "chờ giao". Bảy ca thử ở trên vẫn qua hết, vì chúng gọi hàm huỷ chứ không gọi job. Transaction script hay domain model đều hỏng y như nhau.
 
 <details>
-<summary>Đối chiếu đường ghi và lịch</summary>
+<summary>Vì sao trường private của lớp `Subscription` không chặn được job?</summary>
 
-Job chỉ thay trạng thái gói. Hai kỳ cuối vẫn là `scheduled`. Tìm `save` trong `db.ts` sẽ thấy nó nhận cả dòng do bên gọi đưa vào. Job không cần chạm trường riêng vì nó chẳng tạo đối tượng gói nào. Ở bản thủ tục, job cũng bỏ qua luôn hàm chứa luật. Cả chín ca vẫn chạy qua hàm cũ, nên cần kiểm thêm kết quả và lịch sau khi gọi chính job.
+Trường private chỉ chặn code bên ngoài sửa một đối tượng gói đã dựng. Job không dựng đối tượng gói nào: nó đọc dòng dữ liệu thô, đổi một trường, rồi đưa cả dòng cho hàm `save`. Muốn chặn, hàm lưu gói chỉ được nhận đối tượng gói chứ không nhận dòng thô, hoặc job phải gọi cùng hàm huỷ. Ca thử cũng phải gọi chính job rồi kiểm cả trạng thái gói lẫn các kỳ.
 
 </details>
-
-**Khôi phục.** Chép lại bộ chạy rồi thử ngay trong bản sao.
-
-```sh
-cp "$LAB/run.ts" "$WORK/copy/run.ts"
-node --disable-warning=ExperimentalWarning run.ts sau
-cd "$LAB"
-```
-
-Cả hai dòng job trở lại `job shipping active`. Trên hệ thống thật, sửa đường gọi chỉ ngăn lần ghi sai tiếp theo. Hãy tìm riêng gói đã huỷ mà còn kỳ chờ, đối chiếu với đơn đã giao trước khi quyết định sửa lịch.
 
 ## 5. Khi nào không dùng
 
-**Đừng dựng đối tượng cho từng màn chỉ vì màn bên cạnh có một lớp.** Nếu lịch sử sửa địa chỉ chỉ có thay giới hạn độ dài và không có đơn nào đọc lại địa chỉ đó sau khi chốt, giữ thủ tục cập nhật và ca thử biên độ dài. Một lớp chỉ nhận chuỗi rồi chuyển tiếp cho hàm lưu chưa che được quyết định nào thêm.
+**Đừng dựng lớp cho mọi màn chỉ vì màn bên cạnh có lớp.** Dấu hiệu: các commit đã sửa màn địa chỉ chỉ thêm luật nhỏ kiểu "tối đa 200 ký tự", và không đơn nào đọc lại địa chỉ sau khi đóng thùng. Cách đơn giản hơn: giữ transaction script và một ca thử cho mỗi luật nhỏ đó. Lý do: một lớp chỉ nhận chuỗi rồi chuyển cho hàm lưu không giấu thêm quyết định nào.
 
-**Đừng ép mọi luật vào đối tượng đại diện một dòng.** Nếu mỗi lần gọi điều kiện huỷ trong vòng lặp, log lại có thêm một truy vấn lấy đơn, hãy lấy trước danh sách mã gói đang giao rồi truyền kết quả vào hàm xét điều kiện. Như vậy người đọc thấy ngay chi phí đọc và có thể thử luật bằng dữ liệu cố định.
+**Đừng ép mọi luật vào active record.** Dấu hiệu: để xét luật 8, đối tượng active record của mỗi gói tự truy vấn đơn đang giao của chính nó, nên job xét 1.000 gói chạy 1.000 truy vấn. Cách đơn giản hơn: một truy vấn lấy trước danh sách gói đang giao rồi truyền vào hàm xét luật. Lý do: thấy ngay chi phí đọc, và thử luật được bằng dữ liệu cố định.
 
-**Đừng chuyển sang lưu chuỗi thay đổi chỉ để in biên nhận.** Nếu bộ phận hỗ trợ chỉ tra biên nhận lúc huỷ, lưu bản chốt cùng mã gói sẽ trả lời trực tiếp. Dựng lại từ lịch sử còn đòi hỏi giữ cách hiểu của các phiên bản cũ, kể cả lúc cửa hàng đã đổi cách gọi trạng thái.
-
-Khi đã thấy nhiều thao tác cùng sao chép phép chọn kỳ, hãy chuyển riêng phần chọn kỳ trước. Ghim kết quả trên lịch có cả kỳ lỗi và kỳ đã thu, cho thủ tục cũ gọi đối tượng mới rồi chuyển từng đường ghi còn lại qua cùng quyết định. Giữ nguyên nơi lưu trong đợt đó để có thể đổi lại đường gọi nếu đối chiếu lệch. Màn địa chỉ vẫn phát hành độc lập với việc chuyển luật huỷ.
-
-Cái giá còn lại là phải quyết định cách đọc dữ liệu cũ. Nếu trước đây chỉ lưu trạng thái gói, ngày chuyển đổi có thể ghi nhận trạng thái đầu kỳ quan sát. Bạn vẫn không suy ra được những lần tạm dừng trước ngày đó. Hãy ghi rõ mốc sớm nhất trả lời được cho người dùng trước khi hứa tra cứu lịch sử.
+**Đừng chuyển sang event-sourced chỉ để in biên nhận huỷ.** Dấu hiệu: bộ phận hỗ trợ chỉ cần tra biên nhận huỷ, tức tờ xác nhận gửi khách ghi ngày huỷ, lý do và các kỳ bị huỷ. Cách đơn giản hơn: lúc huỷ, lưu một bản chốt, tức một dòng chép nguyên nội dung biên nhận và không sửa về sau. Lý do: dựng lại từ chuỗi thay đổi đòi giữ cách hiểu mọi phiên bản cũ, kể cả khi tiệm đã đổi tên trạng thái.
 
 ## 6. Tự kiểm
 
-**1. Vì sao một job mới chưa đủ để kết luận phải chuyển sang domain model?**
+**1. Có thêm job ban đêm cũng huỷ gói. Vì sao chừng đó chưa đủ để kết luận phải chuyển sang domain model?**
 
 <details>
 <summary>Đáp án</summary>
 
-Job có thể gọi lại nguyên thủ tục huỷ. Hãy tìm xem job cần quyết định khác ở đâu và có đang tự lặp lại cách chọn kỳ của thao tác khác hay không.
+Job có thể gọi lại đúng transaction script huỷ. Chỉ nên đổi cách viết khi job cần một quyết định khác, hoặc khi nhiều thao tác đang tự chép lại cách chọn kỳ của nhau.
 
 </details>
 
-**2. Vì sao phải thử cả gói đang thu và đang giao?**
+**2. Vì sao bộ ca thử phải có một gói vừa đang thu vừa đang giao?**
 
 <details>
 <summary>Đáp án</summary>
 
-Cả hai thứ tự kiểm đều chặn huỷ. Chỉ khi hai cờ cùng bật mới phân biệt được người gọi nhận lý do nào trước.
+Riêng từng điều kiện thì cả hai đều chặn huỷ, nên thứ tự xét không lộ ra. Chỉ khi cả hai cùng đúng mới thấy hàm trả `charging` hay `shipping`.
 
 </details>
 
-**3. Vì sao chỉ giữ trạng thái hiện tại và ngày cập nhật cuối không đủ để trả lời gói có hoạt động hôm qua không?**
+**3. Vì sao chỉ lưu trạng thái hiện tại và ngày cập nhật cuối không trả lời được "hôm qua gói có hoạt động không"?**
 
 <details>
 <summary>Đáp án</summary>
 
-Hai gói cùng tạm dừng sáng nay có thể khác nhau hôm qua. Một gói hoạt động cả ngày, gói kia chỉ vừa mở lại trước lần tạm dừng sáng nay.
+Gói X hoạt động suốt hôm qua, sáng nay tạm dừng. Gói Y tạm dừng từ tuần trước, chiều qua mở lại, sáng nay tạm dừng tiếp. Cả hai đều lưu "tạm dừng, cập nhật sáng nay", nhưng hôm qua X hoạt động cả ngày còn Y chỉ hoạt động từ chiều. Ngày cập nhật cuối chỉ giữ lần đổi gần nhất.
 
 </details>
 
-**Ôn lại — Bài 3. Hai file không import nhau nhưng lần nào đổi tiêu chí huỷ cũng sửa cả hai. Nên tìm gì?**
+**Ôn lại — Bài 3. Hai file không import nhau, nhưng lần nào đổi luật huỷ cũng phải sửa cả hai. Nên tìm gì?**
 
 <details>
 <summary>Đáp án</summary>
 
-Tìm cùng một quyết định bị viết hai lần và đối chiếu các ca biên. Lịch sử cùng sửa là dấu hiệu phụ thuộc khi thay đổi, vẫn phải đọc xem đó có thật là cùng một luật hay chỉ là hai việc được phát hành chung.
+Bài 3 gọi đây là coupling: hai phần phải sửa cùng nhau dù không gọi nhau. Tìm xem cùng một quyết định có đang được viết hai lần không, rồi so các ca biên của hai bản. Cũng có thể đó chỉ là hai việc tình cờ được sửa cùng đợt.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[msg-15-event-sourcing]] — Đọc khi cần dựng lại trạng thái tại một mốc trong quá khứ.
-- [[msg-16-cqrs]] — Đọc khi dữ liệu cần để hiển thị lịch khác hẳn dữ liệu cần để quyết định huỷ.
-- [[sd-27-hotel-reservation]] — Đọc khi muốn thử chọn nơi giữ luật cho một yêu cầu đặt phòng.
+- [[msg-15-event-sourcing]] — dựng lại trạng thái tại một mốc trong quá khứ từ chuỗi thay đổi.
+- [[msg-16-cqrs]] — khi dữ liệu cần để hiển thị lịch khác hẳn dữ liệu cần để quyết định huỷ.
+- [[sd-27-hotel-reservation]] — thử chọn nơi giữ luật cho một bài toán đặt phòng.
 
-→ **Bài 12 — Layered và MVC** — Khi đã chọn được nơi viết luật huỷ, làm sao biết màn nội bộ có đi qua nơi ấy trước khi ghi?
+→ **Bài 12 — Layered và MVC** — đã chọn được nơi viết luật huỷ, làm sao biết mọi màn đều đi qua nơi ấy trước khi ghi?
