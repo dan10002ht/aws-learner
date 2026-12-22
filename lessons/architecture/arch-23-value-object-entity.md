@@ -1,296 +1,260 @@
 # Bài 23 — Value object và entity
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Đặt hai màn hình cạnh nhật ký của cổng thanh toán, bạn đọc được ba con số cho cùng một kỳ cà phê giảm 25%. Màn khách ghi `14.17`, màn admin ghi `14.18`, cổng nhận `1417` cent. Khách mua một túi giá 18,90 nên nếu đổi về cent thì khách và cổng đang đồng ý với nhau. Người phụ trách bảng giá lấy máy tính nhân ra 14,175 rồi hỏi sẽ thu bao nhiêu nếu khách đổi thành hai túi. Nên giao cho phần nào của chương trình quyền quyết định nửa cent ấy đi đâu?
+### 1.1 Tiệm cà phê và luật tính tiền
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**. Khách mua một gói, tiệm giao cà phê 6 lần, mỗi lần gọi là một **kỳ**. Mỗi kỳ khách nhận một hoặc nhiều túi, giá một túi 18,90 USD, tức 1.890 cent. Gói có thể được giảm giá theo phần trăm.
 
-Cửa hàng chốt giá trên tổng của một kỳ, đúng nửa cent thì làm tròn lên. Bạn chọn cách sửa nào?
+Tiệm đặt một luật tính tiền:
 
-- A. Lấy chuỗi đã hiện cho khách làm đầu vào cho cả admin và cổng.
-- B. Tính số cent phải thu cho một túi rồi nhân với số túi để ba nơi luôn khớp.
-- C. Đưa đơn giá, số túi và mức giảm qua cùng một phép tính ra tiền của cả kỳ, sau đó mới đổi cách biểu diễn.
+> Tiền một kỳ = đơn giá × số túi × (1 − mức giảm). Chỉ làm tròn về cent nguyên một lần, trên tổng của cả kỳ; đúng nửa cent thì làm tròn lên.
 
-## 2. Cơ chế
+Có ba nơi trong app cần con số này: **màn khách** (khách xem trên điện thoại), **màn admin** (nhân viên tiệm xem) và **việc thu tiền** (chương trình chạy mỗi ngày, gửi số cent cần thu sang cổng thanh toán).
 
-### 2.1 Thử thay bằng một bản giống hệt
+### 1.2 Một kỳ, ba con số
 
-Chọn C. Với một túi, B cũng cho 1.418 cent. Đến hai túi, B cộng cả hai lần làm tròn lên. Còn A trao cho nơi chọn số chữ số sau dấu phẩy quyền thay đổi số tiền sẽ thu. Muốn biết nên đặt phép tính ở đâu, thử tách hai thứ đang xuất hiện trên cùng một dòng của màn admin, gói đang bán cho khách và giá của một kỳ.
+Gói của Lan giảm 25%, mỗi kỳ một túi. Theo luật: 1.890 × 0,75 = 1.417,5 cent, đúng nửa cent nên làm tròn lên 1.418 cent. Nhưng app đang lưu tiền bằng `number` theo đơn vị đô, và mỗi nơi tự kết thúc phép tính theo cách riêng:
 
-**Entity được nhận ra bằng định danh xuyên suốt vòng đời, còn hai value object có cùng giá trị nghiệp vụ thì thay thế được cho nhau và nên được giữ bất biến.**
+```ts
+const amount = 18.9 * 1 * (1 - 25 / 100);   // 14.174999999999999
 
-Gói đặt định kỳ là một entity, tức thực thể mà cửa hàng cần theo dõi từ lúc tạo đến lúc huỷ. Khách đổi thẻ rồi tạm dừng gói S2. Ngày mai họ muốn mở lại chính S2, cả các kỳ đã thanh toán vẫn phải tra được. So từng trường với bản chụp hôm qua sẽ thấy khác. Dựa vào mã gói trong hệ thống quản lý gói, ta vẫn nối được hai thời điểm trong cùng một lịch sử.
+const forCustomer = amount.toFixed(2);              // "14.17"
+const forAdmin = Math.round(amount * 100) / 100;    // 14.18
+const forGateway = Math.floor(amount * 100);        // 1417 cent
+```
 
-Thử chiều ngược lại. Một khách đặt hai gói giống nhau để gửi cho hai người thân. Nếu chỉ nhìn đơn giá, số túi, mức giảm và ngày bắt đầu, bạn không biết gói nào cần tạm dừng. Ngay cả khi hai địa chỉ giao cũng giống nhau, khách vẫn có quyền dừng một trong hai. Trong hình, lần theo hai mã bên trái để xem thông tin nào sẽ mất nếu ta gộp các gói có giá bằng nhau.
+1. Máy tính lưu số thập phân ở dạng nhị phân (số thực dấu phẩy động, floating point). 14,175 không lưu chính xác được, nên thành 14,17499… nằm ngay dưới điểm giữa. `toFixed(2)` vì vậy làm tròn xuống: màn khách hiện 14,17.
+2. Màn admin nhân 100 trước. Phép nhân này tình cờ cho đúng 1.417,5, rồi `Math.round` làm tròn lên 1.418: màn admin hiện 14,18.
+3. Việc thu tiền dùng `Math.floor`, luôn cắt xuống, nên gửi 1.417 cent. Cổng thu thiếu một cent so với luật.
+
+Đây là hai lỗi riêng. Lỗi thứ nhất là sai số khi lưu số thập phân. Lỗi thứ hai là mỗi nơi tự chọn cách bỏ phần lẻ: kể cả có đúng 1.417,5, cắt xuống vẫn trái luật.
+
+### 1.3 Value object là gì
+
+**Value object là một đối tượng chỉ được nhận ra bằng giá trị của nó: hai cái cùng giá trị thì thay nhau được, và nó không đổi sau khi tạo (bất biến).** Nó mang theo các phép tính có nghĩa trên giá trị ấy.
+
+Hình dung tờ 10 đô trong ví. Ai đổi cho bạn một tờ 10 đô khác, bạn không quan tâm, vì thứ bạn cần là mệnh giá. Muốn có 15 đô thì bạn nhận thêm tiền, chứ không sửa số in trên tờ giấy.
+
+Với tiền, ta thay `number` bằng một lớp `Money` giữ số cent nguyên. Để code ngắn, ví dụ chỉ nhận mức giảm là số phần trăm nguyên:
+
+```ts
+class Money {
+  readonly cents: number;
+  constructor(cents: number) {
+    if (!Number.isSafeInteger(cents) || cents < 0) throw new Error("bad amount");
+    this.cents = cents;
+    Object.freeze(this);
+  }
+  total(quantity: number, percentOff: number): Money {
+    const scaled = this.cents * quantity * (100 - percentOff); // gấp 100 lần
+    return new Money(Math.floor((scaled + 50) / 100));
+  }
+}
+```
+
+Tính tiền kỳ của Lan đi qua ba bước:
+
+1. `new Money(1890)`: constructor chỉ nhận số cent nguyên, không âm, đủ nhỏ để JavaScript lưu chính xác (`isSafeInteger`). Truyền 18,9 vào sẽ bị từ chối ngay.
+2. `total(1, 25)`: nhân toàn số nguyên, 1.890 × 1 × 75 = 141.750. Kết quả này gấp 100 lần số cent thật. Cộng 50 (tức nửa cent) rồi chia 100 và bỏ phần lẻ: 141.800 / 100 = 1.418. Cộng nửa trước khi cắt chính là "đúng nửa thì làm tròn lên".
+3. `total` trả về một `Money` **mới**. Giá gốc vẫn là 1.890 cent.
+
+Ba nơi giờ cùng gọi `total` và nhận 1.418 cent, chỉ đổi sang chuỗi "14,18" ở bước hiển thị.
+
+Vì sao phải bất biến? Object giá 1.890 cent được dùng chung cho mọi gói. Nếu `total` sửa thẳng `this.cents` thành 1.418, lần tính tiếp theo cho khách khác sẽ giảm 25% trên giá đã giảm. `readonly` để TypeScript báo lỗi khi có code gán lại trường, còn `Object.freeze` chặn việc gán đó lúc chạy.
+
+### 1.4 Entity là gì, khác value object thế nào
+
+**Entity là đối tượng được nhận ra bằng một mã không đổi suốt đời nó, dù các thuộc tính khác thay đổi.**
+
+Lan đặt hai gói giống hệt nhau để gửi cho hai người thân: cùng giá, cùng mức giảm, cùng ngày bắt đầu. Tiệm đặt mã S1 và S2. Tuần sau Lan xin tạm dừng S2. Nếu chỉ nhìn giá, số túi và mức giảm, app không biết dừng gói nào. Mã gói là thứ duy nhất phân biệt hai gói, và nó nối lịch sử của S2 từ lúc tạo, qua lúc đổi thẻ, đến lúc tạm dừng.
 
 <svg viewBox="0 0 480 190" role="img" aria-labelledby="arch23-id-t arch23-id-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch23-id-t">Hai gói, một mức giá</title><desc id="arch23-id-d">Hai đường nối cùng đến mức 1.418 cent. Mỗi mã gói giữ một lịch sử riêng.</desc>
+<title id="arch23-id-t">Hai gói, một mức giá</title><desc id="arch23-id-d">Gói S1 và S2 cùng nối tới mức giá 1.418 cent mỗi kỳ. Mỗi mã gói giữ một lịch sử riêng.</desc>
 <g font-size="15" text-anchor="middle" fill="currentColor">
 <rect x="10" y="14" width="180" height="62" rx="8" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/>
 <rect x="10" y="111" width="180" height="62" rx="8" stroke="currentColor" fill="#8b5cf6" fill-opacity="0.15"/>
 <text x="100" y="39">Gói S1 · đang giao</text>
-<text x="100" y="62">6 kỳ còn chờ</text>
+<text x="100" y="62">6 kỳ chờ giao</text>
 <text x="100" y="136">Gói S2 · tạm dừng</text>
-<text x="100" y="159">5 kỳ còn chờ</text>
+<text x="100" y="159">6 kỳ chờ giao</text>
 <path d="M190 45 H225 L280 94 L225 142 H190" stroke="currentColor" fill="none"/>
 <rect x="280" y="63" width="188" height="62" rx="8" stroke="currentColor" fill="#10b981" fill-opacity="0.15"/>
-<text x="374" y="89">Cùng giá mỗi kỳ</text>
+<text x="374" y="89">Cùng tiền mỗi kỳ</text>
 <text x="374" y="111">1.418 cent</text>
-
 </g>
 </svg>
 
-Với khoản tiền của kỳ, bạn có thể lấy 1.418 cent tính từ bảng giá hoặc dựng lại 1.418 cent từ dòng đã lưu. Trong cửa hàng chỉ dùng một loại tiền này, hai giá trị trả lời như nhau cho câu hỏi “phải thu bao nhiêu?”. Đó là một value object, một đối tượng mô tả giá trị cùng các phép tính có nghĩa trên giá trị ấy. Nếu cần biết lần thu nào phải hoàn lại, hãy tìm mã giao dịch. Hai lần thu cùng số tiền vẫn là hai giao dịch.
+Hai gói là hai entity. Số tiền mỗi kỳ của chúng là một value object: 1.418 cent của S1 và 1.418 cent của S2 thay nhau được.
 
-> **Nguồn.** Eric Evans yêu cầu mô hình chỉ ra thế nào là cùng một thứ. Ở mục Value Objects, ông khuyên đặt hành vi liên quan cạnh thuộc tính và giữ giá trị bất biến. [DDD Reference, mục Entities và Value Objects](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf)
+| Value object | Entity |
+|---|---|
+| Nhận ra bằng giá trị: 1.418 cent là 1.418 cent | Nhận ra bằng mã: S1 khác S2 dù mọi trường giống nhau |
+| Không đổi; muốn giá trị khác thì tạo cái mới | Thuộc tính đổi theo thời gian, mã giữ nguyên |
+| Ví dụ: số tiền, kỳ hạn giao, địa chỉ in trên nhãn | Ví dụ: gói, giao dịch thanh toán, mục "nhà" trong sổ địa chỉ |
 
-Cùng một khái niệm có thể đổi vai khi đi qua ranh giới ở Bài 21. Trong sổ địa chỉ, khách chọn “nhà”, sửa số phòng từ 301 sang 302 và mong các gói đang dùng mục “nhà” sẽ theo địa chỉ mới. Mục này cần một mã ổn định ngay cả khi khách đổi cả tên gợi nhớ. Ở nơi lưu bằng chứng giao hàng, địa chỉ trên nhãn đã in là một giá trị tại thời điểm gửi. Đọc lại nhãn tháng trước mà thấy 302 thì đã mất bằng chứng về nơi thực sự gửi hàng.
+### 1.5 Câu hỏi của bài này
 
-Vì vậy hãy thử viết hai test trước khi nhìn khoá chính. Một test đổi thuộc tính rồi tìm lại đúng đối tượng cũ. Test kia tạo hai bản riêng có cùng nội dung rồi thay bản này bằng bản kia. Khi test thứ nhất diễn tả yêu cầu của người dùng, bạn cần tìm định danh và phạm vi của nó. Khi chỉ test thứ hai có ý nghĩa, thêm một mã ngẫu nhiên có thể khiến hai giá trị đáng lẽ bằng nhau lại bị coi là khác.
+Đặt phép tính tiền vào value object được gì so với một hàm dùng chung, và không che được gì? Hai value object được coi là bằng nhau khi nào? Cùng một thứ, như địa chỉ, khi nào là entity, khi nào là value object?
 
-### 2.2 Một phép tính trả về một giá trị mới
+## 2. Ý chính
 
-Đọc `s2-hexagonal/src/app/pricing.ts` từ hàm dùng chung xuống ba hàm gọi nó. Bài 14 đã tách cổng thanh toán ra ngoài. Ngay trong phần nghiệp vụ vẫn còn ba cách kết thúc phép tính.
+**Thứ được nhận ra bằng mã và có lịch sử là entity; thứ chỉ có nghĩa qua giá trị là value object, và nên giữ nó bất biến, kèm phép tính của nó, để mọi nơi tính ra cùng một kết quả.**
 
-```ts
-function discountedAmount(price: number, order: Order) {
-  return price * order.quantity * (1 - order.discount_percent / PERCENT_SCALE);
-}
-```
+### 2.1 Làm tròn một lần, trên cả kỳ
 
-Hàm cho khách gọi `toFixed(2)` qua hằng số định dạng. Với 18,90 nhân 0,75, in giá trị trung gian đến 18 chữ số có nghĩa sẽ thấy `14.1749999999999989`. Nó nằm ngay dưới điểm giữa. Hàm cho admin nhân tiếp với 100, bước nhân này cho số biểu diễn được là `1417.5`, rồi `Math.round` lấy 1418. Hàm cho cổng dùng `Math.floor` nên lấy 1417. Sai số biểu diễn và quyết định cắt phần lẻ là hai nguyên nhân riêng. Kể cả có chính xác 1.417,5 cent thì cắt xuống vẫn trái thoả thuận.
+Gói của Lan đổi sang hai túi mỗi kỳ. Luật nói chốt trên tổng cả kỳ: 1.890 × 2 × 75 = 283.500, cộng 50 rồi chia 100 và bỏ phần lẻ được 2.835 cent.
 
-Mở `s3-domain/src/domain/money.ts`. Ngay lúc tạo tiền, người gọi phải đưa vào số cent nguyên không âm nằm trong miền số nguyên an toàn của JavaScript. Miền ấy cho phép phân biệt hai số nguyên liên tiếp. Một khoản tiền âm sẽ cần mô hình khác nếu cửa hàng muốn biểu diễn hoàn tiền bằng số âm.
-
-```ts
-  constructor(cents: number) {
-    if (!Number.isSafeInteger(cents) || cents < 0) throw new RuleViolation("bad amount");
-    this.cents = cents;
-    Object.freeze(this);
-  }
-```
-
-Trường `readonly` giúp TypeScript bắt phép gán khi kiểm kiểu. `Object.freeze` chặn đổi trường lúc chạy. Nó chỉ khoá lớp ngoài, vừa đủ vì trường duy nhất ở đây là một số. Nếu `total` sửa luôn giá gốc, lần tính tiếp theo cho khách khác có thể giảm thêm 25% trên giá đã giảm. Trả về một `Money` mới giữ cho cả hai lần báo giá cùng xuất phát từ 1.890 cent.
-
-Trong `total`, số túi phải nguyên dương và an toàn, phần trăm phải hữu hạn trong đoạn từ 0 đến 100. Tiếp đó hàm đọc cách JavaScript viết số phần trăm dưới dạng chuỗi để lập phân số. Chẳng hạn 12,5% chiếm 125 phần trong 1.000, nên còn 875 phần. Đọc ba dòng cuối để xem phép chia xảy ra sau những phép nhân nào.
-
-```ts
-    const remaining = denominator - BigInt(digits.replace(".", ""));
-    const numerator = BigInt(this.cents) * BigInt(quantity) * remaining;
-    return new Money(Number((numerator + denominator / 2n) / denominator));
-```
-
-`BigInt` giữ số nguyên trong phép nhân trung gian, kể cả khi tử số lớn hơn miền an toàn của `number`. Chia hai số nguyên không âm theo cách này bỏ phần dư. Cộng nửa mẫu trước khi chia khiến phần dư từ nửa mẫu trở lên đẩy thương sang số nguyên kế tiếp. Khi đổi thương về `number`, constructor lại kiểm miền của kết quả. Cách cộng này dựa vào điều kiện không âm mà constructor đã kiểm.
-
-#### ⏸ Dừng lại — đoán trước
-
-Bạn đọc lại 1.418 cent từ SQLite và dựng một `Money` mới. Biến `sale` vẫn trỏ đến kết quả vừa tính, `saved` trỏ đến bản vừa dựng. Trong s3, kiểm tra nào xác nhận hai số tiền bằng nhau?
-
-- A. `sale === saved` vì cả hai đều đã bị khoá.
-- B. `sale.cents === saved.cents` vì cửa hàng chỉ dùng một loại tiền.
-- C. So mã gói của hai kỳ vì mỗi gói có một giá.
-
-Chọn B. Phép so trực tiếp hai object trong JavaScript kiểm xem chúng có trỏ đến cùng đối tượng trong bộ nhớ. Đóng băng hai đối tượng không làm chúng nhập thành một. S3 chưa có phương thức `equals`. Nếu cửa hàng nhận thêm loại tiền khác, cần đưa mã tiền vào phép so, vào dữ liệu lưu và cả quy ước đơn vị nhỏ nhất. Hai con số 1418 khi ấy chưa đủ thông tin.
-
-### 2.3 Kỳ hạn cũng cần đơn vị
-
-Giả sử cửa hàng cho chọn giao mỗi 28 ngày hoặc mỗi tháng. Bắt đầu ngày 1 tháng 3, cộng 28 ngày ra 29 tháng 3, còn cộng một tháng ra 1 tháng 4. Một trường `interval` với con số 1 chỉ có nghĩa khi người viết và người đọc ngầm dùng cùng đơn vị. Một value object kỳ hạn có thể giữ cặp số lượng và đơn vị, từ chối số lượng bằng 0 và cung cấp phép tìm ngày kế tiếp.
-
-Khi ấy hãy hỏi thêm ngày 31 tháng 1 đi tới đâu trong tháng 2, và sau đó tháng 3 có về ngày 31 không. Nếu cần bám ngày đăng ký, phép tính phải nhận cả ngày gốc và số thứ tự kỳ. Chỉ chuyền ngày 28 tháng 2 sang lần tính kế tiếp đã đánh mất dữ kiện để phân biệt người đăng ký ngày 28 với người đăng ký ngày 31. Hai kỳ hạn cùng một tháng vẫn bằng nhau, còn ngày gốc thuộc về lịch cụ thể.
-
-> **Suy luận.** Đây là yêu cầu giả định để thử cách chọn kiểu. S3 chỉ có `interval_days` và sinh ngày giao bằng bước cố định theo ngày. Với yêu cầu hiện tại, thêm nhánh tháng vào code sẽ buộc nhóm tự đoán luật cuối tháng.
-
-Khi đọc một codebase khác, chọn một lệnh thật và thử ba câu hỏi sau. Nếu hai cột đều có dấu hiệu đúng, hãy xem có phải bạn đang gộp vật được theo dõi với một thuộc tính của nó, như giao dịch và số tiền.
-
-| Câu hỏi khi đọc lệnh | Nghiêng về entity | Nghiêng về value object |
-|---|---|---|
-| Hai bản giống hết nội dung, người dùng có chọn riêng một bản để sửa không? | Có, phải chỉ ra mã cần sửa | Thay bản nào cũng được |
-| Khi nội dung đổi, điều gì phải giữ? | Lịch sử nối theo cùng mã | Bản cũ giữ nguyên ở nơi đã dùng |
-| Khi đọc từ hai nguồn, so gì để nhận ra cùng thứ? | Định danh trong cùng phạm vi | Các thành phần có nghĩa sau khi thống nhất đơn vị |
-
-## 3. Con số và một phép tính thử
-
-Với một túi, lấy phần nguyên của (1.890 × 75 + 50) / 100 được 1.418 cent. Với hai túi, phần nguyên của (1.890 × 2 × 75 + 50) / 100 là 2.835 cent. Đổi tab để nhìn vị trí hai phần nửa cent biến mất.
+Một cách viết sai trông rất hợp lý: tính tiền một túi trước (1.418 cent), rồi nhân 2 được 2.836 cent. Bấm tab để thấy một cent thừa đến từ đâu.
 
 <ab-toggle data-labels="Từng túi|Cả kỳ">
 <svg viewBox="0 0 480 210" role="img" aria-labelledby="arch23-round0-t arch23-round0-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch23-round0-t">Làm tròn từng túi</title><desc id="arch23-round0-d">Hai nửa cent được cộng chung hoặc được làm tròn riêng.</desc>
+<title id="arch23-round0-t">Làm tròn từng túi</title><desc id="arch23-round0-d">Mỗi túi 1.417,5 cent được làm tròn riêng lên 1.418, cộng lại 2.836 cent.</desc>
 <g font-size="15" text-anchor="middle" fill="currentColor">
 <rect x="25" y="8" width="190" height="40" rx="8" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/>
-<text x="120" y="34">1.417,5 cent</text>
+<text x="120" y="34">Túi 1 · 1.417,5 cent</text>
 <text x="120" y="88">1.418</text>
 <rect x="265" y="8" width="190" height="40" rx="8" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/>
-<text x="360" y="34">1.417,5 cent</text>
+<text x="360" y="34">Túi 2 · 1.417,5 cent</text>
 <text x="360" y="88">1.418</text>
 <path d="M120 48 V66 M360 48 V66 M120 98 V116 H360 V98 M240 116 V151" fill="none" stroke="currentColor"/>
 <text x="240" y="86">làm tròn</text>
 <rect x="140" y="151" width="200" height="45" rx="8" stroke="currentColor" fill="#f43f5e" fill-opacity="0.15"/>
 <text x="240" y="179">2.836 cent</text>
-
 </g>
 </svg>
 <svg viewBox="0 0 480 210" role="img" aria-labelledby="arch23-round1-t arch23-round1-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch23-round1-t">Làm tròn cả kỳ</title><desc id="arch23-round1-d">Hai nửa cent được cộng chung hoặc được làm tròn riêng.</desc>
+<title id="arch23-round1-t">Làm tròn cả kỳ</title><desc id="arch23-round1-d">Hai túi 1.417,5 cent được cộng thành 2.835 cent trước khi làm tròn.</desc>
 <g font-size="15" text-anchor="middle" fill="currentColor">
 <rect x="25" y="8" width="190" height="40" rx="8" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/>
-<text x="120" y="34">1.417,5 cent</text>
+<text x="120" y="34">Túi 1 · 1.417,5 cent</text>
 <text x="120" y="88">1.417,5</text>
 <rect x="265" y="8" width="190" height="40" rx="8" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/>
-<text x="360" y="34">1.417,5 cent</text>
+<text x="360" y="34">Túi 2 · 1.417,5 cent</text>
 <text x="360" y="88">1.417,5</text>
 <path d="M120 48 V66 M360 48 V66 M120 98 V116 H360 V98 M240 116 V151" fill="none" stroke="currentColor"/>
 <text x="240" y="86">giữ nguyên</text>
 <rect x="140" y="151" width="200" height="45" rx="8" stroke="currentColor" fill="#10b981" fill-opacity="0.15"/>
 <text x="240" y="179">2.835 cent</text>
-
 </g>
 </svg>
-<ab-note>Mỗi túi tăng nửa cent. Hai lần tăng cộng thành một cent.</ab-note>
-<ab-note>Hai phần lẻ ghép thành một cent nguyên trước khi làm tròn.</ab-note>
+<ab-note>Mỗi túi lẻ nửa cent và được làm tròn lên riêng, nên hai túi thừa tổng cộng một cent.</ab-note>
+<ab-note>Hai nửa cent ghép thành một cent nguyên trước khi làm tròn, nên không thừa.</ab-note>
 </ab-toggle>
 
-Nếu khách mua hai lần riêng, mỗi lần một túi, hai lần thu 1.418 cent lại đúng theo chính sách này. Điểm quyết định là cửa hàng chốt tổng cho mỗi kỳ. Hãy hỏi người duyệt giá sẽ làm tròn theo túi, theo dòng hay theo hoá đơn trước khi đưa phép tính vào kiểu dùng chung.
+`Money.total` nhận cả số túi nên giữ phần lẻ tới khi nhân xong rồi mới làm tròn một lần. Nói cho công bằng: một hàm dùng chung đủ tham số như `totalCents(price, qty, pct)` cũng che được lỗi làm tròn này; chỉ hàm nhận một số như `roundCents(x)` mới để nơi gọi tự chọn làm tròn trước hay sau khi nhân.
 
-Lab lấy 100 đơn giá liên tiếp từ 1.800 đến 1.899 cent, mỗi giá thử sáu mức giảm 0%, 10%, 12,5%, 25%, 50% và 100%. Mỗi cặp dùng một túi. Cột đầu đếm cặp có ít nhất hai nơi khác nhau sau khi đổi về cent. Cột sau đối chiếu từng nơi với phép tính độc lập theo phần nghìn, chỉ cần một nơi sai thì tính một cặp.
+Lợi thật của `Money` nằm ở hai chỗ khác. Constructor chặn số đô lẻ như 18,9 ngay lúc tạo, nên không ai lỡ truyền sai đơn vị. Phép tính đi kèm kiểu, nên ai cầm một `Money` là thấy ngay `total`, khó tự viết một phép tính khác. Nhưng nó không ngăn nơi gọi ghép kết quả sai cách, như mục 4 cho thấy.
 
-| Cùng 600 cặp giá và mức giảm | Ba nơi không khớp | Có nơi sai theo luật |
+### 2.2 Hai value object bằng nhau khi nào
+
+Việc thu tiền tính `sale = price.total(1, 25)`, rồi đọc lại 1.418 cent từ database và dựng `saved = new Money(1418)`. Phép `sale === saved` cho `false`, vì trong JavaScript `===` trên hai object chỉ hỏi chúng có phải cùng một object trong bộ nhớ không. Value object phải so bằng giá trị: `sale.cents === saved.cents` cho `true`.
+
+So bằng giá trị chỉ đúng khi mọi thành phần cùng đơn vị. Tiệm chỉ dùng một loại tiền nên so số cent là đủ; nhận thêm euro thì mã loại tiền phải vào cả phép so lẫn dữ liệu lưu.
+
+Kỳ hạn giao cũng cần đơn vị: từ ngày 1/3, cộng 28 ngày ra 29/3, cộng một tháng ra 1/4, nên trường `interval = 1` không đủ nghĩa. Value object kỳ hạn giữ cả số lượng lẫn đơn vị và có phép tìm ngày giao kế tiếp.
+
+> **Nguồn.** Eric Evans, [DDD Reference, mục Entities và Value Objects](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf): entity được nhận ra bằng định danh xuyên vòng đời; value object nên giữ bất biến và đặt hành vi liên quan cạnh thuộc tính của nó.
+
+### 2.3 Cùng một địa chỉ, hai vai
+
+Trong sổ địa chỉ, Lan có một mục tên "nhà". Lan sửa số phòng từ 301 sang 302 và mong mọi gói đang giao về "nhà" đi theo địa chỉ mới. Mục "nhà" là entity: cần một mã cố định để các gói trỏ tới, kể cả khi Lan đổi tên mục.
+
+Địa chỉ in trên nhãn đã gửi thì khác: đó là giá trị tại lúc gửi. Nếu nhãn tháng trước trỏ tới mục "nhà" và giờ đọc ra 302, tiệm mất bằng chứng hàng đã gửi đi đâu. Vì vậy nhãn chép lại địa chỉ dưới dạng value object.
+
+Khi phân vân, hỏi ba câu:
+
+| Câu hỏi | Nghiêng về entity | Nghiêng về value object |
+|---|---|---|
+| Hai bản giống hệt, người dùng có chọn riêng một bản để sửa không? | Có, phải chỉ ra mã | Thay bản nào cũng được |
+| Khi nội dung đổi, điều gì phải giữ? | Lịch sử nối theo cùng mã | Bản cũ giữ nguyên ở nơi đã dùng |
+| So gì để biết hai bản là một? | Mã, trong cùng phạm vi (mã gói S1 chỉ có nghĩa trong app của tiệm) | Mọi thành phần, cùng đơn vị |
+
+## 3. Con số và một phép tính thử
+
+Thử trên 600 cặp: 100 đơn giá từ 1.800 đến 1.899 cent, mỗi giá với sáu mức giảm 0%, 10%, 12,5%, 25%, 50%, 100%, mỗi cặp một túi. Bản `Money` đầy đủ đổi phần trăm sang phần nghìn để nhận cả 12,5%. Cột "không khớp" đếm cặp mà ba nơi cho số cent khác nhau, cột "sai luật" đếm cặp có ít nhất một nơi khác phép tính tay theo luật.
+
+| 600 cặp, một túi | Ba nơi không khớp | Có nơi sai luật |
 |---|---:|---:|
-| s2 | 221 | 234 |
-| s3 | 0 | 0 |
+| `number`, ba cách làm tròn | 221 | 234 |
+| `Money` | 0 | 0 |
 
-Thử kiểm hiệu 234 − 221 = 13. Mọi cặp lệch nhau chắc chắn có ít nhất một nơi sai. Vậy còn 13 cặp cùng sai ở cả ba nơi. Chẳng hạn 1.806 × 75 / 100 = 1.354,5 cent. S2 cho khách 13,54, admin 13,54 và cổng 1.354 cent. Một test chỉ đòi ba nơi đồng ý sẽ duyệt nhầm cả 13 cặp này.
+Vì sao cột sai luật lớn hơn? Cặp nào không khớp thì chắc chắn có nơi sai, nên 221 cặp đó đều nằm trong 234. Còn lại 234 − 221 = 13 cặp mà ba nơi **cùng sai giống nhau**. Ví dụ đơn giá 1.806 cent, giảm 25%: 1.806 × 0,75 = 1.354,5, luật đòi 1.355 cent. Nhưng 13,545 cũng lưu thành số hơi nhỏ hơn, nên màn khách 13,54, màn admin 13,54, việc thu tiền 1.354 cent. Một test chỉ kiểm "ba nơi đồng ý" sẽ cho qua cả 13 cặp này.
 
-## 4. Thực hành
+> **Chưa đo.** Phép đếm trên hàm tính, một loại tiền, một túi mỗi cặp. Chưa đo trên dữ liệu thu tiền thật.
 
-Dùng Node.js từ 22.18, giữ các thư mục s2 và s3 cạnh lab. Từ gốc repo, chạy bản trước.
+## 4. Mô hình hoá từng bước
 
-```bash
-cd labs/architecture/arch-23-money
-npm run truoc
-```
+Đi qua `Money.total` từng lượt. Cột "gấp 100" là tích nguyên trước khi chia.
 
-```text
-1890 cent, giảm 25%, 1 túi { customer: '14.17', admin: 14.18, gateway: 1417 }
-1890 cent, giảm 25%, 2 túi { customer: '28.35', admin: 28.35, gateway: 2835 }
-{ pairs: 600, mismatch: 221, wrong: 234 }
-```
+| Lượt | Đơn giá, số túi, mức giảm | Gấp 100 | Cộng 50 | Chia 100, bỏ lẻ |
+|---:|---|---:|---:|---:|
+| 1 | 1.890, 1 túi, 25% | 141.750 | 141.800 | 1.418 |
+| 2 | 1.890, 2 túi, 25% | 283.500 | 283.550 | 2.835 |
+| 3 | 1.890, 1 túi, 0% | 189.000 | 189.050 | 1.890 |
+| 4 | 1.806, 1 túi, 25% | 135.450 | 135.500 | 1.355 |
 
-Mở `compare.ts`. Hàm `s2` đổi cent sang đơn vị lớn trước khi gọi ba hàm thật. Trong `measure`, chuỗi khách luôn có hai chữ số lẻ nên bỏ dấu chấm để đọc cent. Với số của admin, nhân 100 rồi làm tròn để bỏ sai số khi đọc một giá đã chốt đến cent. Cổng đã nhận cent. Đọc tiếp cách tính `expected` rồi thử tự thay mức giảm 12,5 vào biểu thức.
+Lượt 1 và 4 là hai ca đúng nửa cent, được làm tròn lên. Ở lượt 2 và 3 số tiền đã chẵn cent, nên nửa cent cộng thêm bị bỏ khi chia.
 
-```ts
-      const expected = Math.floor((price * (1000 - rate * 10) + 500) / 1000);
-```
-
-Sáu mức giảm đều biểu diễn được bằng phần nghìn nguyên, các tích trong mẫu nhỏ nên phép kiểm này không cần dùng lại `Money.total`. Hàm `s3` trong lab gọi `Money` thật rồi dựng lại ba dạng đầu ra. Trong app, ba nơi ở `src/app/subscriptions.ts`, `admin.ts` và `charge.ts` tự gọi cùng phương thức. Lab đo phép tính, không mở máy chủ HTTP.
-
-```bash
-npm run sau
-npm test
-```
-
-```text
-1890 cent, giảm 25%, 1 túi { customer: '14.18', admin: 14.18, gateway: 1418 }
-1890 cent, giảm 25%, 2 túi { customer: '28.35', admin: 28.35, gateway: 2835 }
-{ pairs: 600, mismatch: 0, wrong: 0 }
-```
-
-Cả bốn test qua. Giờ cố ý làm hỏng cách gọi mà vẫn giữ nguyên lớp tiền. Sao chép cả hai thư mục nguồn để các đường dẫn import tương đối còn đúng.
-
-```bash
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R "$LAB" "$WORK/copy"
-cp -R ../s2-hexagonal ../s3-domain "$WORK"
-cd "$WORK/copy"
-pwd
-```
-
-Kiểm tra đường dẫn kết thúc bằng `/copy` trong thư mục tạm. Trong hàm `s3` của `compare.ts`, thay vế phải của dòng khai báo `total` bằng `new Money(new Money(priceCents).total(1, percent).cents * quantity)`. Đoán bộ đếm nào sẽ tăng rồi chạy lại.
-
-```bash
-npm run sau
-npm test
-```
-
-```text
-1890 cent, giảm 25%, 1 túi { customer: '14.18', admin: 14.18, gateway: 1418 }
-1890 cent, giảm 25%, 2 túi { customer: '28.36', admin: 28.36, gateway: 2836 }
-{ pairs: 600, mismatch: 0, wrong: 0 }
-```
-
-**Tự tìm.** Đọc tên test duy nhất bị đỏ. Vì sao cả phép kiểm độc lập cũng không làm bộ đếm tăng? Nếu tăng gấp đôi số đơn giá thì có bắt được lỗi vừa tạo không?
+**Đổi một chi tiết.** Việc thu tiền đổi cách gọi: tính `price.total(1, 25)` cho một túi rồi `new Money(oneBag.cents * 2)` cho hai túi. Lớp `Money` không hề sửa. Lượt 1 vẫn ra 1.418, nhưng lượt 2 ra 2.836 cent, thừa một cent. Bộ thử 600 cặp ở mục 3 vẫn báo 0 lỗi.
 
 <details>
-<summary>Đối chiếu sau khi tìm chỗ truyền số túi</summary>
+<summary>Vì sao bộ thử 600 cặp không bắt được lỗi này?</summary>
 
-Test `hai túi tính chung` đòi 2.835 cent. Vòng đo gọi `quote(price, 1, rate)`, nhân lại với 1 không làm lộ lần làm tròn sớm. Thêm giá vẫn chỉ thử một túi. Muốn mở rộng vòng đo, cho số túi chạy qua cả 1 và 2, nhớ nhân số túi vào tử số trước khi cộng 500 trong phép kiểm.
+Mọi cặp trong bộ thử chỉ có một túi, và nhân 1.418 với 1 không làm lộ lần làm tròn sớm. Phải thêm test hai túi giảm 25% đòi đúng 2.835 cent.
 
 </details>
-
-Khôi phục file trên bản sao, kiểm dòng hai túi trở về 2835 và bốn test qua rồi quay lại thư mục ban đầu.
-
-```bash
-cp "$LAB/compare.ts" .
-npm run sau
-npm test
-cd "$LAB"
-```
 
 ## 5. Khi nào không dùng
 
-**Chỉ đếm để hiển thị.** Nếu một truy vấn trả số kỳ đang chờ và nơi duy nhất dùng nó là nhãn trên màn admin, một `number` tên rõ là đủ. Không có hai đơn vị cần dịch hay phép tính cần buộc người gọi tuân theo.
+**Chỉ đếm để hiển thị.** Số kỳ đang chờ giao chỉ dùng cho một nhãn trên màn admin. Một `number` tên rõ là đủ, vì không có đơn vị cần giữ hay phép tính cần buộc mọi nơi làm giống nhau.
 
-**Chỉ có một phép đổi ở biên.** Nếu báo cáo chỉ nhận cent nguyên từ sổ đã chốt và xuất một cột văn bản, dùng một hàm định dạng có test cho 0, 1 và 100 cent. Dựng lại cả chính sách giảm giá ở đây còn tạo cơ hội tính lại tiền quá khứ theo bảng giá hôm nay.
+**Chỉ có một phép đổi ở biên.** Báo cáo chỉ nên in số cent đã thu; một hàm định dạng có test cho 0, 1 và 100 cent là đủ. Nếu gọi lại `Money.total` thì báo cáo tính lại tiền kỳ cũ theo giá hiện tại và có thể in sai số đã thu.
 
-**Đối tượng có đời sống riêng.** Nếu nhân viên cần tra một phiếu giảm giá đã phát cho ai, dùng lúc nào và đã bị thu hồi chưa, hãy lưu theo mã phiếu và kiểm trạng thái khi dùng. Hai phiếu cùng giảm 25% không thể đổi chỗ khi một phiếu đã hết lượt. Riêng mức giảm có thể vẫn là số được kiểm trong `total`.
-
-Ngay cả khi chọn `Money`, nhóm phải trả chi phí đổi dữ liệu ở biên. S2 lưu `price` và `amount` kiểu `REAL`. S3 dùng `price_cents` và `amount_cents` kiểu `INTEGER`. JSON khách nhận chuỗi từ `display()`, admin nhận số sau khi chia 100, kỳ chưa thu vẫn cần giữ `null` để phân biệt với kỳ miễn phí. Truyền nhầm 18 đơn vị lớn vào constructor vẫn tạo được 18 cent hợp lệ. Test ở chỗ chuyển đổi phải kiểm cả đơn vị.
-
-Dữ liệu cũ cần đối soát với số cổng thực thu. Nếu s2 ghi tổng chưa làm tròn nhưng cổng đã cắt xuống, dùng luật mới để đổi toàn bộ lịch sử có thể ghi thêm một cent chưa từng thu. S3 không kèm chương trình chuyển dữ liệu cũ. Tương tự, khi đọc JSON, `25.0000000000000001` đã thành `25` trên Node của lab. Sau khi parse chỉ còn lại 25, nên phép đổi sang phân số không thể khôi phục phần đã mất. Nếu hợp đồng đòi phân biệt hai đầu vào ấy, phải nhận chuỗi thập phân hoặc số nguyên có thang đo thoả thuận từ bên gửi.
+**Thứ có đời sống riêng.** Phiếu giảm giá 25% được phát cho một khách, dùng một lần, có thể bị thu hồi. Hai phiếu cùng giảm 25% không thay nhau được khi một phiếu đã dùng, nên phiếu là entity, lưu theo mã phiếu.
 
 ## 6. Tự kiểm
 
-**1. Vì sao mã tự tăng trong bảng địa chỉ chưa chứng minh địa chỉ trên nhãn là entity?**
+**1. Bảng địa chỉ có cột mã tự tăng. Vì sao điều đó chưa chứng minh địa chỉ trên nhãn đã gửi là entity?**
 
 <details>
 <summary>Đáp án</summary>
 
-Mã có thể chỉ giúp database tìm dòng. Nếu thay dòng bằng bản cùng nội dung mà nhãn đã gửi vẫn giữ đúng nơi giao và không ai cần theo dõi riêng dòng đó, nghiệp vụ chỉ cần giá trị.
+Mã tự tăng có thể chỉ giúp database tìm dòng. Thay địa chỉ trên nhãn bằng bản cùng nội dung thì nhãn vẫn đúng, nên nghiệp vụ không cần mã cho nó.
 
 </details>
 
-**2. Vì sao dùng cent nguyên cho đơn giá mà vẫn thu thừa khi mua hai túi?**
+**2. Đơn giá đã lưu bằng cent nguyên. Vì sao mua hai túi vẫn có thể bị thu thừa một cent?**
 
 <details>
 <summary>Đáp án</summary>
 
-Giảm 25% sinh nửa cent trên mỗi túi. Chốt từng túi cộng hai lần nửa cent vào tổng. Cần giữ phần lẻ tới lúc đã nhân đủ số túi của kỳ.
+Giảm 25% sinh nửa cent trên mỗi túi. Làm tròn từng túi rồi cộng thì hai nửa cent thành hai lần làm tròn lên, thừa một cent. Phải giữ phần lẻ tới khi nhân đủ số túi của kỳ rồi mới làm tròn.
 
 </details>
 
-**3. Vì sao không thể dùng số tiền bằng 0 để đánh dấu mọi kỳ chưa thu?**
+**3. Gói giảm 100% có tiền mỗi kỳ bằng 0. Vì sao không nên dùng số tiền 0 để đánh dấu kỳ chưa thu?**
 
 <details>
 <summary>Đáp án</summary>
 
-Giảm 100% tạo ra khoản tiền hợp lệ bằng 0. Nếu dùng cùng số cho trường hợp chưa có kết quả, báo cáo không thể phân biệt hai trường hợp chỉ bằng cột tiền.
+0 cent là một số tiền hợp lệ của kỳ miễn phí. Nếu dùng cùng con số cho "chưa thu", báo cáo không phân biệt được hai trường hợp. Kỳ chưa thu cần một giá trị riêng, ví dụ `null`.
 
 </details>
 
-**Ôn lại — Bài 19. Khi kho và hỗ trợ cùng nói “đơn tuần này” nhưng đếm khác nhau, cần hỏi gì trước khi đặt tên trường?**
+**Ôn lại — Bài 22. Cổng trả trạng thái "đã chuyển tiền" kèm 1.809 cent cho kỳ giá 1.890 cent. Vì sao tiệm không nên ghi đây là lần thu bị từ chối?**
 
 <details>
 <summary>Đáp án</summary>
 
-Hỏi mỗi bên lấy một trường hợp cụ thể và chỉ thời điểm nó được tính vào danh sách. Lịch đã hẹn có thể chưa có đơn cần đóng. Dùng tên diễn tả từng tiêu chí rồi thử lại bằng một kỳ đã hẹn nhưng chưa thu.
+Chênh 81 cent cho biết chưa thu đủ, nhưng không chứng minh thẻ bị từ chối. Lớp dịch ở rìa (anti-corruption layer) nên trả "chưa rõ" và chuyển cho người tra lại với cổng.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[cs-01-data-representation]] — Đọc khi muốn giải thích vì sao một số thập phân ngắn lại nằm dưới điểm giữa khi lưu ở dạng nhị phân.
-- [[sd-28-payment-system]] — Đọc khi cần phân biệt số tiền với định danh của một lần thanh toán.
-- [[dst-19-migrations-online-schema]] — Đọc trước khi chuyển cột tiền của bảng đang có lượt ghi sang cent nguyên.
+- [[cs-01-data-representation]] — vì sao 14,175 lưu ở dạng nhị phân lại thành số hơi nhỏ hơn.
+- [[sd-28-payment-system]] — phân biệt số tiền với định danh của một lần thanh toán trong hệ thống lớn.
+- [[dst-19-migrations-online-schema]] — chuyển cột tiền kiểu số thực sang cent nguyên trên bảng đang có người ghi.
 
-→ **Bài 24 — Aggregate giữ invariant** — Một khoản tiền tự kiểm được miền của nó, còn luật không bỏ quá hai kỳ liền nhau cần ai nhìn cả lịch để quyết định?
+→ **Bài 24 — Aggregate giữ invariant** — một khoản tiền tự kiểm được chính nó, còn luật "không bỏ quá 2 kỳ liền nhau" cần ai nhìn cả lịch để quyết định?

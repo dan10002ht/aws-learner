@@ -1,285 +1,224 @@
 # Bài 26 — Domain event và hai loại service
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Xe sắp rời kho thì nhân viên phát hiện thiếu một túi cà phê trong danh sách đóng hàng. Cổng thanh toán đã trừ tiền kỳ này, màn khách cũng ghi đã thu, nhưng kho tìm theo mã gói vẫn không ra đơn giao. Người trực nhớ tác vụ thu tiền sáng nay báo lỗi nên chạy lại, lần này màn hình báo thành công. Danh sách của kho vẫn thiếu đúng túi ấy. Nếu không ai biết phải chạy lại việc gì, bạn lần từ đâu để vừa giao được hàng vừa tránh thu tiền lần nữa?
+### 1.1 Việc thu tiền mỗi sáng
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**. Khách mua một gói, tiệm giao cà phê 6 lần, mỗi lần gọi là một **kỳ**. Mỗi kỳ ở một trong ba trạng thái: chờ thu, thu lỗi, đã thu.
 
-Trong bản `s3-domain`, kỳ 1 là `paid`, chưa có dòng nào trong `deliveries` và các kỳ sau chưa tới hạn. Bạn đã sửa được lỗi ghi đơn. Chạy lại tác vụ thu tiền với cùng ngày sẽ thấy gì?
+Mỗi sáng **việc thu tiền** (một chương trình chạy theo lịch) tìm các kỳ đến hạn đang chờ thu hoặc thu lỗi, gọi cổng thanh toán, rồi ghi kết quả. Tiệm giữ hai luật:
 
-- A. Cổng nhận lại cùng khoá, trả thành công và ứng dụng tạo đơn.
-- B. Ứng dụng tìm kỳ đã thu còn thiếu đơn rồi gọi kho, bỏ qua cổng.
-- C. Cả cổng lẫn kho đều không nhận được lời gọi nào cho kỳ 1.
+> 1. Kỳ nào đã thu thì phải có đúng một **đơn giao** để kho đóng hàng, và một thư báo cho khách.
+> 2. Mỗi lần thu lỗi, bộ đếm lỗi của gói tăng 1 và khách nhận thư báo thu lỗi. Lần thứ 3 thì huỷ gói và gửi thư huỷ thay cho thư thu lỗi.
 
-## 2. Cơ chế
+Đơn giao do phần **Giao hàng** của app quản lý. Như Bài 24, gói cùng sáu kỳ là một **aggregate**: một nhóm dữ liệu mà app đọc, kiểm luật và lưu cùng nhau như một khối.
 
-### 2.1 Đọc động từ để tìm điểm bắt đầu
+### 1.2 Kỳ đã thu mà kho không có đơn
 
-Chọn C. Mở `s3-domain/src/adapters/sqlite.ts`, tìm `dueCycles`. Câu truy vấn chỉ chọn kỳ đến hạn có trạng thái `scheduled` hoặc `failed`. Nó không đọc bảng đơn giao. Ngay cả khi bảng ấy trống, kỳ 1 vẫn trượt điều kiện đầu tiên. Khoá chống thu trùng ở cổng chỉ có tác dụng khi chương trình đi xa tới chỗ gọi cổng.
+Sáng nay, kỳ 1 của gói S7 đến hạn.
 
-Thử kể lại chuyện này cho người ở kho. “Hàm thu tiền trả về thành công” chưa cho biết túi nào cần đóng. “Đã thu tiền kỳ 1 của gói a” thì đủ để họ tra lịch và đối chiếu đơn. Một domain event là bản ghi về một việc đã xảy ra có ý nghĩa với người làm nghiệp vụ. Câu “hãy thu kỳ 1” là một yêu cầu, có thể bị từ chối. Câu “đã thu kỳ 1” chỉ xuất hiện trên nhánh mà mô hình đã chấp nhận kết quả thu.
+1. Việc thu tiền gọi cổng. Cổng trừ tiền thẻ thành công.
+2. App lưu kỳ 1 là "đã thu".
+3. App ghi đơn giao, nhưng câu ghi lỗi vì database vừa mất kết nối. Thư báo cũng không được gửi.
+4. Nhân viên thấy báo lỗi nên chạy lại việc thu tiền. Nó chỉ tìm kỳ chờ thu hoặc thu lỗi, nên bỏ qua kỳ 1. Không gọi cổng (tốt, khách không bị trừ hai lần), nhưng cũng không ghi đơn. Màn hình báo thành công.
 
-Trong `src/domain/subscription.ts`, tìm đoạn cuối của `Subscription.record`. Đọc từ chỗ gán trạng thái kỳ xuống để xem ai đủ thông tin gọi tên chuyện vừa xảy ra.
+Xe sắp rời kho thì thiếu đúng túi của S7. Không chỗ nào trong app ghi lại "kỳ 1 của S7 vừa được thu, còn nợ một đơn giao".
 
-```ts
-    cycle.status = payment ? "paid" : "failed";
-    cycle.amount_cents = payment?.cents ?? null;
-    this.#move(payment ? "pay" : "fail");
-    if (payment) return { type: "CyclePaid", number };
-    if (this.#s.status === "cancelled") return { type: "SubscriptionCancelled", reason: "failures" };
-    return { type: "PaymentDeclined" };
-```
+### 1.3 Domain event là gì
 
-Cùng một câu trả lời từ chối của ngân hàng, lần đầu khách nhận thư thu lỗi, lần thứ ba khách nhận thư huỷ. Ngân hàng không biết hai lần trước của gói. Chính gói biết số lần lỗi và trạng thái sau khi áp luật nên chọn được một kết quả để trả về. Nếu phần gửi thư tự đếm lại, lần sau đổi ngưỡng huỷ bạn phải nhớ đổi cả ở đó.
+**Domain event là bản ghi về một việc đã xảy ra trong nghiệp vụ, đặt tên ở thì quá khứ bằng ngôn ngữ người làm nghiệp vụ dùng.** Ví dụ `CyclePaid`: "kỳ 1 của gói S7 đã được thu".
 
-Ở đây “phát từ aggregate” bắt đầu bằng một câu `return`. Giá trị `CyclePaid` chỉ mang loại và số kỳ. Hai gói đều có kỳ 1 nên gửi riêng giá trị ấy cho kho sẽ không đủ. Hàm gọi còn cầm gói, lấy thêm `sub.id` để chỉ đúng lịch và `sub.email` cho nơi gửi thư. Mở `src/main.ts` để thấy hai nơi nhận được nối vào cùng một hàm. Không có hàng đợi ở giữa.
+Event khác **lệnh**. "Thu kỳ 1" là lệnh, có thể bị từ chối. "Kỳ 1 đã được thu" là event, chỉ có khi việc đã xảy ra. Hình dung thu ngân dán một tờ biên nhận lên bảng: kho đọc để đóng hàng, người gửi thư đọc để báo khách, thu ngân không cần biết ai đọc.
 
-<svg viewBox="0 0 480 236" role="img" aria-labelledby="arch26-owner-t arch26-owner-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch26-owner-t">Ai quyết định và ai thực hiện?</title><desc id="arch26-owner-d">Hàm điều phối nhận sự kiện từ gói. Chỉ hàm sau commit biết cả kho và thư.</desc>
-<defs><marker id="arch26-owner-tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
-<g fill="currentColor" font-size="15" text-anchor="middle">
-<rect x="8" y="10" width="208" height="62" rx="6" fill="#3b82f6" fill-opacity="0.15" stroke="#3b82f6"/><text x="112" y="36">chargeDueCycles</text><text x="112" y="57">điều phối</text>
-<rect x="282" y="10" width="190" height="62" rx="6" fill="#8b5cf6" fill-opacity="0.15" stroke="#8b5cf6"/><text x="377" y="36">Subscription</text><text x="377" y="57">record</text>
-<path d="M216 24H282" stroke="currentColor" fill="none" marker-end="url(#arch26-owner-tip)"/><path d="M282 60H216" stroke="currentColor" fill="none" marker-end="url(#arch26-owner-tip)"/><text x="249" y="48">kết quả</text>
-<path d="M112 72V154" stroke="currentColor" fill="none" marker-end="url(#arch26-owner-tip)"/><text x="168" y="108">lưu xong</text><text x="168" y="129">CyclePaid</text>
-<rect x="8" y="154" width="208" height="60" rx="6" fill="#10b981" fill-opacity="0.15" stroke="#10b981"/><text x="112" y="190">afterCommit</text>
-<path d="M216 184H248V149H310" stroke="currentColor" fill="none" marker-end="url(#arch26-owner-tip)"/><path d="M248 184V209H310" stroke="currentColor" fill="none" marker-end="url(#arch26-owner-tip)"/>
-<rect x="310" y="128" width="162" height="42" rx="6" fill="#f59e0b" fill-opacity="0.15" stroke="#f59e0b"/><text x="391" y="155">1. Tạo đơn</text>
-<rect x="310" y="188" width="162" height="42" rx="6" fill="#14b8a6" fill-opacity="0.15" stroke="#14b8a6"/><text x="391" y="215">2. Gửi thư</text>
-</g>
-</svg>
-
-
-> **Nguồn.** Eric Evans phân biệt sự kiện trong nghiệp vụ với hoạt động nội bộ của phần mềm và mô tả sự kiện như một bản ghi về quá khứ. [DDD Reference, mục Domain Events và Services, trang 13–14](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf). Trong lab, đối tượng này sống trong bộ nhớ và kiểu TypeScript không cấm sửa nó.
-
-### 2.2 Hai người cùng nói “đưa vào service”
-
-
-Để biết nên đặt luật ở đâu, thử liệt kê dữ liệu cần thiết. Nếu đưa vào trạng thái hiện tại, số lần lỗi và hành động, bạn tính được trạng thái kế tiếp cùng bộ đếm. Đó là phép tính trong `domain/state.ts`. Một domain service là một thao tác biểu đạt luật nghiệp vụ khi khó giao trọn trách nhiệm ấy cho riêng một thực thể hay một đối tượng giá trị. Trong s3 chưa có domain service nào. `transition` trông giống vì nó là hàm độc lập: nhận các giá trị, áp bảng chuyển trạng thái và trả kết quả, không giữ một gói riêng qua các lần gọi. Nhưng chỉ `Subscription` gọi nó, nên đó vẫn là việc của gói được viết tách ra cho dễ thử.
+Trong code, chính gói tạo ra event khi ghi kết quả thu, trong hàm `record` của gói (`payment` là số tiền đã thu, `null` nếu thu lỗi):
 
 ```ts
-  const failed_count = action === "pay" ? 0 : failures + Number(action === "fail");
-  const next: State = cell === "failure" ? (failed_count >= 3 ? "cancelled" : "past_due") : cell;
-  return { status: next, failed_count };
+record(number: number, today: string, payment: Money | null): DomainEvent {
+// ... tìm kỳ `cycle` theo số kỳ, kiểm kỳ đến hạn
+cycle.status = payment ? "paid" : "failed";
+this.#applyResult(payment ? "pay" : "fail"); // đổi bộ đếm lỗi, có thể huỷ gói
+if (payment) return { type: "CyclePaid", number };
+if (this.status === "cancelled") return { type: "SubscriptionCancelled", reason: "failures" };
+return { type: "PaymentDeclined" };
+}
 ```
 
-Đưa `past_due`, 2 và `fail` vào, bạn tính được 2 + 1 = 3, trạng thái mới là `cancelled`. Nhưng không có kỳ nào trong ba đối số ấy. Việc huỷ nốt các kỳ đang chờ thuộc về `Subscription.#move`, nơi có cả lịch. S3 chưa có một service riêng phối hợp nhiều aggregate. Nếu bảng trên chỉ dùng cho gói và bạn đặt nó làm hàm riêng của gói, luật vẫn có chủ rõ ràng. Chỉ vì một hàm nằm ngoài class chưa đủ kết luận cần thêm một class service.
+Vì sao gói chọn tên event, chứ không phải nơi gửi thư? Cùng câu "thẻ bị từ chối" từ ngân hàng, lần đầu khách nhận thư thu lỗi, lần thứ ba nhận thư huỷ. Chỉ gói biết bộ đếm lỗi. Nếu nơi gửi thư tự đếm lại, đổi ngưỡng huỷ phải sửa hai chỗ.
 
-Ví dụ rõ hơn là cửa hàng muốn chia một khoản bù cho hai gói bị chậm giao của cùng khách theo giá trị từng gói. Cả hai gói đều có thể tính giá của mình, nhưng giao cho gói thứ nhất quyết định gói thứ hai nhận phần lẻ thì thứ tự đọc gói bỗng có ý nghĩa. Hãy hỏi kế toán quy tắc chia phần lẻ rồi viết một phép phân bổ nhận cả hai giá và tổng tiền bù. Đó là chỗ hợp lý cho domain service nếu yêu cầu này xuất hiện. Bạn thử nó bằng hai số tiền và kiểm tổng trả về, chưa cần mở database.
+Event đi qua bốn bước:
 
-Còn để thu các kỳ đến hạn hôm nay, đầu vào là một ngày. Bạn phải tìm từng gói, đọc lại lịch, lấy giá, đợi cổng, đưa kết quả cho gói rồi lưu và chuyển tiếp sự kiện. Application service là phần điều phối một công việc của ứng dụng qua các bước như vậy. Trong `app/charge.ts`, `billing` nhận các phụ thuộc và trả về application service `chargeDueCycles`. Đọc hai dòng cuối vòng lặp sẽ thấy nó nhường quyết định về tên sự kiện cho gói.
+1. Việc thu tiền gọi cổng rồi đưa kết quả cho `record` của gói.
+2. Gói áp luật và trả về một event, ví dụ `CyclePaid`.
+3. Việc thu tiền lưu gói.
+4. Lưu xong, việc thu tiền chuyển event cho các hàm đăng ký nhận nó (gọi là **listener**): một hàm ghi đơn giao khi gặp `CyclePaid`, một hàm gửi thư. Đây là lời gọi hàm bình thường, không có hàng đợi.
+
+### 1.4 Domain event khác integration event thế nào
+
+Nghe "event", nhiều dev nghĩ ngay tới message gửi qua Kafka hay RabbitMQ. Loại đó gọi là **integration event**: message một chương trình gửi cho chương trình khác qua mạng.
+
+| Domain event | Integration event |
+|---|---|
+| Chuyển trong một chương trình, bằng lời gọi hàm | Đi qua mạng hoặc hàng đợi sang chương trình khác |
+| Tên và kiểu là nội bộ, đổi cùng code bất cứ lúc nào | Là hợp đồng công khai, đổi phải báo trước và giữ chạy được cho bên nhận cũ |
+| Chưa xử lý mà chương trình dừng thì mất | Phải được lưu bền để không mất |
+
+Vì vậy domain event được mang ít dữ liệu: `CyclePaid` chỉ có số kỳ, vì listener nhận kèm cả gói (mục 2.1) và tự lấy mã gói, địa chỉ, số túi. Nếu Giao hàng tách thành chương trình riêng, integration event phải mang đủ mã gói, số kỳ, địa chỉ, số túi.
+
+### 1.5 Application service và domain service là gì
+
+**Application service là phần điều phối một việc của app**: đọc dữ liệu, gọi bên ngoài, đưa kết quả cho aggregate, lưu, rồi chuyển event. Nó không tự quyết luật nghiệp vụ. Việc thu tiền là một application service; trong code nó là hàm `chargeDueCycles`, và dùng hàm phụ `saveAndPublish` để lưu rồi chuyển event.
+
+**Domain service là một phép tính nghiệp vụ không thuộc riêng aggregate hay value object nào** (value object là đối tượng chỉ mang giá trị, như số tiền, Bài 23). Ví dụ: tiệm bù 500 cent cho hai gói của một khách bị giao chậm, chia theo giá từng gói. Để gói thứ nhất quyết phần của gói thứ hai là sai chỗ, nên phép chia nằm trong một domain service nhận cả hai giá và tổng tiền bù.
+
+| | Application service | Domain service |
+|---|---|---|
+| Gọi database, cổng, thư | Có | Không |
+| Chứa luật nghiệp vụ | Không, chỉ điều phối | Có |
+
+Phép thử: bỏ mạng và database ra, câu hỏi còn trả lời được không? "Lần từ chối này có huỷ gói không?" được, đó là luật. "Hôm nay gói nào cần gọi cổng?" thì không, đó là điều phối. Không phải hàm nào nằm ngoài class cũng là domain service: bảng chuyển trạng thái khi thu lỗi chỉ phục vụ gói, nên là hàm riêng của gói.
+
+### 1.6 Câu hỏi của bài này
+
+Chuyển event trước hay sau khi lưu gói? Chương trình dừng giữa lúc lưu và lúc ghi đơn thì làm sao không mất việc còn nợ?
+
+## 2. Ý chính
+
+**Aggregate quyết định chuyện gì đã xảy ra và trả về domain event; application service lưu aggregate rồi mới chuyển event, và phải tính trước chuyện chương trình dừng giữa hai bước đó.**
+
+### 2.1 Lưu trước, chuyển event sau
+
+Một **transaction** là một lần ghi mà database chốt hết hoặc huỷ hết các câu ghi bên trong. Phần lưu và chuyển event của việc thu tiền nằm trong `saveAndPublish`, chỉ có hai dòng:
 
 ```ts
-      const event = sub.record(number, today, result.ok ? total : null);
-      await saveAndPublish(store, publish, sub, event);
+await repo.save(sub);       // lưu gói và sáu kỳ trong một transaction
+await publish(sub, event);  // gọi các listener, đưa kèm cả gói
 ```
 
-Để phân biệt, thử bỏ mạng và database khỏi câu hỏi. Bạn vẫn trả lời được “lần từ chối này có kết thúc gói không?”. Còn “hôm nay gói nào cần gọi cổng và phải làm gì khi cổng im lặng?” cần cả dữ liệu lẫn cách điều phối. S3 hoãn các kỳ còn lại của riêng gói đó trong lượt quét, vì chưa biết tiền đã trừ chưa. Tự đổi im lặng thành một lần từ chối có thể khiến khách bị huỷ oan.
+Thiếu `await` ở dòng đầu, listener có thể chạy trước khi lưu xong.
 
-#### ⏸ Dừng lại — đoán trước
+Lần lưu có thể bị từ chối, ví dụ vì người khác vừa sửa gói (khoá lạc quan, Bài 15: database chỉ nhận lần lưu nếu số phiên bản gói chưa đổi). Nếu chuyển event trước, đơn đã được ghi cho một kỳ mà database vẫn ghi "chờ thu", và lần thu sau sẽ ghi thêm đơn thứ hai, trái luật 1. Nặng hơn, ở cả hai thứ tự: lưu bị từ chối thì kỳ vẫn chờ thu, sáng mai việc thu tiền gọi cổng lần nữa và khách bị trừ tiền hai lần. Chặn chỗ này bằng một khoá chống trùng gửi kèm mỗi lần gọi cổng, ví dụ mã gói + số kỳ, để cổng nhận ra yêu cầu đã thu rồi (idempotency, xem Đi sâu).
 
-Lệnh `record` đã trả về `CyclePaid`. Ngay sau đó `save` báo phiên bản gói đã cũ. Ở thời điểm bắt lỗi, điều nào chắc chắn đúng với lần chạy này của s3?
-
-- A. Cổng đã hoàn tiền vì database vừa hoàn tác.
-- B. Phần tạo đơn và gửi thư cho sự kiện này chưa được gọi.
-- C. Lần quét kế tiếp sẽ tìm lại sự kiện trong SQLite.
-
-Chọn B. Trong `app/events.ts`, hai dòng dưới đây là toàn bộ thân hàm `saveAndPublish`. Nếu dòng đầu ném lỗi thì dòng sau chưa chạy. Cả hai dòng đều không yêu cầu cổng hoàn tiền hay lưu bản sao sự kiện.
-
-```ts
-  repo.save(sub);
-  await publish(sub.id, sub.email, event);
-```
-
-### 2.3 Đánh dấu chỗ có thể dừng
-
-**Aggregate trả về sự kiện để nói nghiệp vụ vừa thay đổi thế nào, còn application service chọn lúc chuyển sự kiện cho bên nhận và phải tính đến việc tiến trình có thể dừng ngay sau khi lưu.**
-
-Trong `adapters/repository.ts`, `get` đọc gói và lịch trong một giao dịch ngắn rồi kết thúc. Lúc chờ cổng, ứng dụng không giữ giao dịch đó. Sau khi gói tính xong, `save` mở `BEGIN IMMEDIATE`, kiểm phiên bản khi cập nhật gói, ghi sáu kỳ rồi `COMMIT`. Nếu một dòng kỳ ghi lỗi, `ROLLBACK` hoàn tác những thay đổi của lần ghi ấy, kể cả số phiên bản. Cổng thẻ đã chạy ở ngoài.
+Bấm từng bước để xem bốn mốc của một lần thu. Dải xanh lá là transaction lưu gói và sáu kỳ.
 
 <step-flow>
 <svg viewBox="0 0 480 307" role="img" aria-labelledby="arch26-seq-t arch26-seq-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch26-seq-t">Bốn mốc hoàn tất của kỳ đầu</title><desc id="arch26-seq-d">Đọc từ trên xuống. Dải xanh chỉ bao quanh lần ghi gói và lịch. Đơn dùng cùng SQLite nhưng nằm dưới dải.</desc>
+<title id="arch26-seq-t">Bốn mốc của một lần thu thành công</title><desc id="arch26-seq-d">Đọc từ trên xuống. Dải xanh lá chỉ bao lần lưu gói và sáu kỳ. Đơn giao được ghi bằng một lần ghi riêng sau đó, rồi mới gửi thư.</desc>
 <defs><marker id="arch26-seq-tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g fill="currentColor" font-size="15" text-anchor="middle">
-<text x="40" y="22">Job</text><path d="M40 32V300" stroke="currentColor" opacity=".4" stroke-dasharray="4 4"/><text x="166" y="22">Cổng</text><path d="M166 32V300" stroke="currentColor" opacity=".4" stroke-dasharray="4 4"/><text x="315" y="22">SQLite</text><path d="M315 32V300" stroke="currentColor" opacity=".4" stroke-dasharray="4 4"/><text x="444" y="22">Thư</text><path d="M444 32V300" stroke="currentColor" opacity=".4" stroke-dasharray="4 4"/>
-<g data-step="1"><path d="M40 80H166" stroke="currentColor" fill="none" marker-end="url(#arch26-seq-tip)"/><text x="103" y="70">collect</text><circle cx="166" cy="80" r="5" fill="#3b82f6"/></g>
-<g data-step="2"><rect x="190" y="103" width="150" height="62" rx="6" fill="#10b981" fill-opacity="0.15" stroke="#10b981"/><path d="M40 145H315" stroke="currentColor" fill="none" marker-end="url(#arch26-seq-tip)"/><text x="265" y="135">save · COMMIT</text><circle cx="315" cy="145" r="5" fill="#10b981"/></g>
-<g data-step="3"><path d="M40 218H315" stroke="currentColor" fill="none" marker-end="url(#arch26-seq-tip)"/><text x="228" y="208">deliver</text><circle cx="315" cy="218" r="5" fill="#3b82f6"/></g>
-<g data-step="4"><path d="M40 285H444" stroke="currentColor" fill="none" marker-end="url(#arch26-seq-tip)"/><text x="242" y="275">mail</text><circle cx="444" cy="285" r="5" fill="#3b82f6"/></g>
+<text x="6" y="22" text-anchor="start">Việc thu tiền</text><path d="M40 32V300" stroke="currentColor" opacity=".4" stroke-dasharray="4 4"/><text x="166" y="22">Cổng</text><path d="M166 32V300" stroke="currentColor" opacity=".4" stroke-dasharray="4 4"/><text x="315" y="22">Database</text><path d="M315 32V300" stroke="currentColor" opacity=".4" stroke-dasharray="4 4"/><text x="444" y="22">Thư</text><path d="M444 32V300" stroke="currentColor" opacity=".4" stroke-dasharray="4 4"/>
+<g data-step="1"><path d="M40 80H166" stroke="currentColor" fill="none" marker-end="url(#arch26-seq-tip)"/><text x="103" y="70">trừ tiền</text><circle cx="166" cy="80" r="5" fill="#3b82f6"/></g>
+<g data-step="2"><rect x="190" y="103" width="150" height="62" rx="6" fill="#10b981" fill-opacity="0.15" stroke="#10b981"/><path d="M40 145H315" stroke="currentColor" fill="none" marker-end="url(#arch26-seq-tip)"/><text x="252" y="128">lưu gói, sáu kỳ</text><circle cx="315" cy="145" r="5" fill="#10b981"/></g>
+<g data-step="3"><path d="M40 218H315" stroke="currentColor" fill="none" marker-end="url(#arch26-seq-tip)"/><text x="228" y="208">ghi đơn giao</text><circle cx="315" cy="218" r="5" fill="#3b82f6"/></g>
+<g data-step="4"><path d="M40 285H444" stroke="currentColor" fill="none" marker-end="url(#arch26-seq-tip)"/><text x="242" y="275">gửi thư</text><circle cx="444" cy="285" r="5" fill="#3b82f6"/></g>
 </g>
 </svg>
-<step-note data-step="1">Cổng đã có thể trừ tiền khi SQLite còn giữ lịch cũ. Chờ cổng không giữ khoá ghi.</step-note>
-<step-note data-step="2">Sau khi <code>record</code> trả về, gói và lịch được chốt cùng nhau. Dải xanh giới hạn phần mà lỗi ghi có thể hoàn tác.</step-note>
-<step-note data-step="3">Đơn đi vào chính SQLite ấy bằng một lần ghi riêng. Dừng ở khoảng trống phía trên mũi tên này sẽ để lại kỳ đã thu mà kho chưa thấy.</step-note>
-<step-note data-step="4">Thư chỉ được gọi khi tạo đơn trả về bình thường. Một lỗi ở đây không xoá được đơn đã ghi.</step-note>
+<step-note data-step="1">Cổng đã trừ tiền, database vẫn ghi kỳ 1 chờ thu.</step-note>
+<step-note data-step="2">Gói trả <code>CyclePaid</code>. Gói và sáu kỳ được lưu trong một transaction.</step-note>
+<step-note data-step="3">Listener ghi đơn ngoài dải xanh lá. Dừng trước mũi tên này là ca ở mục 1.2.</step-note>
+<step-note data-step="4">Thư chỉ được gửi khi ghi đơn xong.</step-note>
 </step-flow>
 
-Hãy dừng hình sau bước hai. Nếu SQLite dùng file và tiến trình chết ở đây, lần khởi động sau còn thấy `paid` nhưng biến `event` đã mất. Dừng sau bước ba thì đơn đã ở trạng thái `preparing`, chỉ còn thiếu thư báo thu. Mặc định lab dùng SQLite trong bộ nhớ nên tắt hẳn tiến trình sẽ mất cả database. Ta sẽ ép lỗi ở đúng câu ghi đơn và giữ kết nối để nhìn được trạng thái còn lại.
+> **Nguồn.** Eric Evans, [DDD Reference, mục Domain Events và Services, trang 13–14](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf): event là bản ghi về việc đã xảy ra mà nghiệp vụ quan tâm; service là thao tác không có chỗ tự nhiên trong entity hay value object.
 
-Hàm nhận sự kiện thường được gọi là listener. Trong `afterCommit`, lời gọi `deliver` chạy đồng bộ trước `await notify`. Lỗi tạo đơn đi thẳng lên hàm gọi, khiến dòng gửi thư không chạy. Vòng lặp chỉ bắt lỗi khi đợi `collect`, nên các ứng viên đứng sau cũng không được xử lý trong lượt này. Lần quét mới còn cơ hội nhặt những kỳ vẫn chờ, riêng kỳ đã thu thì không.
+### 2.2 Khoảng trống sau khi lưu
 
-> **Suy luận.** Nếu cửa hàng cam kết mọi kỳ đã thu đều phải có đơn ngay khi đọc lại, với cùng SQLite có thể đưa câu tạo đơn vào giao dịch ghi kỳ. Khi kho nhận việc qua một hệ thống khác và được phép làm sau, phải để lại bằng chứng bền vững về việc còn nợ. Xem [[msg-17-saga-outbox]] về transactional outbox. Mảng `outbox` của bộ gửi thư giả trong s3 chỉ dùng đếm thư.
+Lưu trước chưa sửa được ca ở mục 1.2. Sau khi lưu gói (bước 2 trong hình), gói đã lưu "đã thu" còn `CyclePaid` chỉ là một biến trong bộ nhớ. Câu ghi đơn lỗi hoặc chương trình tắt lúc đó thì biến này mất theo.
 
-Khi review một sự kiện mới, thử viết tên thao tác có thể chạy lại ở từng khoảng trống trên hình. Bảng này giúp chọn nơi đặt thao tác trước khi chọn công cụ chuyển tin.
+Có hai cách lấp khoảng trống, tuỳ nơi đơn giao nằm:
 
-| Câu hỏi khi đọc code | Dấu hiệu nên giữ cùng lần ghi | Dấu hiệu có thể xử lý sau |
-|---|---|---|
-| Người đọc ngay sau commit có được thấy thiếu kết quả không? | Thiếu dòng đối ứng làm sai số dư | Báo cáo cho phép cập nhật trễ |
-| Lỗi ở bước sau có buộc từ chối thay đổi ban đầu không? | Thiếu chỗ thì không được xác nhận đặt chỗ | Lỗi gửi thư vẫn phải giữ chỗ |
-| Có tìm lại được việc còn thiếu không? | Không có dấu vết, phải ghi cả kết quả hoặc việc cần làm | Có danh sách bền vững và cách nhận ra việc đã làm |
-
+- **Đơn nằm cùng database với gói.** Ghi đơn trong cùng transaction với gói và sáu kỳ: hoặc cả ba cùng được lưu, hoặc không cái nào. Đơn giao là một aggregate riêng (Bài 25 để nó ngoài gói, chỉ giữ mã gói và số kỳ), nên cách này phá quy ước "mỗi transaction chỉ sửa một aggregate", nhưng chấp nhận được khi luật 1 đòi có đơn ngay lúc kỳ được ghi đã thu.
+- **Giao hàng là chương trình khác.** Hai database không chung một transaction được. Thay vào đó, trong transaction lưu gói, ghi thêm một dòng vào một bảng riêng: "cần gửi `CyclePaid`, gói S7, kỳ 1". Một chương trình khác đọc bảng, gửi message sang Giao hàng rồi đánh dấu đã gửi. Dừng giữa chừng thì dòng vẫn còn và được gửi lại; vì có thể trùng, Giao hàng phải bỏ qua message đã nhận (idempotency). Cách này gọi là **transactional outbox**.
 
 ## 3. Con số và một phép tính thử
 
-So cùng yêu cầu “thu thành công kỳ 1 thì tạo một đơn và báo khách”. Trong `s2-hexagonal/src/app/charge.ts`, sau khi cổng trả thành công chỉ thấy hai lời gọi.
+So hai cách viết cho một lần thu thành công kỳ 1. Cách cũ: hàm thu tiền ghi kỳ, ghi gói, ghi đơn rồi gọi hàm gửi thư; cả hai hàm cùng tự đọc bộ đếm lỗi để biết đã tới ngưỡng huỷ chưa. Cách mới: gói trả event, việc thu tiền lưu cả aggregate rồi chuyển event. Đếm câu ghi vào database.
 
-```ts
-        store.recordPayment(cycle, amount);
-        await notify(cycle.customer_email, "Đã thu tiền kỳ " + cycle.number);
-```
-
-Đơn nằm đâu? Mở `adapters/sqlite.ts` của s2. Trong `recordPayment` có ba câu ghi nối tiếp, sửa kỳ, sửa gói rồi thêm đơn, không có `BEGIN` bao cả ba. Sang s3, tìm `deliver` trong `app/events.ts` để thấy thứ tự mà người trực cần biết.
-
-```ts
-    if (event.type === "CyclePaid") deliver(id, event.number);
-    await notify(email, subject(event));
-```
-
-Đếm số câu ghi thực thi trên một gói có sẵn, lịch sáu kỳ, chỉ kỳ 1 đến hạn. Bỏ qua lần tạo dữ liệu, các câu đọc và lệnh điều khiển giao dịch.
-
-| Cùng một lần thu thành công | s2 | s3 |
+| Một lần thu thành công | Cách cũ | Gói trả event |
 |---|---:|---:|
 | Ghi gói và kỳ | 1 + 1 | 1 + 6 |
-| Thêm đơn | 1 | 1 |
+| Ghi đơn giao | 1 | 1 |
 | Tổng câu ghi | 3 | 8 |
-| Đơn còn thiếu sau khi ép lỗi thêm đơn rồi quét lại (ca H17, mục 4) | 1 | 1 |
+| Nơi biết ngưỡng huỷ gói | 2 (hàm thu tiền, hàm gửi thư) | 1 (gói) |
+| Đơn còn thiếu sau ca ở mục 1.2 | 1 | 1 |
 
-Chênh 8 − 3 = 5 câu đều do ghi lại năm kỳ còn lại. Tạo đối tượng `CyclePaid` không thêm câu SQL nào. Đổi lại, lỗi khi ghi kỳ cuối của s3 sẽ kéo cả lần cập nhật gói về trạng thái cũ. Nếu bạn tính cả đơn vào nhóm đó chỉ vì nó cũng nằm trong SQLite, hãy đối chiếu hàng cuối.
+Chênh 8 − 3 = 5 câu là do cách mới lưu lại cả sáu kỳ, dù chỉ kỳ 1 đổi; đổi lại, luật huỷ gói chỉ còn một chỗ. Hàng cuối cho thấy event làm rõ ai quyết định, nhưng **tự nó không vá được** ca mục 1.2; phải thêm một cách ở mục 2.2.
 
-Đếm tiếp kiểu `DomainEvent` trong `domain/subscription.ts`. Có bảy tên sự kiện, trong đó chỉ một tên mở đơn. Cả bảy tên đều có tiêu đề thư trong `subject()` của `app/events.ts`, nên tên nào được chuyển tới `afterCommit` cũng sinh một thư; riêng `CyclePaid` còn tạo đơn trước khi gửi. Có hai chỗ đáng kiểm khi tìm thiếu thư. Lúc tạo gói, `app/subscriptions.ts` tự dựng `SubscriptionCreated` sau khi gọi hàm tạo. Khi admin bỏ kỳ hộ khách, `app/admin.ts` gọi `skip` nhưng bỏ qua giá trị trả về và chỉ lưu. Vì thế đếm số lần gói trả sự kiện chưa cho ra số thư.
+> **Chưa đo.** Phép đếm trên code mẫu, chưa đo trên dữ liệu thật.
 
-## 4. Thực hành
+## 4. Mô hình hoá từng bước
 
-Dùng Node.js từ 22.18, giữ hai thư mục s2 và s3 cạnh lab. Từ gốc repo chạy bản trước. Các khối kết quả chỉ lấy dòng do chương trình in, bỏ phần tiêu đề npm và cảnh báo SQLite.
+Đi lại ca ở mục 1.2 với cách mới (lưu trước, chuyển event sau), chưa có outbox.
 
-```bash
-cd labs/architecture/arch-26-event
-npm run truoc
-```
+| Lượt | Việc xảy ra | Kỳ 1 trong database | Đơn | Thư |
+|---:|---|---|---:|---:|
+| 1 | Cổng trừ tiền | chờ thu | 0 | 0 |
+| 2 | Gói trả `CyclePaid` (trong bộ nhớ) | chờ thu | 0 | 0 |
+| 3 | Lưu gói và sáu kỳ | đã thu | 0 | 0 |
+| 4 | Listener ghi đơn, câu ghi lỗi | đã thu | 0 | 0 |
+| 5 | Chạy lại việc thu tiền | đã thu, không được chọn | 0 | 0 |
 
-```text
-collect → recordPayment → mail | đơn: 1
-```
+Event tạo ở lượt 2 chỉ nằm trong bộ nhớ, nên mất ngay khi câu ghi đơn ở lượt 4 lỗi; lượt 5 không còn gì để ghi đơn. Với outbox, lượt 3 lưu thêm dòng "cần gửi `CyclePaid`, S7, kỳ 1", và lượt 5 thấy dòng đó.
 
-Trong `truoc.ts`, chỗ bọc `recordPayment` chỉ ghi dấu khi hàm đã trả về. Vì vậy thấy một đơn ở cuối dù không có chữ `deliver`. Cả hai bản dùng cổng giả trả thành công và chỉ xét thứ tự, không so số cent. Bản trước bỏ qua thư tạo gói. Bản sau lưu thẳng gói mẫu trước khi bắt đầu ghi dấu.
-
-Mở `sau.ts` và tìm ba chỗ đẩy vào `trace` sau khi lưu gói, khi nhận sự kiện và sau khi thêm đơn. Dấu `CyclePaid` đo lúc bên nhận được gọi, trễ hơn lúc `record` tạo ra giá trị. Hãy thử dự đoán dòng nào còn in dấu ấy nếu lệnh thêm đơn thất bại.
-
-```bash
-npm run sau
-```
-
-```text
-lỗi lưu | collect | scheduled | đơn: 0
-đúng | collect → save → CyclePaid → deliver → mail | paid | đơn: 1
-lỗi đơn | collect → save → CyclePaid | paid | đơn: 0
-```
-
-Ở dòng cuối, lab đã tháo trigger gây lỗi rồi chạy lại cùng ngày. Dấu `collect` chỉ xuất hiện một lần trong cả hai lượt. Để kiểm qua HTTP, chạy tiếp bộ test gốc và tìm ca “sau commit” trong `test/behavior.test.ts`.
-
-```bash
-(cd ../s3-domain && npm test)
-```
-
-Ca ấy là ca thứ 17 trong bộ test HTTP, gọi tắt là H17. Nó kiểm lần lỗi trả 500, sau lần chạy lại tổng cộng một lượt trừ tiền, không đơn và một thư. Thư ấy xác nhận tạo gói, nên vẫn khớp với việc lab không ghi dấu `mail` nào cho kỳ này. Mã 500 chỉ cho biết yêu cầu đã gặp lỗi, không cho biết đã đi qua mốc nào.
-
-**Cố ý phát trước khi lưu.** Sao chép các thư mục cần cho hai lệnh lab. Bản sao này chỉ dùng để chạy `npm run sau`, không chạy bộ HTTP trong đó.
-
-```bash
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R ../arch-26-event ../s3-domain ../s2-hexagonal "$WORK/" && cd "$WORK/arch-26-event"
-pwd
-```
-
-Kiểm tra đang ở dưới `$WORK`. Trong `../s3-domain/src/app/events.ts` của bản sao, chuyển dòng `repo.save(sub)` xuống dưới dòng `await publish(sub.id, sub.email, event)`. Chạy `npm run sau`. Chương trình dừng ở ca đầu, trước khi tới ca thu bình thường.
-
-```text
-lỗi lưu | collect → CyclePaid → deliver → mail | scheduled | đơn: 1
-```
-
-**Tự tìm.** Dòng kiểm tra nào báo `1 !== 0`? Vì sao lệnh hoàn tác không lấy lại đơn dù đơn và kỳ nằm cùng database? Thử đánh dấu vị trí `BEGIN IMMEDIATE` trên dòng kết quả vừa in.
+**Đổi một chi tiết.** Đảo hai dòng ở mục 2.1: chuyển event trước, lưu sau. Lần này câu ghi đơn chạy được, nhưng lần lưu gói bị từ chối vì phiên bản cũ. Kết quả: kỳ 1 vẫn chờ thu, đã có 1 đơn giao, khách đã nhận thư "đã thu". Sáng mai việc thu tiền chọn lại kỳ 1 và gọi cổng lần nữa: không có khoá chống trùng thì khách bị trừ tiền hai lần, và kho có 2 đơn cho cùng một kỳ.
 
 <details>
-<summary>Đối chiếu với câu lệnh gây lỗi</summary>
+<summary>Đơn và gói nằm cùng database, sao lần lưu lỗi không huỷ luôn đơn?</summary>
 
-`assert.equal(orders.length, delivered ? 1 : 0)` chờ không có đơn. Lúc này `deliver` đã chạy xong trước khi `save` bắt đầu. Trigger chặn `UPDATE ON cycles` nên SQLite chỉ hoàn tác phần vừa ghi từ lúc bắt đầu lưu gói. Lệnh thêm đơn đứng trước cả giao dịch đó. Vì kỳ vẫn chờ, lần quét sau còn có thể tạo thêm đơn, bảng `deliveries` chỉ có khoá chính theo mã đơn.
+Transaction chỉ huỷ những câu ghi bên trong nó. Listener ghi đơn xong trước khi transaction lưu gói bắt đầu, nên lưu gói lỗi chỉ huỷ phần gói và sáu kỳ.
 
 </details>
-
-**Khôi phục.** Về bản gốc, chạy lại cả hai đường và kiểm đủ ba dòng của bản sau.
-
-```bash
-cd "$LAB"
-npm test
-```
-
-Quay lại chuyến xe đầu bài. Hãy đối chiếu khoản thu với mã gói và số kỳ, tìm đơn theo cùng cặp đó rồi kiểm cả phía kho trước khi bù đơn. Nếu đã có đơn, tách việc kiểm thư ra riêng. S3 chưa có lệnh bù đảm bảo an toàn khi hai người cùng chạy. Gọi lại toàn bộ `afterCommit` sẽ luôn thử thêm đơn trước, kể cả khi thứ duy nhất còn thiếu là thư.
 
 ## 5. Khi nào không dùng
 
-Nếu màn hình chỉ cần báo “đã lưu” cho chính yêu cầu đang chờ và không có bên nào khác phản ứng, trả kết quả trực tiếp. Bạn có thể đọc một lần từ lời gọi đến chỗ hiển thị lỗi. Tạo thêm sự kiện rồi bắt màn hình đợi một hàm nhận chỉ làm khó tìm nơi trả lỗi.
+**Chỉ màn hình đang chờ cần biết kết quả.** Admin lưu ghi chú cho một kỳ, không bên nào khác phản ứng: trả kết quả thẳng cho màn hình.
 
-Nếu hai dòng bắt buộc cùng có mặt và nằm trong cùng database, chẳng hạn phiếu chuyển hàng và các dòng hàng của phiếu, để một hàm ghi cả hai trong giao dịch. Tách phần chi tiết ra sau commit tạo thêm một trạng thái mà người in phiếu không được phép gặp.
+**Hai dòng bắt buộc có mặt cùng nhau trong một database.** Phiếu xuất kho và các dòng hàng của phiếu phải luôn đi đôi: ghi cả hai trong một transaction, đừng tách dòng hàng ra sau event.
 
-Nếu chỉ có một công thức tính trên giá trị đã đủ dữ liệu, như tính tiền từ đơn giá, số lượng và mức giảm, giữ phép tính trên `Money`. Một domain service chỉ gọi lại `Money.total` khiến người sửa luật làm tròn phải mở thêm nơi chuyển tiếp mà không tìm được quyết định nào ở đó.
-
-Ngay cả khi nhiều bên cần cùng một sự kiện, bạn vẫn phải trả lời ai theo dõi phần việc bị bỏ dở. Với dữ liệu cũ, đếm kỳ `paid` thiếu đơn chỉ giúp tìm ứng viên. Một đơn đã giao rồi được chuyển sang kho lưu trữ cũng có thể vắng trong bảng hiện hành. Nếu không còn lịch sử thư và địa chỉ cũ, đừng suy ra chưa gửi từ việc không tìm thấy thư trong bộ nhớ hôm nay.
+**Phép tính đã có chỗ trên một value object.** Tiền một kỳ đã được tính trên `Money` (Bài 23). Một domain service chỉ gọi lại `Money.total` bắt người sửa luật làm tròn mở thêm một file không chứa quyết định nào.
 
 ## 6. Tự kiểm
 
-**1. Vì sao cổng trả thành công chưa đủ để gửi ngay thư báo kỳ đã được ghi nhận?**
+**1. Cổng báo trừ tiền thành công. Vì sao chưa nên gửi thư "đã thu" ngay lúc đó?**
 
 <details>
 <summary>Đáp án</summary>
 
-Cổng chỉ xác nhận phần của nó. Phiên bản gói có thể đã đổi, hoặc một dòng kỳ ghi lỗi. Trong cả hai ca, người nhận thư sẽ mở ra một lịch chưa phản ánh khoản thu. Cần đối chiếu khoản tiền riêng nếu lần lưu thất bại.
+Lần lưu gói sau đó có thể bị từ chối vì phiên bản gói đã đổi, khi đó database vẫn ghi kỳ chờ thu mà khách đã nhận thư.
 
 </details>
 
-**2. Vì sao hai lần ngân hàng cùng từ chối lại có thể dẫn tới hai tiêu đề thư khác nhau?**
+**2. Hai lần ngân hàng trả cùng một câu "thẻ bị từ chối". Vì sao khách nhận hai thư khác nhau?**
 
 <details>
 <summary>Đáp án</summary>
 
-Gói áp luật trên cả bộ đếm cũ. Tới ngưỡng huỷ, nó trả sự kiện huỷ với lý do thu lỗi. Hàm chọn tiêu đề chỉ đọc kết quả ấy, không phải hỏi lại ngân hàng.
+Gói áp luật trên bộ đếm lỗi đã có: lần đầu trả `PaymentDeclined`, lần thứ ba huỷ gói và trả `SubscriptionCancelled`. Nơi gửi thư chỉ đọc loại event.
 
 </details>
 
-**3. Vì sao thêm cơ chế thử lại ở cổng vẫn không sửa được H17?**
+**3. Thêm cơ chế thử lại khi gọi cổng có sửa được ca ở mục 1.2 không? Vì sao?**
 
 <details>
 <summary>Đáp án</summary>
 
-Truy vấn đầu lượt đã loại kỳ vừa trả tiền. Không có lệnh gọi cổng nào để thử lại. Phần còn thiếu là tạo đơn, cần nhận diện được kỳ nào còn nợ việc ấy.
+Không. Lần chạy lại không chọn kỳ 1 nên không có lời gọi cổng nào để thử lại. Thứ thiếu là đơn giao, cần một dấu vết bền (outbox hoặc ghi đơn cùng transaction).
 
 </details>
 
-**Ôn lại — Bài 15. Hai người đọc gói ở phiên bản 4, người thứ nhất đã lưu thành 5. Người thứ hai dựa vào đâu để biết phải đọc lại?**
+**Ôn lại — Bài 25. Đơn giao không nằm trong aggregate gói, chỉ giữ mã gói và số kỳ. Vì sao thiết kế đó buộc tiệm phải chấp nhận một khoảng lệch giữa "đã thu" và "có đơn"?**
 
 <details>
 <summary>Đáp án</summary>
 
-Câu cập nhật gói kiểm cả mã và phiên bản 4 nên không sửa được dòng nào. Repository báo xung đột. Lần đọc mới cho biết yêu cầu còn hợp lệ không, còn khoản đã thu ở ngoài giao dịch phải được kiểm riêng.
+Theo quy ước mỗi lần lưu chỉ sửa một aggregate, gói và đơn được lưu ở hai lần khác nhau, nên có lúc gói "đã thu" mà đơn chưa có. Đó là nhất quán sau (eventual consistency), cần một việc chạy sau như outbox để đưa hai bên về khớp.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[msg-17-saga-outbox]] — Đọc khi cần tìm lại việc phải chuyển cho kho sau khi tiến trình khởi động lại.
-- [[ds-21-idempotency]] — Đọc khi một yêu cầu có thể tới cổng hai lần vì mất phản hồi.
-- [[sd-28-payment-system]] — Đọc khi cần đối soát giữa phía ghi nhận tiền và hệ thống đặt hàng.
+- [[msg-17-saga-outbox]] — transactional outbox chi tiết.
+- [[msg-14-event-driven]] — integration event giữa các service, hợp đồng và phiên bản message.
+- [[ds-21-idempotency]] — bên nhận bỏ qua message trùng, cổng không trừ tiền hai lần.
+- [[arch-29-khi-nao-tach-service]] — khi nào Giao hàng đáng tách thành chương trình riêng.
 
-→ **Bài 27 — DDD bao nhiêu là đủ** — Khi chuyển sang màn chỉ liệt kê gói, còn phần nào trong đường đi vừa lần theo đáng giữ lại?
+→ **Bài 27 — DDD bao nhiêu là đủ** — aggregate, event, hai loại service: phần nào đáng giữ cho một màn hình chỉ liệt kê gói?

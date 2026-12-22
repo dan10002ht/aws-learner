@@ -1,126 +1,171 @@
 # Bài 22 — Context map và anti-corruption layer
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Trên màn chăm sóc khách vừa xuất hiện ba cái tên lạ từ cổng thanh toán, `authorized`, `processing` và `posted`. Cả nhóm giải thích được hai tên đầu, đến tên cuối thì mỗi người đoán một kiểu. Nhân viên đang nói chuyện với khách có hai lần thu lỗi và muốn biết lần này cửa hàng đã nhận đủ tiền chưa. Màn hình chỉ ghi `posted`, còn bộ đếm vừa nhảy lên ba, đủ ngưỡng huỷ gói. Lấy gì làm căn cứ để tính thêm một lần lỗi cho khách?
+### 1.1 Tiệm cà phê thu tiền qua một công ty khác
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**. Khách mua một gói, tiệm giao cà phê 6 lần, mỗi lần gọi là một **kỳ**, giá 18,90 USD, tức 1.890 cent. Tiệm không tự trừ tiền thẻ mà gọi sang **cổng thanh toán** (gọi tắt là **cổng**), một công ty bên ngoài có API riêng.
 
-Bạn có mã giao dịch, số tiền và tên trạng thái mới, nhưng chưa có giải thích từ nhà cung cấp. Trong lúc chờ đối chiếu, bạn chọn cách xử lý nào?
+Phần app lo việc thu tiền, gọi là phần **Thu tiền** (gồm cả bộ đếm lỗi và màn chăm sóc khách xem kết quả thu), giữ ba luật:
 
-- A. Không thấy chữ `captured` thì tính thêm một lần lỗi.
-- B. Số tiền khớp với giá kỳ nên báo kho chuẩn bị giao.
-- C. Giữ nguyên hai lần lỗi, báo chưa rõ kết quả và chuyển mã giao dịch cho người kiểm tra.
+> 1. Kỳ chỉ được coi là đã thu khi cổng ghi nhận đúng bằng giá kỳ, 1.890 cent.
+> 2. Mỗi lần thu bị từ chối thì **bộ đếm lỗi** của gói tăng 1. Thu được thì bộ đếm về 0.
+> 3. Bộ đếm lỗi chạm 3 thì huỷ gói.
 
-## 2. Cơ chế
+Mỗi lần thu, cổng trả về một mã giao dịch, một trạng thái và số tiền dạng chuỗi như `"18.90"`. Trạng thái do cổng đặt tên: `authorized` (ngân hàng đã giữ tiền, chưa chuyển), `processing` (đang xử lý), `declined` (thẻ bị từ chối), `captured` (tiền đã chuyển). Trong code, bộ dữ liệu này có kiểu `GatewayPayment`.
 
-### 2.1 Ai phải đổi theo ai?
+### 1.2 Cổng thêm một trạng thái, khách bị huỷ gói oan
 
-Chọn C. Chưa biết có thu được tiền thì cả việc xác nhận đã thu lẫn việc kết luận bị từ chối đều thiếu bằng chứng. Bạn có thể sửa nhãn trên màn hình thành “Đang kiểm tra” ngay chiều nay. Nếu tác vụ đếm lỗi vẫn dùng điều kiện cũ, tối nay khách vẫn có thể mất gói. Muốn tìm hết chỗ phải sửa, cần lần từ tên trạng thái của cổng tới từng quyết định của cửa hàng.
+Lan đang có 2 lần thu lỗi. Hàm đếm lỗi của Thu tiền đọc thẳng trạng thái cổng:
 
-Ở Bài 21, bounded context là phạm vi mà một mô hình cùng những từ dùng để diễn tả nó có nghĩa nhất quán. Context map là bản đồ các phạm vi ấy, ghi chỗ hai mô hình tiếp xúc, phần dùng chung, nơi dịch và bên có thể khiến bên kia phải thay đổi. Trên bản đồ của cửa hàng, đánh dấu Cổng thanh toán, Thu tiền và Giao hàng. Nối Thu tiền với Giao hàng bằng lời nhắn đã thu đủ cho một kỳ. Giờ lần ngược về phía cổng để xem ai có quyền định nghĩa chữ “đủ”.
+```ts
+function countFailures(p: GatewayPayment, failures: number) {
+  if (p.state === "captured") return p.amount === "18.90" ? 0 : failures;
+  if (p.state === "authorized" || p.state === "processing") return failures;
+  return failures + 1; // mọi trạng thái khác đều bị coi là lỗi
+}
+```
 
-Trong quan hệ lệch về một phía, upstream là bên mà quyết định của họ có thể ảnh hưởng đáng kể tới việc bên kia giao được phần việc của mình, còn họ ít bị ảnh hưởng theo chiều ngược lại. Downstream là bên chịu ảnh hưởng ấy. Cửa hàng gọi API của cổng, nhưng cổng có thể thêm trạng thái mà không chờ cửa hàng phát hành. Vậy cổng ở phía trên, cửa hàng ở phía dưới. Nếu chỉ nhìn mũi tên của yêu cầu HTTP, bạn sẽ vẽ ngược chiều ảnh hưởng.
+1. Cổng thêm trạng thái mới `posted` mà không báo trước. Lần thu kỳ 3 của Lan, mã giao dịch I7, trả về `posted` kèm `"18.90"`.
+2. Hàm trên không biết `posted`, rơi xuống dòng cuối, bộ đếm của Lan lên 3. Tối đó gói bị huỷ theo luật 3.
+3. Màn chăm sóc khách cũng đọc thẳng trạng thái cổng nên hiện nguyên chữ `posted`. Lan gọi đến hỏi, nhân viên không biết đã thu tiền hay chưa.
+4. Hôm sau cổng xác nhận: `posted` nghĩa là tiền đã chuyển, giống `captured`. Lan bị huỷ oan, và nhóm dev phải sửa cả hàm đếm lỗi lẫn màn chăm sóc khách.
 
-Hãy lấy lần đổi gần nhất làm bằng chứng. Ai thông báo ngày áp dụng? Ai có thể dời ngày đó? Nếu cửa hàng phản đối, bên cổng có phải xếp việc vào kế hoạch và hẹn ngày trả lời không? Người quản lý tài khoản trả lời thư rất nhanh vẫn có thể không có quyền đổi lịch của đội phát triển. Đừng ghi quyền thương lượng lên bản đồ khi chưa thấy một cam kết cụ thể.
+### 1.3 Context map là gì
 
-Bảng dưới dùng tên quan hệ trong tài liệu của Eric Evans. Đọc cột cuối như một danh sách bằng chứng cần đi tìm khi có người đề nghị ghi một tên lên đường nối.
+Bài 21 gọi mỗi vùng mà ở đó một từ chỉ có một nghĩa là một **bounded context**. Ở đây có ba vùng liên quan: Cổng (thuộc công ty bên ngoài), Thu tiền và Giao hàng. Chữ "đã thu" ở Cổng nghĩa là tiền đã chuyển, còn ở Thu tiền nghĩa là đúng 1.890 cent cho đúng kỳ này.
 
-| Kiểu quan hệ | Định nghĩa | Dấu hiệu nhận ra |
-|---|---|---|
-| Partnership | Hai bên cùng thành bại nên cùng lập kế hoạch và quản lý việc tích hợp. | Khi một bên trễ, cả hai ngồi lại dời cùng một mốc giao tính năng. |
-| Shared kernel | Hai bên thoả thuận dùng chung một phần nhỏ mô hình cùng code hoặc thiết kế dữ liệu liên quan và cùng kiểm soát thay đổi. | Sửa cách tính trong phần chung phải hỏi đội kia và chạy kiểm tra tích hợp chung. |
-| Customer/supplier | Bên trên đưa ưu tiên của bên dưới vào kế hoạch qua thương lượng và cam kết nguồn lực. | Yêu cầu của bên dùng có lịch và người thực hiện trong kế hoạch bên cung cấp. |
-| Conformist | Bên dưới nhận luôn mô hình của bên trên để dùng, tránh phải dịch giữa hai cách hiểu. | Nhân viên và code nội bộ đều dùng nguyên các trạng thái của cổng theo đúng nghĩa cổng quy định. |
-| Anti-corruption layer (ACL) | Bên dưới đặt một lớp dịch giữa hai mô hình để dùng chức năng bên trên theo ngôn ngữ của mình. | Test luật thu tiền chỉ dựng kết quả của cửa hàng, còn test lớp dịch mới dựng dữ liệu cổng. |
-| Open host service | Bên cung cấp mở một giao thức dịch vụ chung cho nhiều bên cần tích hợp. | Đối tác thứ ba dùng lại giao thức đang có mà không cần một API viết riêng. |
-| Published language | Các bên trao đổi bằng một ngôn ngữ chung có tài liệu mô tả đủ thông tin nghiệp vụ cần truyền. | Hai bên tra cùng đặc tả để biết đơn vị tiền và khi nào được ghi đã thu. |
-| Separate ways | Hai bên chủ động giải quyết riêng và không tích hợp vì lợi ích kết nối quá nhỏ so với chi phí. | Nhóm quản lý lịch vệ sinh máy rang tự lập lịch, không cần đọc hay ghi dữ liệu thuê bao. |
+**Context map là bản vẽ các bounded context và đường nối giữa chúng, trên mỗi đường ghi bên nào phải đổi theo bên nào và dữ liệu được dịch ở đâu.**
 
-Một đường nối có thể mang nhiều thông tin. Cổng cung cấp một giao thức dùng chung và công bố tài liệu về nghĩa từng trường. Phía cửa hàng vẫn có thể đặt lớp dịch của mình. Ngược lại, hai nhóm cùng import một kiểu được sinh từ API chưa chắc cùng kiểm soát nó. Thử đề nghị bỏ một trường rồi xem bên nào có quyền bác đề nghị ấy trước khi gọi phần đó là shared kernel.
+Hình dung một con sông. Nhà máy ở thượng nguồn đổ gì xuống, làng ở hạ nguồn phải hứng, còn làng không đổi được dòng nước. Trong context map, bên có quyền đổi gọi là **upstream** (bên trên), bên phải chịu theo gọi là **downstream** (bên dưới).
 
-> **Nguồn.** [DDD Reference, trang 28–37](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf) của Eric Evans mô tả hướng ảnh hưởng, bản đồ và tám kiểu quan hệ trên. Ông yêu cầu ghi lại hiện trạng trước khi tính chuyện thay đổi. Các dấu hiệu trong bảng là cách kiểm tra bằng công việc cụ thể ở cửa hàng.
+Vẽ bản đồ cho tiệm theo ba bước:
 
-### 2.2 Vẽ hiện trạng trước khi sửa
+1. Nối hai vùng nếu vùng này cần dữ liệu của vùng kia: Thu tiền cần kết quả từ Cổng, Giao hàng cần biết kỳ nào đã thu.
+2. Với mỗi đường, hỏi: lần đổi gần nhất, ai quyết định ngày áp dụng? Cổng thêm `posted` mà không chờ tiệm, nên Cổng là bên trên, Thu tiền là bên dưới, dù chính Thu tiền là bên gọi API. Vẽ theo chiều gọi HTTP sẽ ra bản đồ sai.
+3. Ghi lên đường nối kiểu quan hệ (bảng ở mục 2.1) và chỗ dịch dữ liệu.
 
-Mở `truoc/screen.ts` và `truoc/count.ts` của lab. Cả hai đọc trực tiếp dữ liệu cổng. Một bên đưa chữ lạ lên màn hình, một bên tự coi cái gì chưa nhận ra là thất bại. Đây là sự phụ thuộc đã quan sát được. Thậm chí chưa thể nói cả hai đang theo đúng mô hình của cổng vì chính cửa hàng đã tự đoán nghĩa của trạng thái lạ.
+### 1.4 Anti-corruption layer là gì
 
-Cổng giả gọi hồ sơ của một yêu cầu thanh toán là `Intent`. Bên trong, `capture` là bản ghi số tiền đã ghi nhận thu, còn `dispute` cho biết giao dịch có đang bị tranh chấp hay không. Phía Thu tiền gọi kết luận cho một lần thu là `Outcome`. Đổi tab để thấy nơi nào còn phải hiểu `Intent`. Mũi tên trong hình chỉ chiều ảnh hưởng của dữ liệu, nét đứt bao quanh phần cửa hàng kiểm soát.
+**Anti-corruption layer (ACL) là một lớp code ở rìa của bên dưới, là nơi duy nhất đọc dữ liệu của bên trên và dịch nó sang khái niệm của bên dưới.** Tên gọi nói lên mục đích: chữ của cổng không được lọt vào làm hỏng mô hình của Thu tiền.
 
-<ab-toggle data-labels="Hiện trạng|Mong muốn">
+Hình dung tiệm thuê một người phiên dịch ở quầy. Chỉ người này nghe khách nước ngoài, rồi nói lại cho nhân viên bằng tiếng của tiệm. Gặp câu không hiểu, họ nói "chưa rõ, để tôi hỏi lại" chứ không đoán.
+
+Trong code, ACL nhận dữ liệu cổng và trả về một **kết luận** của Thu tiền (kiểu `Outcome`), chỉ có bốn giá trị: `paid` (đã thu đủ), `failed` (bị từ chối), `pending` (đang chờ), `unknown` (chưa rõ). Hàm đếm lỗi và màn chăm sóc khách chỉ nhận kết luận, không bao giờ thấy chữ của cổng. Màn hiện bốn kết luận thành "Đã thu", "Bị từ chối", "Đang chờ", "Cần đối chiếu".
+
+```ts
+function translate(p: GatewayPayment, priceCents: number): Outcome {
+  if (p.state === "declined") return "failed";
+  if (p.state === "authorized" || p.state === "processing") return "pending";
+  if (p.state === "captured" && toCents(p.amount) === priceCents) return "paid";
+  notifyReconciler(`${p.ref}/${p.state}`); // báo người đối chiếu
+  return "unknown";
+}
+```
+
+Hàm `toCents` đổi chuỗi `"18.90"` thành số 1.890. Hàm đếm lỗi giờ chỉ xét kết luận: `paid` thì về 0, `failed` thì cộng 1, còn lại giữ nguyên. Gặp `posted`, ACL trả `unknown` và báo mã I7 cho **người đối chiếu**, người của tiệm tra giao dịch với cổng.
+
+### 1.5 ACL khác adapter thế nào
+
+Bài 9 có **adapter**: đoạn code đổi hình thức (kiểu dữ liệu, tên hàm, cách gọi) của bên ngoài cho khớp với bên trong, nhưng giữ nguyên nghĩa. Hai thứ dễ nhầm vì đều đứng ở rìa.
+
+| Adapter | ACL |
+|---|---|
+| Đổi hình thức, giữ nguyên nghĩa | Đổi nghĩa sang khái niệm của mình |
+| `"18.90"` thành 1.890 cent | `captured` + số tiền bằng giá kỳ thành `paid` |
+| Một giá trị vào, một giá trị ra | Gộp nhiều trường mới ra được một kết luận |
+
+Ví dụ: cổng trả `captured` kèm `"18.09"`. Adapter đổi đúng thành 1.809 cent là xong việc. Nhưng chênh 81 cent không nói thẻ bị từ chối, cũng không nói kỳ đã thu đủ. Chỉ ACL, nơi biết luật 1, trả lời được: `unknown`. Hàm `toCents` ở trên chính là một adapter nằm trong ACL.
+
+### 1.6 Câu hỏi của bài này
+
+Làm sao biết bên nào phải đổi theo bên nào? Dịch tới mức nào thì đủ, và vì sao cần riêng kết luận "chưa rõ"? Khi nào dùng thẳng chữ của bên ngoài lại đúng?
+
+## 2. Ý chính
+
+**Khi bên trên tự đặt tên và nghĩa mà bên dưới không kiểm soát được, hãy để đúng một chỗ ở rìa dịch dữ liệu của họ sang kết luận của mình, và giữ riêng kết luận "chưa rõ" cho thứ chưa dịch được.**
+
+### 2.1 Vẽ bản đồ trước: các kiểu quan hệ
+
+Eric Evans đặt tên cho các kiểu quan hệ giữa hai bounded context. Mỗi tên trả lời câu hỏi: khi mô hình cần đổi, ai quyết định và bên kia làm gì.
+
+| Kiểu quan hệ | Nghĩa |
+|---|---|
+| Partnership | Hai bên cùng thành bại, cùng lập kế hoạch; một bên trễ thì cả hai dời mốc |
+| Shared kernel | Dùng chung một phần nhỏ mô hình; sửa phần chung phải hỏi bên kia |
+| Customer/supplier | Bên trên đưa yêu cầu của bên dưới vào kế hoạch của mình |
+| Conformist | Bên dưới dùng nguyên mô hình bên trên, không dịch |
+| Anti-corruption layer | Bên dưới dịch dữ liệu bên trên ở rìa |
+| Open host service | Bên trên mở một API chung cho mọi bên |
+| Published language | Các bên trao đổi bằng định dạng có tài liệu đầy đủ |
+| Separate ways | Không tích hợp vì lợi ích quá nhỏ so với công sức |
+
+Một đường nối có thể mang nhiều tên: cổng mở API chung có tài liệu (tức open host service kèm published language), còn Thu tiền vẫn đặt ACL. Thu tiền không thương lượng được lịch của cổng, nên đây không phải customer/supplier.
+
+> **Nguồn.** Eric Evans, [DDD Reference, trang 28–37](https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf): bên trên, bên dưới, context map và các kiểu quan hệ trên. Ông khuyên vẽ hiện trạng trước rồi mới tính chuyện thay đổi.
+
+### 2.2 Chỉ một nơi đọc dữ liệu cổng
+
+Hiện trạng ở mục 1.2: hai nơi trong Thu tiền đọc thẳng dữ liệu cổng. Bấm tab "Có ACL" để xem bản đã sửa. Khung nét đứt là phần Thu tiền kiểm soát.
+
+<ab-toggle data-labels="Đọc thẳng|Có ACL">
 <svg viewBox="0 0 480 230" role="img" aria-labelledby="arch22-a-t arch22-a-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch22-a-t">Đọc trực tiếp</title>
-<desc id="arch22-a-d">Cả màn hình và bộ đếm phụ thuộc vào intent của cổng.</desc>
+<title id="arch22-a-t">Đọc thẳng dữ liệu cổng</title>
+<desc id="arch22-a-d">Bộ đếm lỗi và màn chăm sóc khách cùng nhận dữ liệu cổng.</desc>
 <defs><marker id="arch22-a-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g font-family="sans-serif" font-size="15" text-anchor="middle" fill="currentColor">
 <rect x="160" y="5" width="160" height="43" rx="9" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/>
-<text x="240" y="32">Cổng · phía trên</text>
+<text x="240" y="32">Cổng · bên trên</text>
 <rect x="10" y="80" width="460" height="142" fill="none" stroke="currentColor" stroke-dasharray="5 4" rx="12"/>
-<text x="96" y="103">Cửa hàng · phía dưới</text>
-<rect x="34" y="161" width="170" height="43" rx="9" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
-<rect x="276" y="161" width="170" height="43" rx="9" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
+<text x="100" y="103">Thu tiền · bên dưới</text>
+<rect x="24" y="161" width="190" height="43" rx="9" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
+<rect x="266" y="161" width="190" height="43" rx="9" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
 <text x="119" y="188">Bộ đếm lỗi</text>
-<text x="361" y="188">Màn hỗ trợ</text>
-<path d="M207 48L207 119H119V160" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch22-a-m)"/>
-<path d="M273 48L273 119H361V160" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch22-a-m)"/>
-<text x="155" y="143">Intent</text>
-<text x="325" y="143">Intent</text>
+<text x="361" y="188">Màn chăm sóc khách</text>
+<path d="M207 48L207 125H119V160" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch22-a-m)"/>
+<path d="M273 48L273 125H361V160" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch22-a-m)"/>
+<text x="168" y="147" font-size="13">dữ liệu cổng</text>
+<text x="312" y="147" font-size="13">dữ liệu cổng</text>
 </g>
 </svg>
 <svg viewBox="0 0 480 230" role="img" aria-labelledby="arch22-b-t arch22-b-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch22-b-t">Qua lớp dịch</title>
-<desc id="arch22-b-d">Chỉ lớp dịch nhận intent, hai nơi còn lại nhận kết quả nội bộ.</desc>
+<title id="arch22-b-t">Qua ACL</title>
+<desc id="arch22-b-d">Chỉ ACL nhận dữ liệu cổng, hai nơi còn lại nhận kết luận của Thu tiền.</desc>
 <defs><marker id="arch22-b-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g font-family="sans-serif" font-size="15" text-anchor="middle" fill="currentColor">
 <rect x="160" y="5" width="160" height="43" rx="9" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/>
-<text x="240" y="32">Cổng · phía trên</text>
+<text x="240" y="32">Cổng · bên trên</text>
 <rect x="10" y="80" width="460" height="142" fill="none" stroke="currentColor" stroke-dasharray="5 4" rx="12"/>
-<text x="96" y="103">Cửa hàng · phía dưới</text>
-<rect x="34" y="161" width="170" height="43" rx="9" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
-<rect x="276" y="161" width="170" height="43" rx="9" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
+<text x="100" y="103">Thu tiền · bên dưới</text>
+<rect x="24" y="161" width="190" height="43" rx="9" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
+<rect x="266" y="161" width="190" height="43" rx="9" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
 <text x="119" y="188">Bộ đếm lỗi</text>
-<text x="361" y="188">Màn hỗ trợ</text>
+<text x="361" y="188">Màn chăm sóc khách</text>
 <path d="M240 48V94" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch22-b-m)"/>
-<text x="274" y="70">Intent</text>
+<text x="248" y="70" font-size="13" text-anchor="start">dữ liệu cổng</text>
 <rect x="191" y="95" width="98" height="36" rx="9" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/>
 <text x="240" y="118">ACL</text>
 <path d="M191 114H119V160" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch22-b-m)"/>
 <path d="M289 114H361V160" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch22-b-m)"/>
-<text x="165" y="150">Outcome</text>
-<text x="315" y="150">Outcome</text>
+<text x="160" y="147" font-size="13">kết luận</text>
+<text x="320" y="147" font-size="13">kết luận</text>
 </g>
 </svg>
-<ab-note>Cả hai nơi đọc dữ liệu cổng. Đổi chữ trên màn hình vẫn để nguyên đường đi vào bộ đếm.</ab-note>
-<ab-note>Hai nơi nhận cùng một kết luận. Quyền thêm trạng thái vẫn thuộc về cổng.</ab-note>
+<ab-note>Nếu chỉ sửa chữ hiện trên màn chăm sóc khách thì bộ đếm lỗi vẫn đọc thẳng dữ liệu cổng, nên lỗi huỷ oan vẫn còn.</ab-note>
+<ab-note>Hai nơi nhận cùng một kết luận. Cổng vẫn có quyền thêm trạng thái, nhưng chỉ ACL phải biết.</ab-note>
 </ab-toggle>
 
-Trên bản hiện trạng, ghi thêm tên người nhận cảnh báo. Nếu tìm mãi chỉ thấy dòng in ra màn hình và một phép cộng, để trống chỗ ấy và ghi “chưa có người nhận”. Vẽ sẵn một lớp dịch và một nhóm trực sẽ làm người xử lý sự cố tìm hai thứ chưa tồn tại. Trên bản mong muốn, giao rõ ai sẽ tra mã ở cổng, ai được sửa kết luận và điều kiện nào cho phép tiếp tục thu.
+### 2.3 Dịch tới mức nào thì đủ
 
-#### ⏸ Dừng lại — đoán trước
-
-Cổng trả `captured` kèm chuỗi `"18.09"` cho kỳ giá 1.890 cent. Chưa có tranh chấp. Đổi chuỗi ra 1.809 cent rồi trả về chữ nào?
-
-- A. Đã thu vì tên trạng thái là `captured`.
-- B. Bị từ chối vì số tiền thiếu 81 cent.
-- C. Chưa rõ kết quả của cả kỳ, cần đối chiếu khoản đã ghi nhận.
-
-### 2.3 Dịch đến mức nào thì đủ?
-
-Chọn C. Cổng có bằng chứng về một khoản tiền. Cửa hàng cần bằng chứng đã thu đủ cho kỳ này. Chênh 81 cent chưa nói thẻ bị từ chối, cũng chưa nói ai chịu phần thiếu. Trong lab, trường hợp này được chuyển cho người đối chiếu. Nếu sau này cửa hàng chấp nhận thu từng phần, nhóm phải quyết định cách biểu diễn khoản còn thiếu trong nghiệp vụ của mình.
-
-Adapter là đoạn code làm cho cách gọi sẵn có khớp với giao diện bên dùng cần. Ở Bài 9, đổi danh sách tham số, đổi đơn vị và đưa lỗi về dạng bên gọi hiểu vẫn giữ nguyên nghĩa thao tác. Ở đây, dù đã đổi chuỗi tiền thành số cent, vẫn còn câu hỏi khó hơn. Phải kết hợp trạng thái, khoản ghi nhận, số phải thu và thông tin tranh chấp mới trả lời được cho cả kỳ. Một adapter có thể chứa luôn phần dịch này. Tách thêm một lớp trong cây thư mục không chứng minh đã giải quyết được khác biệt về nghĩa.
-
-**Khi quyết định nghiệp vụ cần bằng chứng khác với kết luận của nhà cung cấp, hãy dịch dữ liệu ngoài thành kết quả của mình tại ranh giới và giữ riêng trường hợp chưa đủ bằng chứng.**
-
-Nhìn hai đường từ `captured` trong hình. Chỉ đổi số tiền đã đủ đưa cùng một tên trạng thái tới hai kết quả. Ở đầu kia, hai tên khác nhau lại cho cùng một việc cần làm là chờ. Hình giả sử không có tranh chấp và chưa biết nghĩa của `posted`.
+Hình dưới vẽ mọi đường từ dữ liệu cổng sang kết luận của Thu tiền. Cùng là `captured`, đổi số tiền đã ra hai kết luận khác nhau. Ngược lại, hai trạng thái `authorized` và `processing` cùng ra `pending`.
 
 <svg viewBox="0 0 480 252" role="img" aria-labelledby="arch22-c-t arch22-c-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch22-c-t">Các đường dịch kết quả</title>
-<desc id="arch22-c-d">Hai trạng thái đang chờ có chung đầu ra. Cùng trạng thái đã thu có thể đến hai đầu ra tuỳ số tiền.</desc>
+<title id="arch22-c-t">ACL dịch dữ liệu cổng sang kết luận</title>
+<desc id="arch22-c-d">Hai trạng thái đang chờ ra cùng kết luận. Cùng trạng thái captured ra paid hoặc unknown tuỳ số tiền. Trạng thái lạ ra unknown.</desc>
 <defs><marker id="arch22-c-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g font-family="sans-serif" font-size="15" text-anchor="middle" fill="currentColor">
-<text x="100" y="22">Cổng giả</text>
-<text x="385" y="22">Thu tiền</text>
+<text x="100" y="22">Dữ liệu cổng</text>
+<text x="385" y="22">Kết luận của Thu tiền</text>
 <rect x="9" y="32" width="182" height="30" rx="9" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/>
 <text x="100" y="52">authorized</text>
 <rect x="9" y="68" width="182" height="30" rx="9" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/>
@@ -150,181 +195,96 @@ Nhìn hai đường từ `captured` trong hình. Chỉ đổi số tiền đã �
 </g>
 </svg>
 
-Với `pending`, cửa hàng biết quá trình đang tiếp diễn theo mô tả của cổng. Với `unknown`, cửa hàng không đủ căn cứ để áp một luật đã biết nên cần báo ra. Cả hai giữ nguyên bộ đếm. Nếu gộp chúng vì có cùng phép tính, nhân viên sẽ không biết giao dịch nào cần người xem ngay. Đó cũng là lý do chỉ tách ra một hàm `isSuccess` trả đúng hoặc sai vẫn thiếu một quyết định.
-
-> **Suy luận.** Lab cho mọi tranh chấp vào diện đối chiếu. Đây là quy ước của cửa hàng giả định. Một nơi tách xử lý tranh chấp khỏi kết quả thu ban đầu có thể cần hai kết luận song song để không xoá dấu vết của khoản đã thu.
+`pending` và `unknown` đều giữ nguyên bộ đếm lỗi, nhưng không được gộp. Với `pending`, Thu tiền biết giao dịch đang chạy đúng quy trình cổng mô tả, chỉ cần chờ. Với `unknown`, Thu tiền không có căn cứ để áp luật nào, nên phải có người tra ngay. Gộp lại thì nhân viên không biết giao dịch nào cần xem. Một hàm `isSuccess` chỉ trả đúng hoặc sai còn tệ hơn: mọi thứ chưa rõ bị dồn vào "sai".
 
 ## 3. Con số và một phép tính thử
 
-Giữ nguyên yêu cầu ở cả hai bản. Cổng thêm `posted`. Lần đầu nhận dữ liệu, cửa hàng chưa biết nghĩa. Sau đó cổng xác nhận trong hợp đồng giả của lab rằng `posted` được xét y như `captured`, vẫn phải kiểm số tiền và tranh chấp. Đếm các file xử lý phải sửa sau khi có xác nhận, rồi thử lại đúng giao dịch I7 trị giá 18,90 USD. Mỗi lần đều bắt đầu từ hai lỗi cũ.
+Giữ nguyên ca ở mục 1.2: Lan có 2 lần lỗi, giao dịch I7 trả `posted · 18.90`, hôm sau cổng xác nhận `posted` giống `captured`. Đếm trên hai cách viết.
 
-| Quan sát | Đọc trực tiếp | Qua ACL |
+| Quan sát | Đọc thẳng | Qua ACL |
 |---|---|---|
-| Màn hỗ trợ khi chưa biết nghĩa | posted | Cần đối chiếu |
-| Số lỗi trước → sau lần nhận đầu | 2 → 3 | 2 → 2 |
-| Thông tin báo cho người kiểm tra | Không có | I7/posted |
-| File phải sửa khi biết nghĩa | 2 | 1 |
-| Sau khi sửa và chạy lại từ đầu | Đã thu, 0 lỗi | Đã thu, 0 lỗi |
+| Số nơi đọc chữ của cổng | 2 | 1 |
+| Bộ đếm lỗi trước → sau lần nhận I7 | 2 → 3 | 2 → 2 |
+| File phải sửa khi cổng xác nhận nghĩa | 2 | 1 |
 
-Tính bằng tay lần đầu. Bản trực tiếp loại `captured`, `authorized` và `processing` khỏi nhánh cộng lỗi. Tên mới không thuộc ba tên này nên 2 + 1 = 3. Bản có lớp dịch chỉ cộng khi nhận `failed`, nên 2 + 0 = 2. Một đơn vị chênh lệch nằm đúng ngưỡng huỷ. Lab chỉ in bộ đếm, không thực hiện huỷ gói hay gửi hàng.
+Tính tay lần nhận I7. Bản đọc thẳng chỉ loại `captured`, `authorized`, `processing` khỏi nhánh cộng lỗi. `posted` không thuộc ba tên đó nên 2 + 1 = 3, chạm ngưỡng huỷ. Bản qua ACL chỉ cộng khi kết luận là `failed`, mà `posted` ra `unknown`, nên 2 + 0 = 2.
 
-Đến lần thứ hai, thử chỉ sửa `screen.ts` trong đầu. Khách nghe “đã thu” trong khi số lỗi vẫn là ba. Chỉ sửa `count.ts` thì số lỗi trở về 0 nhưng nhân viên vẫn phải giải thích chữ `posted`. Vì cả hai kết quả đều nằm trong yêu cầu nên phải sửa cả hai nơi. Ở bản sau, thêm tên vào nhánh kiểm khoản thu một lần là cả hai nhận `paid`.
+Khi cổng xác nhận nghĩa, bản ACL sửa một dòng: thêm `posted` cạnh `captured`, và cả hai nơi cùng nhận `paid`.
 
-> **Chưa đo.** Hai file xuống một là kết quả trên hai nơi tiêu thụ của lab. Chưa đo thời gian trực, chi phí viết lớp dịch hay số khách bị huỷ nhầm. Một hàm dùng chung cũng có thể giảm số file phải sửa. Phép kiểm bổ sung là mở luật đếm lỗi xem còn tên nào do cổng đặt không.
+> **Chưa đo.** Con số 2 file xuống 1 chỉ là đếm trên ví dụ này, nơi có hai chỗ dùng dữ liệu cổng. Chưa đo số khách bị huỷ oan, thời gian đối chiếu hay chi phí viết ACL.
 
-## 4. Thực hành
+## 4. Mô hình hoá từng bước
 
-Dùng Node.js 22.18 trở lên, chạy từ gốc repo. Mỗi lệnh thử cả trước và sau khi biết nghĩa mới. Chương trình chỉ sửa bản sao tạm và in tên những file có nội dung đổi.
+Đi lại ca của Lan, hai cách viết đặt cạnh nhau. Ô ghi bộ đếm lỗi và thứ nhân viên thấy.
 
-```bash
-cd labs/architecture/arch-22-acl
-node run.ts truoc
-```
+| Bước | Việc xảy ra | Đọc thẳng | Qua ACL |
+|---:|---|---|---|
+| 1 | Lan có 2 lần lỗi | 2 | 2 |
+| 2 | Cổng trả I7 `posted · 18.90` | 3, màn hiện "posted" | 2, màn hiện "Cần đối chiếu", báo I7/posted |
+| 3 | Tối, việc huỷ gói chạy | Gói bị huỷ | Gói còn |
+| 4 | Cổng xác nhận `posted` giống `captured`, nhóm dev sửa code | Sửa 2 file | Sửa 1 dòng trong ACL |
+| 5 | Người đối chiếu xử lý lại I7 | Đã thu, nhưng phải tìm và mở lại gói đã huỷ | Đã thu, bộ đếm về 0 |
 
-```text
-posted | posted | lỗi 2 -> 3 | báo -
-sửa 2 file: count.ts, screen.ts
-posted | Đã thu | lỗi 2 -> 0 | báo -
-```
-
-Mở `provider.ts`. Cổng giả đã biết tạo khoản thu cho cả hai tên ngay từ đầu, còn code cửa hàng ban đầu chỉ hiểu một tên. Trường `state` nhận chuỗi để thử được cả những giá trị đến sau ngày phát hành. Trong `truoc/count.ts`, tìm dòng nào thật sự kiểm tra tên `declined` trước khi cộng lỗi.
-
-```ts
-export function count(i: Intent, failures: number) {
-  if (i.dispute) return failures;
-  if (i.state === "captured") return i.capture?.usd === "18.90" ? 0 : failures;
-  if (["authorized", "processing"].includes(i.state)) return failures;
-  return failures + 1;
-}
-```
-
-Không có dòng ấy. Đọc tiếp `sau/acl.ts`. Lớp dịch chỉ kết luận thất bại với một tên đã biết khi không có khoản ghi nhận và không có tranh chấp. Nếu không kết luận được, nó đưa mã cùng tên trạng thái ra đường báo riêng. Nhân viên xem kết quả nghiệp vụ, người đối chiếu còn đủ dấu vết để tra cổng.
-
-```ts
-  // …
-    if (!i.capture && i.state === "declined") return "failed";
-    if (!i.capture && ["authorized", "processing"].includes(i.state)) return "pending";
-  }
-  alert(`${i.ref}/${i.state}`);
-  return "unknown";
-```
-
-Đọc `sau/billing.ts` để thấy nơi quyết định số lỗi. Người viết luật này không cần biết một giao dịch bên ngoài có bao nhiêu trạng thái. Người viết lớp dịch cũng không cần biết khách đã có hai lần lỗi.
-
-```ts
-export function count(result: Outcome, failures: number) {
-  if (result === "paid") return 0;
-  return result === "failed" ? failures + 1 : failures;
-}
-```
-
-Chạy bản sau. Ngoài dòng được in ra, `run.ts` còn thử khoản thiếu tiền, tranh chấp và một tên chưa biết khác để kiểm tra nhánh đối chiếu vẫn còn sau lúc bổ sung `posted`.
-
-```bash
-node run.ts sau
-```
-
-```text
-posted | Cần đối chiếu | lỗi 2 -> 2 | báo I7/posted
-sửa 1 file: acl.ts
-posted | Đã thu | lỗi 2 -> 0 | báo -
-```
-
-**Cố ý làm hỏng.** Giữ nguyên dòng báo, chỉ đổi kết luận khi chưa rõ thành thất bại. Làm trên bản sao và giữ cửa sổ terminal để dùng lại đường dẫn gốc.
-
-```bash
-LAB=$PWD
-T=$(mktemp -d)
-cp -R . "$T"
-cd "$T"
-sed 's/return "unknown"/return "failed"/' "$LAB/sau/acl.ts" > sau/acl.ts
-node run.ts sau
-```
-
-Dòng đầu trước khi test dừng với `3 !== 2` là kết quả sau.
-
-```text
-posted | Bị từ chối | lỗi 2 -> 3 | báo I7/posted
-```
-
-**Tự tìm.** Mã giao dịch vẫn có trong cột báo. Tại sao khách vẫn bị tính thêm lỗi? Tìm giá trị duy nhất mà cả `screen` lẫn `count` nhận từ lớp dịch và lần ngược tới câu lệnh vừa sửa.
+**Đổi một chi tiết.** Giữ ACL và dòng báo người đối chiếu, chỉ đổi dòng cuối từ `return "unknown"` thành `return "failed"`. Lần nhận I7, người đối chiếu vẫn được báo I7/posted. Nhưng bộ đếm lên 3, màn hiện "Bị từ chối", và gói bị huỷ như bản đọc thẳng.
 
 <details>
-<summary>Đối chiếu</summary>
+<summary>Đã báo người đối chiếu rồi, vì sao khách vẫn bị huỷ gói?</summary>
 
-Hàm báo chỉ thêm một chuỗi vào danh sách cảnh báo của lab. Nó không đổi giá trị trả về. Cả hai nơi đều nhận `failed` nên cùng hành động như đã có bằng chứng bị từ chối. Test chỉ kiểm tra có cảnh báo sẽ bỏ lọt lỗi này.
+Lời báo chỉ thêm một dòng vào danh sách cảnh báo, không đổi kết luận trả về. Hàm đếm lỗi và màn hình đều nhận `failed`, nên hành động như thể thẻ đã bị từ chối. Test vì vậy phải kiểm cả kết luận (trạng thái lạ ra `unknown`), không chỉ kiểm có cảnh báo.
 
 </details>
-
-**Khôi phục.** Chạy lại để thấy lần đầu vẫn giữ hai lỗi và lần sau trở về 0 khi đã biết nghĩa.
-
-```bash
-cp "$LAB/sau/acl.ts" sau/
-node run.ts sau
-cd "$LAB"
-```
 
 ## 5. Khi nào không dùng
 
-Trước khi thêm lớp dịch, lấy một phản hồi thật đã bỏ dữ liệu nhận diện, đưa cho người ra quyết định và hỏi họ sẽ làm gì. Sau đó đổi một trường trong phản hồi. Bảng này giúp chọn cách xử lý từ hai câu trả lời.
+**Công cụ tra cứu cho người đối chiếu.** Người đối chiếu cần đúng chữ của cổng để trao đổi với cổng, và công cụ không ra quyết định nào: chọn conformist, hiện nguyên chữ.
 
-| Câu hỏi | Nghiêng về dùng nguyên mô hình ngoài | Nghiêng về dịch |
-|---|---|---|
-| Người dùng cần biết điều gì? | Tra đúng tên trạng thái trong tài liệu cổng | Kỳ này đã đủ điều kiện giao chưa |
-| Hai trạng thái ngoài có dẫn đến cùng một việc? | Mỗi tên phải được giữ để tra cứu | Nhiều tên cùng có nghĩa là chờ |
-| Nếu có tên mới thì sao? | Hiện nguyên văn vẫn hoàn thành việc tra cứu | Nhánh mặc định có thể cộng lỗi hoặc huỷ |
-| Ai quyết định nghĩa của kết quả? | Nhân viên làm đúng quy trình do bên ngoài quy định | Cửa hàng có luật riêng về số tiền và tranh chấp |
+**Hai bên chỉ khác cách gọi.** Nếu hai bên định nghĩa "thu thành công" giống nhau và mỗi lỗi bên này ứng đúng một lỗi bên kia, adapter như Bài 9 là đủ. Thêm bảng dịch nghĩa lúc đó chỉ tạo thêm một chỗ phải cập nhật.
 
-**Công cụ tra cứu dành cho người đối soát.** Nếu họ phải đọc đúng mã cổng để trao đổi với nhà cung cấp và màn hình không tự sửa dữ liệu, chấp nhận conformist ở công cụ đó. Dịch ba mã thành một chữ “chờ” sẽ buộc người dùng mở thêm màn hình để lấy lại thông tin vừa mất.
-
-**Chỉ khác cách gọi.** Nếu cả hai bên cùng định nghĩa một lần thu thành công và mọi trường hợp lỗi đều tương ứng từng đôi, dùng adapter như Bài 9. Thử với bộ ví dụ hai bên đã thống nhất. Khi thay cách truyền tham số mà câu trả lời nghiệp vụ luôn giữ nguyên, viết thêm một bảng phân loại sẽ tạo ra hai chỗ phải cập nhật cùng một nghĩa.
-
-**Kết nối không phục vụ quyết định nào.** Nếu kho đã nhận đủ mã gói và kỳ được giao, đừng kéo thêm lịch tranh chấp của cổng về kho chỉ để có sẵn. Giữ hai bên đi riêng trên phần việc ấy. Kho không cần người theo dõi mỗi lần cổng đổi cách mô tả tranh chấp.
-
-Khi cần ACL, mỗi lần cổng đổi nghĩa vẫn phải có người cập nhật ví dụ và xử lý giao dịch tồn. Tìm các lần từng bị tính lỗi mà thiếu bằng chứng từ chối, đối chiếu theo mã gốc rồi mới sửa bộ đếm và xem lại gói đã huỷ. Chạy bản dịch mới cho dữ liệu đến sau không sửa được quyết định cũ. Nếu trước đây chỉ lưu số 3 mà vứt mã giao dịch, nhóm phải tìm lại từ sổ đối soát và ghi rõ ca chưa xác minh được.
+**Kết nối không phục vụ quyết định nào.** Giữa Giao hàng và Cổng, chọn separate ways: Giao hàng không nối thẳng với Cổng, chỉ nhận mã gói và số kỳ đã thu từ Thu tiền. Đừng kéo lịch sử giao dịch của cổng về Giao hàng "cho có sẵn".
 
 ## 6. Tự kiểm
 
-**1. Vì sao cửa hàng là bên gọi nhưng lại đứng phía dưới trên bản đồ?**
+**1. Thu tiền là bên gọi API của cổng. Vì sao trên context map Thu tiền lại là bên dưới?**
 
 <details>
-<summary>Xem đáp án</summary>
+<summary>Đáp án</summary>
 
-Cổng tự quyết định khi nào thêm trạng thái. Cửa hàng phải thích ứng để còn xử lý được giao dịch. Chiều ảnh hưởng này ngược với chiều gửi yêu cầu.
+Bên trên là bên có quyền đổi mà bên kia phải theo. Cổng thêm `posted` mà không chờ, còn Thu tiền phải sửa code theo. Chiều ảnh hưởng ngược với chiều gọi HTTP.
 
 </details>
 
-**2. Vì sao đã đổi chuỗi tiền sang cent vẫn chưa đủ để xác nhận đã thu?**
+**2. Cổng trả `captured` kèm `"18.09"` cho kỳ giá 1.890 cent. Đổi chuỗi sang 1.809 cent rồi, vì sao vẫn chưa kết luận được?**
 
 <details>
-<summary>Xem đáp án</summary>
+<summary>Đáp án</summary>
 
-Đổi đơn vị mới cho phép so sánh. Cần kiểm tra khoản thực thu có khớp số phải thu, trạng thái đã được hiểu chưa và giao dịch có tranh chấp theo quy ước của lab hay không.
+Luật 1 đòi đúng 1.890 cent, nên chưa phải `paid`. Chênh 81 cent cũng không phải bằng chứng thẻ bị từ chối, nên không phải `failed`. Kết luận đúng là `unknown`, chuyển cho người đối chiếu.
 
 </details>
 
-**3. Vì sao cả hai nơi cùng cho kết quả nhất quán vẫn có thể làm sai với khách?**
+**3. `pending` và `unknown` đều giữ nguyên bộ đếm lỗi. Vì sao không gộp làm một?**
 
 <details>
-<summary>Xem đáp án</summary>
+<summary>Đáp án</summary>
 
-Lớp dịch có thể trả cùng một kết luận sai cho cả hai. Bước làm hỏng cho thấy màn hình báo từ chối và bộ đếm cùng tăng dù cổng chưa xác nhận từ chối. Phải kiểm cả dữ kiện đầu vào và kết quả nghiệp vụ.
+`pending` chỉ cần chờ, `unknown` cần người tra ngay. Gộp lại thì không biết giao dịch nào cần xem.
 
 </details>
 
-**Ôn lại — Bài 21. Vì sao Giao hàng cần số kỳ đã thu thay vì đọc trạng thái mới nhất của gói?**
+**Ôn lại — Bài 21. Kỳ 2 của gói đã thu tiền, sau đó kỳ 3 thu lỗi nên gói chuyển sang đang nợ. Vì sao Giao hàng không nên dựa vào trạng thái gói để in lại nhãn kỳ 2?**
 
 <details>
-<summary>Xem đáp án</summary>
+<summary>Đáp án</summary>
 
-Trạng thái gói có thể đã phản ánh lần thu lỗi của kỳ sau. Mã gói cùng số kỳ cho biết chính xác lần giao mà kho đang xử lý.
+Trạng thái gói là chữ của Thu tiền và phản ánh lần thu mới nhất, tức kỳ 3. Giao hàng cần biết riêng kỳ 2 đã thu chưa. Mã gói cùng số kỳ đã thu cho đúng thông tin đó, dù gói đang nợ ở kỳ sau.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[sd-28-payment-system]] — Đọc khi cần đặt kết quả một lần thu vào quy trình thanh toán và đối soát rộng hơn.
-- [[ds-21-idempotency]] — Đọc khi cùng một yêu cầu thu có thể được gửi lại.
-- [[msg-17-saga-outbox]] — Đọc khi cần chuyển kết quả đã lưu sang hệ thống khác.
+- [[arch-09-pattern-ranh-gioi]] — adapter và các pattern ở ranh giới, để so với ACL ở mục 1.5.
+- [[sd-28-payment-system]] — đặt kết quả một lần thu vào quy trình thanh toán và đối soát đầy đủ.
+- [[ds-21-idempotency]] — khi tiệm gửi lại một yêu cầu thu vì lỗi mạng, làm sao chắc khách không bị trừ tiền hai lần.
+- [[msg-17-saga-outbox]] — chuyển kết luận "đã thu" sang Giao hàng mà không mất sau lúc lưu.
 
-→ **Bài 23 — Value object và entity** — Hai kỳ cùng giá 18,90 USD có thể dùng chung cách so sánh số tiền, còn điều gì cho phép ta phân biệt chính hai kỳ ấy?
+→ **Bài 23 — Value object và entity** — hai kỳ cùng giá 1.890 cent so với nhau bằng số tiền, còn điều gì cho biết đó là hai kỳ khác nhau?

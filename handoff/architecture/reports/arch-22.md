@@ -1,66 +1,69 @@
-# Bài 22
+# Bài 22 — Kiểm tra bản viết lại (khuôn 22/12)
 
-## Gate
+Phần chữ có 12821 ký tự sau khi bỏ SVG (sau lượt sửa theo đọc thử). Có 3 hình: ab-toggle "Đọc thẳng | Có ACL" (giữ từ bản cũ, nhãn "Cổng · bên trên", "Thu tiền · bên dưới", "Bộ đếm lỗi", "Màn chăm sóc khách", "dữ liệu cổng / kết luận"), và hình các đường dịch từ dữ liệu cổng sang "Kết luận của Thu tiền". Đã trích từng `<svg>`, render `rsvg-convert -b white` và xem PNG: chữ không đè đường, không tràn khung.
 
-Chạy gate-arch.py, check-visuals.py, check-emoji.py và git diff --check theo thứ tự trong brief.
+Giữ từ bản cũ: ca `posted` làm bộ đếm 2 → 3, I7, 18.90 / 18.09 (chênh 81 cent), 2 file → 1 file, bảng 8 kiểu quan hệ của Evans (rút còn 2 cột), phân biệt `pending` / `unknown`, ca làm hỏng `unknown` → `failed` mà vẫn có cảnh báo, ba trường hợp khi nào không dùng, nguồn DDD Reference tr. 28–37. Bỏ: toàn bộ lab, lệnh chạy, output, hộp đoán trước, nhánh tranh chấp (dispute, cắt cho gọn phạm vi), hộp "Suy luận". Thêm: ba luật của Thu tiền nêu trước ở 1.1, hình dung dòng sông (bên trên/bên dưới) và người phiên dịch (ACL), bảng ACL khác adapter.
 
-```text
-arch-22-context-map-acl.md: 17094 ký tự, 3 svg, 3 nhãn -> PASS
+## Kết quả bốn gate
+
+~~~
+arch-22-context-map-acl.md: 12821 ký tự, 3 svg -> PASS
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 1, icon dùng 0
 OK: 1 file sạch emoji
-diff=0
-```
+git diff --check — exit 0, không output
+~~~
 
-TypeScript strict --noEmit cho hai lab thoát 0. Đã đối chiếu từng đoạn TypeScript trong bài với mã nguồn. Đã render rsvg-convert -b white và xem ba PNG (hai tab hiện trạng và mong muốn, hình dịch trạng thái). mr-pattern-scan chỉ quét JS theo cấu trúc repo Avada nên không kiểm được các file TypeScript này.
+## Thuật ngữ
 
-## Lab Node v22.23.4
+Số dòng tính từ dòng tiêu đề, kể cả dòng SVG.
 
-node run.ts truoc, node run.ts sau. Trong bản sao, thay unknown bằng failed ở câu trả về, chạy bản sau (trích đầu lỗi), khôi phục và chạy lại.
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| gói đăng ký, kỳ | 7 | 7 |
+| cổng thanh toán (cổng) | 7 | 7 |
+| Thu tiền (phần app, gồm bộ đếm lỗi và màn chăm sóc khách) | 9 | 9 |
+| bộ đếm lỗi, luật huỷ gói khi chạm 3 | 12 | 12–13 |
+| `authorized`, `processing`, `declined`, `captured`, `GatewayPayment` | 15 | 15 |
+| `posted` | 29 | 29 (chưa rõ nghĩa), 32 (cổng xác nhận) |
+| bounded context | 36 | 36 |
+| context map | 1 (tiêu đề) | 38 |
+| upstream / downstream (bên trên / bên dưới) | 40 | 40 |
+| anti-corruption layer (ACL) | 1 (tiêu đề) | 50 |
+| kết luận (`Outcome`: paid, failed, pending, unknown) và chữ hiện trên màn | 54 | 54 |
+| `notifyReconciler`, người đối chiếu | 61 (code) | 61 (chú thích), 66 |
+| `toCents` | 60 (code) | 66 |
+| adapter | 68 (tiêu đề mục) | 70 |
+| Partnership … Separate ways | 94–101 | 94–101 (bảng) |
+| open host service, published language áp vào cổng | 103 | 103 |
+| conformist, separate ways (dùng lại ở mục 5) | 239, 243 | 97, 101 |
+| `isSuccess` | 198 | 198 |
 
-```text
-posted | posted | lỗi 2 -> 3 | báo -
-sửa 2 file: count.ts, screen.ts
-posted | Đã thu | lỗi 2 -> 0 | báo -
-posted | Cần đối chiếu | lỗi 2 -> 2 | báo I7/posted
-sửa 1 file: acl.ts
-posted | Đã thu | lỗi 2 -> 0 | báo -
-posted | Bị từ chối | lỗi 2 -> 3 | báo I7/posted
-node:internal/modules/run_main:123
-    triggerUncaughtException(
-    ^
+Coi là dev đã biết: API, HTTP, cent, test.
 
-AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+## Tự đọc lại như người mới (lượt đầu)
 
-3 !== 2
-posted | Cần đối chiếu | lỗi 2 -> 2 | báo I7/posted
-sửa 1 file: acl.ts
-posted | Đã thu | lỗi 2 -> 0 | báo -
-```
+- "Kho" ở mục 5 và Đi sâu đổi thành "Giao hàng" để một thứ một tên với 1.3.
+- Bước 5 bản đầu ghi "cho thu lại I7" — sai, `posted` đã là tiền đã chuyển; đổi thành "xử lý lại I7"; link ds-21 viết lại theo ca gửi lại yêu cầu thu vì lỗi mạng.
+- Thêm một câu giải thích `toCents` và một câu nêu kiểu `GatewayPayment` trước khi code dùng.
 
-## Mệnh đề và nguồn
+## Lượt sửa theo đọc thử (22/12)
 
-| Mệnh đề | Trích nguyên văn | URL |
-|---|---|---|
-| Mô tả nơi tiếp xúc và dịch (tr. 29) | Describe the points of contact between the models, outlining explicit translation for any communication, highlighting any sharing, isolation mechanisms, and levels of influence. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Hướng ảnh hưởng (tr. 28) | The upstream team may succeed independently of the fate of the downstream team. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Hiện trạng trước (tr. 29) | Map the existing terrain. Take up transformations later. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Partnership (tr. 30) | Institute a process for coordinated planning of development and joint management of integration. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Shared kernel (tr. 31) | Designate with an explicit boundary some subset of the domain model that the teams agree to share. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Customer/supplier (tr. 32) | downstream priorities factor into upstream planning. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Conformist (tr. 33) | slavishly adhering to the model of the upstream team. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| ACL (tr. 34) | Internally, the layer translates in one or both directions as necessary between the two models. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Open host service (tr. 35) | Open the protocol so that all who need to integrate with you can use it. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Published language (tr. 36) | a common medium of communication, translating as necessary into and out of that language. | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
-| Separate ways (tr. 37) | Declare a bounded context to have no connection to the others at all | https://www.domainlanguage.com/wp-content/uploads/2016/05/DDD_Reference_2015-03.pdf |
+| Góp ý | Đã sửa |
+|---|---|
+| Adapter "đổi cách gọi" mà ví dụ là đổi định dạng | 1.5 định nghĩa: "đổi hình thức (kiểu dữ liệu, tên hàm, cách gọi) … nhưng giữ nguyên nghĩa"; ô bảng "Đổi hình thức, giữ nguyên nghĩa" |
+| ab-note tab 1 | "Nếu chỉ sửa chữ hiện trên màn chăm sóc khách thì bộ đếm lỗi vẫn đọc thẳng dữ liệu cổng, nên lỗi huỷ oan vẫn còn." |
+| Chưa đo 2 file → 1 | "Con số 2 file xuống 1 chỉ là đếm trên ví dụ này, nơi có hai chỗ dùng dữ liệu cổng." |
+| Separate ways "hai bên" là ai | "Giữa Giao hàng và Cổng, chọn separate ways: Giao hàng không nối thẳng với Cổng, chỉ nhận mã gói và số kỳ đã thu từ Thu tiền." |
+| Gọi tên open host service / published language | Thêm "(tức open host service kèm published language)" ở 2.1 |
+| Cổng không phải vùng "của app" | 1.3: "ba vùng liên quan: Cổng (thuộc công ty bên ngoài), Thu tiền và Giao hàng" |
+| Bên dưới lúc "Thu tiền", lúc "Tiệm" | Thống nhất "Thu tiền" cho bên dưới ở chữ, câu hỏi tự kiểm 1, nhãn khung SVG ("Thu tiền · bên dưới"), tiêu đề cột SVG ("Kết luận của Thu tiền"), `desc`. 1.1 nói rõ Thu tiền gồm bộ đếm lỗi và màn chăm sóc khách. "Tiệm" chỉ còn ở nghĩa doanh nghiệp (tiệm cà phê, người của tiệm) và hình dung người phiên dịch |
+| `unknown` / `failed` hiện chữ gì | 1.4 thêm: màn hiện bốn kết luận thành "Đã thu", "Bị từ chối", "Đang chờ", "Cần đối chiếu" |
+| `alert(...)` dễ nhầm hàm trình duyệt | Đổi thành `notifyReconciler(...)` |
+| Rút "1.890 cent + đúng giá kỳ" | "`captured` + số tiền bằng giá kỳ thành `paid`" |
 
-Đã đối chiếu với tmp/sources/arch-shared-src/dddpdf.txt sau khi chuẩn hoá khoảng trắng. Bản ghi nguồn ở tmp/sources/arch-22.md.
+Để giữ dưới 13.000 ký tự, cắt chỗ trùng: đoạn "Dịch đủ nghĩa là…" cuối 2.3 (ý đã có ở 1.4), rút đáp án câu 3 và trường hợp conformist ở mục 5.
 
-So sánh adapter theo Bài 9, lessons/architecture/arch-09-pattern-ranh-gioi.md. Nghĩa posted và quy tắc tranh chấp do provider.ts và sau/acl.ts của lab giả định. Số file đổi và kết quả đếm lỗi theo run.ts.
+## Chỗ còn phân vân
 
-## Đề nghị OPENINGS.md
-
-| 22 | Ba tên lạ trên màn chăm sóc khách | Trạng thái posted chưa giải thích được làm bộ đếm thu lỗi lên ba |
-
-## Chỗ chưa chắc và giới hạn
-
-Chỉ mô phỏng cổng giả, số tiền cố định và cảnh báo trong bộ nhớ. Không đo thời gian đối soát, không thực thi huỷ gói. Số file chỉ đếm code tiêu thụ sau khi biết nghĩa mới.
+- Bỏ nhánh tranh chấp (dispute) của bản cũ để giảm khái niệm.
+- 12821 ký tự, dưới trần 13000 nhưng trên mức nhắm 12500.
