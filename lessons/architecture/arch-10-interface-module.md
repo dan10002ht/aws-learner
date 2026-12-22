@@ -18,7 +18,7 @@ Phần thu tiền có hàm `bill` nhận bảy tham số. Đây là cách job bu
 
 ```ts
 const c = load(id, number);                        // đọc kỳ cần thu
-const cents = toFlooredCents(c.price);            // tính tiền, chưa trừ
+const { cents } = toFlooredCents(c.price);        // tính tiền, chưa trừ
 return bill(c.id, c.number, c.card_token, cents,
             c.customer_email, true, false);
 ```
@@ -79,7 +79,7 @@ Cả hai chỗ gọi đều thu thật, gửi biên lai, tính tiền cùng mộ
 ```ts
 export async function collect(key: { id: string; number: number }): Promise<"paid"> {
   const c = load(key.id, key.number);
-  const cents = toFlooredCents(c.price);
+  const { cents } = toFlooredCents(c.price);
   const result = await chargeCard(c.card_token, cents);
   if (!result.ok) throw new Declined(key);
   sendReceipt(c.customer_email, key);

@@ -1,35 +1,64 @@
 # Bài 4 — Vẽ và ghi quyết định
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-“Vì sao chỗ này lại làm vậy?” Bạn mới vào team chỉ vào dòng `await chargeDueCycles(body.today)` giữa các route HTTP của cửa hàng cà phê. Người duy nhất biết vì sao team đặt việc thu tiền ở đó đã nghỉ việc. Tuần tới cửa hàng muốn bảo trì API đúng giờ thu tiền và bạn mới định chuyển cả thư mục `jobs` sang một tiến trình riêng. Trước khi đồng ý, bạn cần biết tiến trình mới sẽ đọc lịch giao ở đâu và vì sao trước đây cả hai việc lại chạy chung. Bạn sẽ tìm hai câu trả lời ấy ở đâu?
+### 1.1 App và cách nó đang chạy
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**. Khách mua một gói, tiệm giao cà phê theo từng **kỳ**. Khách đặt gói và bỏ kỳ trên app, nhân viên có thể bỏ kỳ hộ khách. Mỗi sáng, **phần thu tiền** tìm các kỳ đến hạn, nhờ **cổng thanh toán** (dịch vụ bên ngoài trừ tiền thẻ của khách) thu tiền, rồi gửi mail báo kết quả. Tiệm có một luật:
 
-Nếu chỉ còn một buổi bàn giao với người viết job, bạn sẽ nhờ họ để lại gì?
+> Mỗi kỳ đến hạn phải được thu tiền ngay trong sáng hôm đó.
 
-- A. Một hình có đủ tên file, từng hàm và mọi câu SQL theo thứ tự gọi.
-- B. Một hình chỉ ra ứng dụng nào đọc kho nào, kèm một bản ghi lý do chọn chạy chung và điều kiện cần xét lại.
-- C. Một dòng trong README xác nhận chuyển job ra riêng là việc của phiên bản sau.
+Toàn bộ app chạy trong một chương trình Node.js nhận yêu cầu HTTP, gọi là **chương trình API**. Phần thu tiền không tự chạy theo giờ: ai đó gửi `POST /jobs/charge` thì chương trình API chạy phần thu tiền và chờ xong mới trả lời.
 
-## 2. Cơ chế
+Dữ liệu nằm trong một file SQLite. File `db.ts` đọc biến môi trường `DB_FILE` để biết mở database ở file nào. Biến này được ghi trong file `.env`, và chỉ chương trình API nạp `.env` lúc khởi động. Chương trình nào chạy mà không có `DB_FILE` thì `db.ts` để SQLite giữ database **trong bộ nhớ** của chính chương trình đó: chương trình khác không thấy, tắt là mất. Mỗi khi mở một database trống, `db.ts` chèn sẵn hai gói mẫu `weekly` và `monthly`.
 
-Chọn **B**. Bạn có thể lần từ `server.ts` đến chỗ mở SQLite để kiểm lại hình. Còn giữa hai lý do “cần khởi động lab bằng một lệnh” và “đã thử chạy riêng nhưng chậm quá”, cả hai đều có thể dẫn tới đúng dòng `await` ấy. Chỉ người từng cân nhắc hai cách mới cho bạn biết nên tìm kết quả đo tốc độ hay thử khởi động từ máy mới.
+### 1.2 Tách phần thu tiền, sáng hôm đó không thu được kỳ nào
 
-**Vẽ để trả lời một câu hỏi, ghi quyết định để giữ lại lý do mà code không kể được.** Phần dưới đi lần lượt từng việc.
+Tuần tới tiệm muốn tắt chương trình API để bảo trì, đúng vào giờ thu tiền. Bạn mới vào team và nhận việc này. Người viết phần thu tiền đã nghỉ việc.
 
-### 2.1 Chọn câu hỏi trước khi vẽ
+1. Bạn chép phần thu tiền ra thành một chương trình Node.js thứ hai, chạy theo giờ hẹn. Từ đây gọi nó là **chương trình thu tiền**, để phân biệt với **phần thu tiền** là đoạn code. Chương trình này import cùng file `db.ts`, nhưng không nạp `.env`, nên không có `DB_FILE`.
+2. Chạy thử: khách tạo một gói qua chương trình API. Chương trình thu tiền thấy hai gói mẫu, nhưng không thấy kỳ nào của khách vừa tạo.
+3. Lý do: chương trình API mở file database, còn chương trình thu tiền mở một database trong bộ nhớ của riêng nó, trống, nên `db.ts` chèn gói mẫu vào. Hai database giống nhau ở gói mẫu, nhưng không chung một dòng nào khác.
 
-Một **view** là cách nhìn hệ thống dành cho một mối quan tâm cụ thể. Nhân viên cần biết ai được nhờ bỏ kỳ hộ. Người tách job lại cần biết lịch giao nằm ở đâu. Tên kho dữ liệu thừa cho câu hỏi đầu mà cần cho câu sau.
+Nếu đưa bản này lên chạy thật, sáng hôm đó không kỳ nào được thu. Bạn thiếu hai thứ: một hình cho biết chương trình nào đọc dữ liệu ở đâu, và một ghi chép cho biết vì sao ngày trước phần thu tiền chạy chung với chương trình API.
 
-**C4** của Simon Brown cho phép thay đổi độ chi tiết bằng cách chọn một ô trong hình trước rồi vẽ bên trong ô ấy. Ở **mức 1, system context**, ta hỏi hệ thống phục vụ ai và nhờ hệ thống nào làm việc gì. Trong hình này, hai vai trò người dùng ở trên, app mà ta chịu trách nhiệm ở giữa. Hai ô dưới biểu diễn những dịch vụ mà cửa hàng cần khi thu tiền và thông báo kết quả. Tên file nhỏ bên dưới cho biết lab mô phỏng chúng ở đâu.
+### 1.3 C4 và ADR là gì
+
+**C4 là cách vẽ hệ thống theo nhiều mức phóng to dần, mỗi mức mở một ô của mức trên ra để xem bên trong.** Giống bản đồ: cả thành phố, rồi một khu, rồi một toà nhà. C4 do Simon Brown đề xuất, có ba mức hay vẽ:
+
+1. **Mức 1, system context**: hệ thống phục vụ ai và nhờ hệ thống bên ngoài nào làm gì.
+2. **Mức 2, container**: những chương trình và kho dữ liệu hợp thành hệ thống, chạy bằng công nghệ gì, liên lạc với nhau ra sao.
+3. **Mức 3, component**: các phần code bên trong một container, mỗi phần lo một việc.
+
+**ADR (Architecture Decision Record) là một file ngắn ghi lại một quyết định kiến trúc: lúc ấy bị ràng buộc gì, nhóm chọn gì, quyết định còn hiệu lực không, và quyết định kéo theo hệ quả gì.** Giống sổ giao ca của tiệm: "đóng cửa sau vì kho đang sửa, sửa xong thì mở lại". Hình C4 cho biết hệ thống đang ra sao, còn ADR cho biết vì sao.
+
+### 1.4 Container trong C4 khác Docker container thế nào
+
+| Container trong C4 | Docker container |
+|---|---|
+| Một chương trình, hoặc một kho dữ liệu, mà hệ thống cần để hoạt động | Một cách đóng gói và chạy phần mềm trong môi trường tách biệt |
+| Chương trình API và SQLite là hai container | App này không dùng Docker |
+
+SQLite chạy ngay bên trong chương trình API như một thư viện, không có máy chủ database riêng. Dù vậy, ở mức 2 kho dữ liệu nào cũng tính là một container và vẽ thành ô riêng, vì người đọc cần biết dữ liệu nằm ở đâu.
+
+### 1.5 Câu hỏi của bài này
+
+Phải vẽ gì để trả lời "tắt chương trình API thì cái gì còn chạy, dữ liệu nằm đâu"? Phải ghi gì để người sau biết vì sao phần thu tiền chạy chung, và khi nào thì nên đổi?
+
+## 2. Ý chính
+
+**Mỗi hình vẽ trả lời một câu hỏi cụ thể, còn lý do của một quyết định khó đổi phải được ghi vào ADR, vì code chỉ cho thấy hệ thống làm gì chứ không cho biết vì sao.**
+
+### 2.1 Mỗi mức trả lời một câu hỏi
+
+Mức 1 trả lời "hệ thống phục vụ ai, nhờ ai làm gì". Ở giữa là app ta chịu trách nhiệm, phía trên là người dùng, phía dưới là hai dịch vụ bên ngoài.
 
 <svg viewBox="0 0 500 330" role="img" aria-labelledby="arch04-1-t arch04-1-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch04-1-t">C4 mức 1 · Bối cảnh đặt cà phê</title>
-<desc id="arch04-1-d">Người mua và nhân viên dùng hệ thống đặt cà phê. Hai vai trò bên ngoài là thanh toán và mail, đều được mô phỏng.</desc>
+<title id="arch04-1-t">C4 mức 1: bối cảnh hệ thống</title>
+<desc id="arch04-1-d">Người mua và nhân viên dùng hệ thống đặt cà phê. Hệ thống nhờ cổng thanh toán trừ tiền và nhờ dịch vụ mail gửi mail.</desc>
 <defs><marker id="arch04-1-a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g text-anchor="middle" fill="currentColor" font-family="sans-serif" font-size="14">
-<text x="250" y="20" font-weight="bold">C4 · Mức 1 · Bối cảnh nghiệp vụ</text>
+<text x="250" y="20" font-weight="bold">C4 · Mức 1 · Bối cảnh hệ thống</text>
 <rect x="16" y="36" width="200" height="35" rx="10" fill="#8b5cf6" fill-opacity="0.14" stroke="currentColor"/>
 <text x="116" y="58" font-weight="bold">Người mua</text>
 <rect x="284" y="36" width="200" height="35" rx="10" fill="#8b5cf6" fill-opacity="0.14" stroke="currentColor"/>
@@ -37,310 +66,204 @@ Một **view** là cách nhìn hệ thống dành cho một mối quan tâm cụ
 <path d="M65 71V143" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-1-a)"/>
 <text x="155" y="98">Đặt gói, bỏ kỳ</text>
 <path d="M435 71V143" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-1-a)"/>
-<text x="345" y="98">Xem danh sách, bỏ kỳ hộ</text>
+<text x="345" y="98">Bỏ kỳ hộ khách</text>
 <rect x="50" y="145" width="400" height="57" rx="10" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/>
-<text x="250" y="167" font-weight="bold">Hệ thống đặt cà phê định kỳ</text>
-<text x="250" y="187">Quản lý lịch giao và thu tiền</text>
+<text x="250" y="167" font-weight="bold">Hệ thống đặt cà phê</text>
+<text x="250" y="187">Quản lý gói, kỳ và thu tiền</text>
 <path d="M65 202V259" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-1-a)"/>
-<text x="147" y="235">Yêu cầu thu tiền</text>
+<text x="147" y="235">Nhờ trừ tiền thẻ</text>
 <path d="M435 202V259" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-1-a)"/>
-<text x="350" y="235">Gửi thông báo</text>
+<text x="360" y="235">Nhờ gửi mail</text>
 <rect x="6" y="261" width="220" height="58" rx="10" fill="#f59e0b" fill-opacity="0.14" stroke="currentColor"/>
 <text x="116" y="283" font-weight="bold">Cổng thanh toán</text>
-<text x="116" y="303">Mô phỏng · gateway.ts</text>
+<text x="116" y="303">Bên ngoài</text>
 <rect x="274" y="261" width="220" height="58" rx="10" fill="#f59e0b" fill-opacity="0.14" stroke="currentColor"/>
 <text x="384" y="283" font-weight="bold">Dịch vụ mail</text>
-<text x="384" y="303">Mô phỏng · mailer.ts</text>
+<text x="384" y="303">Bên ngoài</text>
 </g>
 </svg>
 
-Đọc từ đuôi mũi tên đến đầu mũi tên thành một câu. “Nhân viên bỏ kỳ hộ qua hệ thống đặt cà phê” cho người phụ trách cửa hàng cơ hội hỏi lại “bỏ hộ một kỳ hay nhiều kỳ?”. Nhãn “sử dụng” làm mất cơ hội đó.
+Đọc mỗi mũi tên từ đuôi tới đầu thành một câu: "Nhân viên bỏ kỳ hộ khách qua hệ thống đặt cà phê". Nhãn cụ thể như vậy nói được nhiều hơn nhãn "sử dụng".
 
-Đến câu “dừng API thì cái gì còn chạy?”, mở ô xanh ở giữa. **Mức 2, container**, chỉ ra những ứng dụng và kho dữ liệu hợp thành hệ thống, công nghệ của chúng và cách chúng liên lạc. Một **container trong C4** có thể là chính ứng dụng Node.js hoặc kho dữ liệu SQLite. Docker container là cách đóng gói và chạy phần mềm trong môi trường cô lập. Bạn có thể chạy lab bằng Node.js trên máy không cài Docker mà vẫn vẽ được cả hai container C4 này.
+Câu hỏi "tắt chương trình API thì cái gì còn chạy" cần mở ô giữa ra ở mức 2. Hình mức 2 dưới đây chỉ vẽ phần trả lời câu hỏi đó, nên không vẽ lại hai dịch vụ bên ngoài. Bấm qua lại để so bản đang chạy với bản định tách ở mục 1.2.
 
-<svg viewBox="0 0 500 470" role="img" aria-labelledby="arch04-2-t arch04-2-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch04-2-t">C4 mức 2 · Các container của s0-crud</title>
-<desc id="arch04-2-d">Hai nhóm người dùng gọi HTTP vào API. Job và hai hàm giả nằm trong cùng ứng dụng Node.js, dùng SQLite làm kho dữ liệu.</desc>
-<defs><marker id="arch04-2-a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
+<ab-toggle data-labels="Chạy chung|Tách, thu tiền thiếu DB_FILE">
+<svg viewBox="0 0 500 330" role="img" aria-labelledby="arch04-2a-t arch04-2a-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
+<title id="arch04-2a-t">C4 mức 2: phần thu tiền chạy chung với API</title>
+<desc id="arch04-2a-d">Người mua và nhân viên gọi HTTP vào chương trình API. Chương trình API chạy cả phần thu tiền và đọc ghi file SQLite ghi trong DB_FILE.</desc>
+<defs><marker id="arch04-2a-a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g text-anchor="middle" fill="currentColor" font-family="sans-serif" font-size="14">
-<text x="250" y="20" font-weight="bold">C4 · Mức 2 · Bản chạy tại máy</text>
+<text x="250" y="20" font-weight="bold">C4 · Mức 2 · Chạy chung</text>
 <rect x="16" y="36" width="200" height="35" rx="10" fill="#8b5cf6" fill-opacity="0.14" stroke="currentColor"/>
 <text x="116" y="58" font-weight="bold">Người mua</text>
 <rect x="284" y="36" width="200" height="35" rx="10" fill="#8b5cf6" fill-opacity="0.14" stroke="currentColor"/>
 <text x="384" y="58" font-weight="bold">Nhân viên</text>
-<path d="M65 71V143" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2-a)"/>
-<text x="155" y="98">Đặt gói · HTTP/JSON</text>
-<path d="M435 71V143" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2-a)"/>
-<text x="345" y="98">Bỏ kỳ hộ · HTTP/JSON</text>
-<rect x="9" y="116" width="482" height="345" rx="14" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
-<text x="250" y="136">Hệ thống đặt cà phê</text>
-<rect x="28" y="145" width="444" height="148" rx="10" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/>
-<text x="250" y="167" font-weight="bold">Web/API · Node.js + TypeScript</text>
-<text x="250" y="187">Xử lý đăng ký và chạy job thu tiền</text>
-<text x="250" y="207">POST /jobs/charge gọi hàm trong API</text>
-<rect x="40" y="222" width="200" height="57" rx="10" fill="#f59e0b" fill-opacity="0.14" stroke="currentColor"/>
-<text x="140" y="244" font-weight="bold">Cổng thanh toán giả</text>
-<text x="140" y="264">chargeCard · TypeScript</text>
-<rect x="260" y="222" width="200" height="57" rx="10" fill="#f59e0b" fill-opacity="0.14" stroke="currentColor"/>
-<text x="360" y="244" font-weight="bold">Dịch vụ mail giả</text>
-<text x="360" y="264">sendMail · TypeScript</text>
-<path d="M250 293V373" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2-a)"/>
-<text x="366" y="337">Đọc và ghi · SQL (node:sqlite)</text>
-<rect x="48" y="375" width="404" height="65" rx="10" fill="#10b981" fill-opacity="0.14" stroke="currentColor"/>
-<text x="250" y="397" font-weight="bold">Kho dữ liệu · SQLite</text>
-<text x="250" y="417">Gói, đăng ký, kỳ giao và đơn giao</text>
+<path d="M65 71V146" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2a-a)"/>
+<text x="125" y="112">Đặt gói, bỏ kỳ</text>
+<path d="M384 71V92H215V146" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2a-a)"/>
+<text x="310" y="86">Bỏ kỳ hộ khách</text>
+<rect x="9" y="122" width="482" height="198" rx="14" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
+<text x="360" y="140">Hệ thống đặt cà phê</text>
+<rect x="28" y="148" width="444" height="58" rx="10" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/>
+<text x="250" y="170" font-weight="bold">Chương trình API · Node.js</text>
+<text x="250" y="192">Nhận yêu cầu HTTP, chạy cả phần thu tiền</text>
+<path d="M250 206V246" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2a-a)"/>
+<text x="320" y="231">Đọc và ghi · SQL</text>
+<rect x="100" y="248" width="300" height="58" rx="10" fill="#10b981" fill-opacity="0.14" stroke="currentColor"/>
+<text x="250" y="270" font-weight="bold">File SQLite</text>
+<text x="250" y="292">theo DB_FILE trong .env</text>
 </g>
 </svg>
+<svg viewBox="0 0 500 330" role="img" aria-labelledby="arch04-2b-t arch04-2b-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
+<title id="arch04-2b-t">C4 mức 2: tách chương trình thu tiền, chương trình này thiếu DB_FILE</title>
+<desc id="arch04-2b-d">Chương trình API mở file SQLite theo DB_FILE. Chương trình thu tiền không nạp .env nên mở database trong bộ nhớ riêng, chỉ có gói mẫu.</desc>
+<defs><marker id="arch04-2b-a" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
+<g text-anchor="middle" fill="currentColor" font-family="sans-serif" font-size="14">
+<text x="250" y="20" font-weight="bold">C4 · Mức 2 · Tách, thu tiền thiếu DB_FILE</text>
+<rect x="16" y="36" width="200" height="35" rx="10" fill="#8b5cf6" fill-opacity="0.14" stroke="currentColor"/>
+<text x="116" y="58" font-weight="bold">Người mua</text>
+<rect x="284" y="36" width="200" height="35" rx="10" fill="#8b5cf6" fill-opacity="0.14" stroke="currentColor"/>
+<text x="384" y="58" font-weight="bold">Nhân viên</text>
+<path d="M65 71V146" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2b-a)"/>
+<text x="125" y="112">Đặt gói, bỏ kỳ</text>
+<path d="M384 71V92H215V146" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2b-a)"/>
+<text x="310" y="86">Bỏ kỳ hộ khách</text>
+<rect x="9" y="122" width="482" height="198" rx="14" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
+<text x="360" y="140">Hệ thống đặt cà phê</text>
+<rect x="28" y="148" width="210" height="58" rx="10" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/>
+<text x="133" y="170" font-weight="bold">Chương trình API</text>
+<text x="133" y="192">Node.js · nhận yêu cầu HTTP</text>
+<rect x="262" y="148" width="210" height="58" rx="10" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/>
+<text x="367" y="170" font-weight="bold">Chương trình thu tiền</text>
+<text x="367" y="192">Node.js · chạy theo giờ hẹn</text>
+<path d="M133 206V246" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2b-a)"/>
+<path d="M367 206V246" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arch04-2b-a)"/>
+<rect x="28" y="248" width="210" height="58" rx="10" fill="#10b981" fill-opacity="0.14" stroke="currentColor"/>
+<text x="133" y="270" font-weight="bold">File SQLite</text>
+<text x="133" y="292">có kỳ của khách</text>
+<rect x="262" y="248" width="210" height="58" rx="10" fill="#10b981" fill-opacity="0.14" stroke="currentColor"/>
+<text x="367" y="270" font-weight="bold">SQLite trong bộ nhớ</text>
+<text x="367" y="292">chỉ có gói mẫu</text>
+</g>
+</svg>
+<ab-note>Một chương trình, một file database. Tắt chương trình API thì phần thu tiền cũng dừng.</ab-note>
+<ab-note>Chương trình thu tiền không nạp <code>.env</code>, nên mở database trong bộ nhớ riêng và không thấy kỳ nào để thu.</ab-note>
+</ab-toggle>
 
-Nét đứt bao quanh phần cửa hàng quản lý. Màu xanh dương chỉ ứng dụng, xanh lá chỉ kho dữ liệu. Hai ô nhỏ nằm **trong** ứng dụng để nhắc rằng ở bản chạy tại máy, hai vai trò dịch vụ của hình trước do hai hàm TypeScript đảm nhiệm. `gateway.ts` ghi lần thu thành công vào mảng `charges`, `mailer.ts` thêm thư vào mảng `outbox`. Vì thế bạn sẽ tìm vô ích nếu đi tìm địa chỉ mạng của cổng thanh toán trong lab. Tương tự, SQLite là kho riêng trên hình vì ta cần biết dữ liệu nằm đâu, dù thư viện xử lý SQL chạy ngay trong tiến trình Node.js.
+Nét đứt bao quanh phần tiệm tự quản lý. Ở bản thứ hai, hai ô database tách rời hiện ra ngay trên giấy, trước khi phải chạy thử hỏng một lần như ở mục 1.2.
 
-Mở `labs/architecture/s0-crud/src/server.ts`. Lệnh khởi động chạy file này. Tên thư mục `jobs` gợi ý một việc chạy theo lịch, nhưng hãy tìm xem ai thực sự gọi hàm.
+Mức 3 mở riêng chương trình API: bộ định tuyến HTTP chuyển yêu cầu tới phần của khách, phần của nhân viên, hoặc phần thu tiền. Câu hỏi tách chương trình không cần nhìn vào bên trong đó, nên bài này dừng ở mức 2.
 
-```ts
-  if (method === "POST" && path === "/jobs/charge") {
-    await chargeDueCycles(body.today);
-    return { status: 200, body: { ok: true } };
-  }
-```
+> **Nguồn.** Simon Brown mô tả phạm vi của [system context](https://c4model.com/diagrams/system-context), [container](https://c4model.com/diagrams/container) và [component](https://c4model.com/diagrams/component), phân biệt [container với Docker](https://c4model.com/abstractions/container), và khuyên ghi rõ hướng, ý nghĩa và công nghệ trên mỗi mũi tên trong [hướng dẫn ký hiệu](https://c4model.com/diagrams/notation).
 
-Bên gọi truyền ngày cần xét. API chờ hàm chạy xong mới trả kết quả thành công. Trong bản này không có bộ hẹn giờ tự gọi hàm mỗi sáng. Muốn nhờ một bộ hẹn giờ bên ngoài gọi HTTP cũng được, nhưng khi API dừng thì bộ hẹn giờ ấy sẽ gọi vào đâu? Đưa lịch kích hoạt ra ngoài vẫn để nguyên chỗ thực thi.
+### 2.2 ADR giữ lại lý do
 
-**Mức 3, component**, mở riêng một container. Một component gom phần code cùng đảm nhiệm một việc đằng sau một cách gọi xác định. Nếu đang tìm chỗ phát sinh thư, hãy mở Web/API. Bộ định tuyến HTTP chuyển yêu cầu cho phần quản lý đăng ký của khách, phần hỗ trợ của nhân viên hoặc phần thu tiền. Phần của khách và phần thu tiền cùng gọi `sendMail`. Phần hỗ trợ ghi việc bỏ kỳ mà không gọi hàm đó. Chỉ phần thu tiền gọi `chargeCard`. Vẽ hết các cột của SQLite ở mức này sẽ tốn chỗ mà vẫn không cho bạn biết vì sao khách không nhận thư khi nhân viên bỏ hộ.
+Hình mức 2 cho thấy phần thu tiền chạy chung, nhưng không nói vì sao. Hai lý do khác nhau đều dẫn tới đúng code đó: "cần khởi động cả app bằng một lệnh", hoặc "đã thử chạy riêng nhưng quá chậm". Nếu là lý do đầu thì khi muốn tách, bạn chỉ phải lo cấu hình database. Nếu là lý do sau thì khi muốn tách, bạn phải đi tìm kết quả đo tốc độ trước.
 
-> **Nguồn.** Simon Brown mô tả phạm vi của [system context](https://c4model.com/diagrams/system-context), [container](https://c4model.com/diagrams/container) và [component](https://c4model.com/diagrams/component). Ông phân biệt [container với Docker](https://c4model.com/abstractions/container) và khuyên ghi rõ hướng, ý nghĩa quan hệ cùng công nghệ giao tiếp giữa các container trong [hướng dẫn ký hiệu](https://c4model.com/diagrams/notation).
+Một ADR có bốn mục, mỗi mục trả lời một câu hỏi. Bảng dưới so hai bản của ADR 001: bản viết vội và bản viết cho người có thể phải đảo ngược nó.
 
-#### ⏸ Dừng lại — đoán trước
+| Mục | Câu hỏi | Bản viết vội | Bản viết cho người sau |
+|---|---|---|---|
+| Context | Lúc ấy bị ràng buộc gì? | Cần thu tiền định kỳ | Cần khởi động cả app bằng một lệnh; `DB_FILE` chỉ nằm trong `.env` mà chương trình API nạp, chương trình nào không nạp sẽ mở database trong bộ nhớ riêng |
+| Decision | Nhóm chốt làm gì? | Chạy phần thu tiền trong API cho đơn giản | `POST /jobs/charge` gọi và chờ phần thu tiền ngay trong chương trình API |
+| Status | Còn dựa vào được không? | accepted | accepted |
+| Consequences | Quyết định kéo theo hệ quả gì? | Dễ vận hành | Phần thu tiền thấy ngay dữ liệu chương trình API vừa ghi; tắt chương trình API thì không thu được tiền; người gọi phải chờ thu xong. Xét lại khi tiệm cần thu tiền lúc chương trình API nghỉ |
 
-Bạn chạy thêm một tiến trình Node.js. Nó cũng import `db.ts` như API. Cả hai đều không đặt `DB_FILE`. Khách vừa tạo một gói qua API. Vì sao job mới có thể đọc được bảng `plans` mà chẳng thấy kỳ nào của khách?
+**Status** hay dùng bốn giá trị: `proposed` (chờ duyệt), `accepted` (đã chốt), `deprecated` (thôi dùng), `superseded` (có ADR mới thay thế, phải trỏ tới bản mới). Mục **Consequences** nên ghi cả mặt bất lợi: câu "tắt chương trình API thì không thu được tiền" chính là bối cảnh của quyết định mới khi tiệm cần bảo trì.
 
-- A. Hai tiến trình mở hai database trong bộ nhớ, mỗi bên đều tự tạo dữ liệu gói mẫu.
-- B. Cùng import một file thì phải cùng kết nối, có lẽ khách đã huỷ.
-- C. SQLite chỉ cho phép tiến trình tạo bảng đọc các dòng của bảng ấy.
+> **Nguồn.** Michael Nygard, [Documenting Architecture Decisions](https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions): mỗi bản ghi một quyết định, ghi cả hệ quả bất lợi, và giữ bản cũ khi quyết định bị đảo.
 
-### 2.2 Giữ lại lý do để người sau biết lúc nào nên đổi
+### 2.3 Quyết định nào đáng một ADR
 
-Chọn **A**. Trong `db.ts`, khi không có `DB_FILE`, mỗi tiến trình chạy dòng sau với giá trị `:memory:`.
-
-```ts
-export const db = new DatabaseSync(process.env.DB_FILE ?? ":memory:");
-```
-
-Ngay bên dưới, file tạo các bảng rồi chèn hai gói `weekly` và `monthly`. Thấy hai gói ấy chỉ chứng minh bước khởi tạo đã chạy. Muốn kiểm việc chia sẻ dữ liệu, hãy tìm **mã đăng ký vừa được API tạo** từ phía job. Dùng một dòng chỉ một bên vừa ghi sẽ phân biệt được hai kho có cùng dữ liệu mẫu.
-
-Một **Architecture Decision Record** (ADR) là bản ghi ngắn về một quyết định kiến trúc và những điều khiến nhóm chọn như vậy. Đặt tiêu đề sao cho đọc danh sách file là nhận ra lựa chọn. Sau đó viết cho người có thể sẽ phải đảo ngược nó. Thử đọc `sau/001.md` trong lab riêng của bài theo bốn câu hỏi.
-
-**Context** trả lời “lúc ấy ta bị ràng buộc bởi những gì?”. Lab cần chạy bằng một lệnh, dữ liệu mặc định nằm trong bộ nhớ, còn chạy riêng sẽ cho phép thu tiền khi API nghỉ. Giữ cả lý do ủng hộ phương án kia. Nếu chỉ viết “chạy chung đơn giản hơn”, người sau phải đoán bạn muốn giảm số lệnh, giảm chi phí máy hay giảm thời gian chờ.
-
-**Decision** trả lời “nhóm chốt làm gì?”. Câu “chúng tôi để POST /jobs/charge gọi và chờ chargeDueCycles trong tiến trình API” đủ cụ thể để lần theo code. Chữ “chờ” còn phân biệt với phương án nhận lệnh xong trả lời ngay, dù cả hai phương án đều có thể giữ nguyên URL.
-
-**Status** cho biết người đọc có thể dựa vào lựa chọn này đến đâu. Một đề xuất còn chờ đồng ý là `proposed`. Khi đã nhận thì ghi `accepted`. Một lựa chọn được cho nghỉ có thể mang trạng thái `deprecated`. Khi có bản mới thay thế, dùng `superseded` và chỉ tới bản mới. Một quyết định đã được chấp nhận vẫn có thể đang chờ triển khai, nên kiểm bản đang chạy trước khi lên lịch bảo trì.
-
-**Consequences** trả lời “từ ngày chọn như vậy, điều gì trở thành sự thật mà lần sau phải tính đến?”. Job thấy ngay dữ liệu API vừa ghi, nhưng dừng API cũng làm mất đường nhận lệnh thu. Người gọi còn phải đợi xử lý các kỳ tới hạn. Hệ quả thứ hai chính là bối cảnh của quyết định mới khi cửa hàng yêu cầu thu xuyên giờ bảo trì.
-
-> **Nguồn.** Michael Nygard đề nghị mỗi bản ghi tập trung vào một quyết định, giữ cả hệ quả bất lợi và giữ lại bản cũ khi đảo quyết định. Xem [Documenting Architecture Decisions](https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions). Cách đặt tên file ba chữ số và cú pháp liên kết dưới đây là quy ước của lab.
-
-### 2.3 Quyết định nào đáng một file?
-
-Dùng phép thử “khó đổi” của Bài 1. Giả sử sáng mai phải chọn ngược lại, hãy kể tên **người phải phối hợp, dữ liệu phải giữ và lời hứa với bên gọi**. Nếu bạn phải hỏi cửa hàng giờ nào được dừng thu, đưa lịch đã tạo sang chỗ job mới đọc được và tìm ai còn gọi đường HTTP cũ, lý do của lựa chọn hôm nay đáng để ghi. Đổi tên biến `rows` bên trong hàm thì người sửa tự kiểm được hết bằng code và test.
-
-> **Suy luận.** Ta thấy cách chạy chung trong code. Yêu cầu khởi động bằng một lệnh và buổi bảo trì là giả định để tập ra quyết định. Khi tiếp quản hệ cũ mà không tìm thấy lý do ban đầu, hãy ghi điều đã quan sát, đánh dấu phần chưa biết rồi đề xuất quyết định cho hôm nay. Đừng gán suy đoán của mình cho người đã nghỉ.
+Bài 1 gọi kiến trúc là những quyết định tốn công khi đổi. Phép thử: giả sử sáng mai phải chọn ngược lại, hãy kể tên **người phải phối hợp, dữ liệu phải giữ, và lời hứa với bên gọi phải đổi**. Tách phần thu tiền phải hỏi tiệm giờ nào được dừng thu, chuyển dữ liệu sang chỗ chương trình mới đọc được, và tìm ai còn gọi `POST /jobs/charge`, nên lý do đáng ghi. Đổi tên biến `rows` trong một hàm thì diff và test đã đủ giải thích.
 
 ## 3. Con số và một phép tính thử
 
-Cùng một yêu cầu bàn giao “giải thích vì sao job chạy chung và khi nào cần tách”, thử đếm bằng chứng ở hai bản ghi. Trước hết, từ thư mục lab của Bài 4, đếm các file thực sự lấy kết nối trong hai thư mục xử lý nghiệp vụ.
+Đếm số file import `db.ts`: 2 file nhận yêu cầu HTTP (phần của khách và phần của nhân viên, đều đọc ghi gói và kỳ) cộng 1 file của phần thu tiền, tức 2 + 1 = 3.
 
-```bash
-cd labs/architecture/arch-04-c4-adr
-grep -l 'import { db }' ../s0-crud/src/{routes,jobs}/*.ts
-```
+| Cách chạy | File import `db.ts` | Số database thật sự |
+|---|---:|---:|
+| Chạy chung trong chương trình API | 3 | 1 |
+| Tách, chương trình thu tiền không nạp `.env` | 3 | 1 + 1 = 2 |
+| Tách, cả hai chương trình có `DB_FILE` trỏ cùng một file | 3 | 1 |
 
-```text
-../s0-crud/src/routes/admin.ts
-../s0-crud/src/routes/subscriptions.ts
-../s0-crud/src/jobs/charge.ts
-```
+Số dòng import giống nhau ở cả ba cách. Đếm import giúp tìm nơi cần đọc, nhưng không cho biết tách có an toàn hay không. Câu trả lời nằm ở hình mức 2 và ở Context của ADR.
 
-Có 2 file route + 1 file job = 3 nơi dùng `db`. Khi cả ba cùng chạy trong API, chúng dùng một kết nối. Nếu chuyển riêng file job sang tiến trình mới và giữ cấu hình mặc định, ta có 1 kho của API + 1 kho của job = 2 kho độc lập. Số dòng import vẫn là 3. Vì thế đếm import đủ để tìm nơi cần đọc nhưng chưa đủ để quyết định việc tách có an toàn.
+Với ba câu hỏi bàn giao (phần thu tiền chạy ở đâu, vì sao tách ra có thể không thấy dữ liệu, khi nào cần xét lại), ADR 001 bản viết vội ở mục 2.2 trả lời được 1/3, bản viết cho người sau trả lời được 3/3.
 
-Với hai bản 001, chỉ tính câu trả lời có ghi trong file.
+> **Chưa đo.** Đây là đếm câu trả lời có trong file, chưa đo thời gian bàn giao thật.
 
-| Câu hỏi bàn giao | Trước · `truoc` | Sau · `sau` |
-|---|---|---|
-| Job chạy ở đâu? | Trong API | Trong API |
-| Vì sao chạy riêng có thể mất dấu lịch? | Không ghi | SQLite mặc định nằm trong bộ nhớ |
-| Khi nào cần xét lại? | Không ghi | Phải thu khi API nghỉ |
-| Câu trả lời tìm thấy | 1/3 | 3/3 |
+## 4. Mô hình hoá từng bước
 
-> **Chưa đo.** Hai bản dùng cùng code `s0-crud`. Chênh lệch hai câu trả lời là kết quả đọc bản ghi theo ba câu hỏi trên. Muốn biết bàn giao có nhanh hơn không, cần cho người chưa biết app tự lần ra chỗ mở database và đo thời gian.
+Theo dõi ADR qua từng lượt, từ lúc chọn chạy chung tới lúc tiệm cần bảo trì.
 
-## 4. Thực hành
+| Lượt | Chuyện xảy ra | ADR 001 | ADR 002 |
+|---:|---|---|---|
+| 1 | Nhóm chọn chạy phần thu tiền trong chương trình API | `accepted` | chưa có |
+| 2 | Tiệm cần thu tiền lúc chương trình API bảo trì. Bạn đề xuất tách chương trình thu tiền và cho nó nạp cùng `DB_FILE` | `accepted` | `proposed` |
+| 3 | Nhóm duyệt | `superseded`, thêm dòng trỏ tới 002 | `accepted`, ghi rõ thay thế 001 |
 
-Dùng Node.js từ 22.18 và Bash, không cần cài package. Đứng ở `labs/architecture/arch-04-c4-adr` như mục 3. Chạy bản trước rồi đọc file vừa kiểm.
+Ở lượt 3, nội dung 001 giữ nguyên, chỉ đổi Status và thêm một dòng trỏ đường. Người mới đọc 001 biết vì sao trước kia chạy chung và hôm nay theo bản nào; đọc 002 biết vì sao phải đổi.
 
-```bash
-node check.ts truoc
-cat truoc/001.md
-```
-
-```text
-Đúng hình thức: 1 ADR
-# 001 — Chạy job thu tiền trong API
-
-## Context
-Cần thu tiền định kỳ.
-
-## Decision
-Chúng tôi chạy job trong API cho đơn giản.
-
-## Status
-accepted
-
-## Consequences
-Dễ vận hành.
-```
-
-Mở `check.ts`. Script tách mục theo dòng bắt đầu bằng `## `, kiểm bốn mục có chữ, đọc trạng thái ở dòng đầu của mục Status rồi đối chiếu đích liên kết với tên file Markdown trong cùng thư mục. Câu “Dễ vận hành” đủ để vượt qua phép kiểm có chữ. Bạn sẽ dùng bằng chứng nào để phản bác câu ấy nếu có người đề nghị dừng API?
-
-**Vẽ lại trước khi đọc bản sau.** Che hai hình ở mục 2. Vẽ mức 1 bằng cách lần từ hai nhóm route đến việc cửa hàng nhờ bên ngoài làm. Sang mức 2, mở `../s0-crud/package.json` để tìm lệnh khởi động rồi lần qua `src/server.ts`, `src/jobs/charge.ts` và `src/db.ts`. Ghi tên công nghệ cạnh từng container và đặt động từ lên từng mũi tên. Nếu vẽ thêm một ứng dụng thu tiền, hãy chỉ ra lệnh nào khởi động nó trong bản này. Đối chiếu cả hai hình rồi đọc bản sau.
-
-```bash
-cat sau/001.md
-node check.ts sau
-```
-
-```text
-Đúng hình thức: 1 ADR
-```
-
-Lần này bạn có thể gạch dưới câu giải thích vì sao hai tiến trình cùng mở SQLite vẫn có thể thấy hai lịch khác nhau. Script cho kết quả y hệt trước. Nó **chỉ kiểm hình thức**, không thể xác nhận lý do đúng với code hay còn đúng với cửa hàng.
-
-**Cố ý làm hỏng.** Giả sử nhóm vừa chấp nhận phương án chạy riêng trong `thay/002.txt`. Đây là tình huống mới để tập ghi lịch sử, code mẫu vẫn chạy chung. Tạo bản sao tạm, bỏ liên kết về quyết định cũ và ghi thẳng nội dung mới dưới số 001. Giữ cửa sổ terminal này đến hết lab.
-
-```bash
-WORK=$(mktemp -d)
-cp -R sau "$WORK/adr"
-sed '/^Supersedes:/d;s/^# 002/# 001/' thay/002.txt > "$WORK/adr/001.md"
-node check.ts "$WORK/adr"
-```
-
-```text
-Đúng hình thức: 1 ADR
-```
-
-**Tự tìm.** Chỉ đọc `"$WORK/adr/001.md"`. Người tiếp quản thấy cấu hình dùng chung một file. Họ có thể biết lần chạy thử đầu tiên đã dùng kho nào, hoặc vì sao trước kia người gọi HTTP phải chờ không? So với bản gốc bằng cách đếm dòng nhắc tới bộ nhớ.
-
-```bash
-grep -c 'bộ nhớ' "$WORK/adr/001.md"
-grep -c 'bộ nhớ' sau/001.md
-```
-
-```text
-0
-2
-```
+**Đổi một chi tiết.** Ở lượt 3, thay vì viết 002, người sửa ghi đè nội dung mới vào chính file 001. Một script chỉ kiểm hình thức (đủ bốn mục, Status hợp lệ) vẫn báo đạt. Nhưng người đọc giờ tưởng rằng từ đầu phần thu tiền đã chạy riêng.
 
 <details>
-<summary>Mở khi đã tìm ra điều mất đi</summary>
+<summary>Ghi đè 001 làm mất những gì?</summary>
 
-Bản hiện tại khiến người đọc dễ tưởng từ đầu hai bên đã dùng một file. Không còn dấu vết của ràng buộc chạy bằng một lệnh, cách chia sẻ kết nối cũ và cam kết chờ job xong. Nếu lưu trong Git thì vẫn có thể tìm lại phiên bản cũ, nhưng người đọc phải biết có một lần đảo quyết định mới đi tìm. Hai dòng vừa đếm là dấu vết của ví dụ này. Chèn chữ “bộ nhớ” hai lần vào bản mới cũng không khôi phục được lịch sử.
+Mất ba điều: ràng buộc khởi động bằng một lệnh, việc `DB_FILE` chỉ nằm trong `.env` mà chương trình API nạp, và cam kết người gọi `POST /jobs/charge` phải chờ thu xong. Người sau thêm một chương trình thứ ba, ví dụ chương trình gửi mail nhắc, sẽ không được cảnh báo về `.env` và lặp lại đúng lỗi hai database. Git vẫn giữ bản cũ, nhưng người đọc phải biết có một lần đảo quyết định mới đi tìm.
 
 </details>
-
-**Khôi phục và thay thế.** Lấy lại bản 001, giữ nguyên bối cảnh, quyết định và hệ quả. Chỉ cập nhật trạng thái cùng liên kết chỉ đường. Bản 002 có số mới và dòng `Supersedes` dẫn về 001. Đọc xuôi từ bản cũ biết hôm nay theo bản nào, đọc ngược từ bản mới biết vì sao phải đổi.
-
-```bash
-awk '/^accepted$/ {print "superseded"; print "Superseded by: [002](002.md)"; next} 1' \
-  sau/001.md > "$WORK/adr/001.md"
-cp thay/002.txt "$WORK/adr/002.md"
-node check.ts "$WORK/adr"
-```
-
-```text
-Đúng hình thức: 2 ADR
-```
-
-Thử phá cả ba điều kiện trên bản sao.
-
-```bash
-sed 's/^accepted$/done/;s/001.md/099.md/;/^## Context/d' thay/002.txt > "$WORK/adr/002.md"
-node check.ts "$WORK/adr"
-echo $?
-```
-
-```text
-002.md: thiếu Context
-002.md: trạng thái sai (done)
-002.md: liên kết sai (Supersedes: [001](099.md))
-1
-```
-
-Mã thoát 1 báo có lỗi. Chép lại bản 002 và kiểm cả hai file trước khi làm bài riêng.
-
-```bash
-cp thay/002.txt "$WORK/adr/002.md"
-node check.ts "$WORK/adr"
-```
-
-**Tự viết 003.** Tạo `"$WORK/adr/003.md"` có tiêu đề và bốn mục như 001. Lần theo `skipCycle` và `adminSkipCycles` rồi quyết định có tiếp tục để mỗi route tự kiểm và ghi việc bỏ kỳ trong bản học thử hay không. Ghi một lợi ích, một hậu quả kiểm được bằng lịch ba kỳ và một yêu cầu khiến bạn xét lại. Dùng `proposed` cho lựa chọn còn chờ nhóm duyệt. Quyết định này độc lập với chuyện chạy job nên không thay 002.
-
-```bash
-node check.ts "$WORK/adr"
-```
-
-Hỏi người đọc cần kiểm lại luật nào khi thêm đường bỏ kỳ từ file nhập. Nếu họ chưa thấy hai route bất đồng ở đâu, hãy sửa mục hệ quả.
 
 ## 5. Khi nào không dùng
 
-**Chỉ cần tìm một hàm.** Nếu câu hỏi là “ai gọi `chargeCard`?” và tìm tham chiếu chỉ ra ngay `jobs/charge.ts`, đưa đường dẫn tới hàm là đủ. Vẽ thêm mức 3 cho từng thư mục sẽ buộc người đổi tên file phải sửa cả hình dù trách nhiệm vẫn nguyên.
+**Chỉ cần tìm một hàm.** Nếu câu hỏi là "ai gọi cổng thanh toán?" và tìm trong code ra ngay, đưa đường dẫn tới hàm là đủ. Vẽ mức 3 cho từng thư mục thì mỗi lần đổi tên file lại phải sửa hình.
 
-**Chỉ cần biết thứ tự.** Cùng một mũi tên từ API tới SQLite có thể ứng với việc ghi trước hoặc sau khi thu. Muốn biết chuyện gì xảy ra nếu dừng giữa hai việc, mở nhánh `result.ok` và ghi thứ tự gọi hàm rồi ghi dữ liệu. Thêm mũi tên vào hình container mà không ghi thời điểm vẫn để ngỏ câu hỏi ấy.
+**Chỉ cần biết thứ tự.** Cùng một mũi tên "đọc và ghi" có thể là ghi trước rồi thu tiền, hoặc thu tiền rồi mới ghi. Muốn biết chuyện gì xảy ra nếu chương trình dừng giữa hai bước, hãy ghi thứ tự các bước. Hình container không thể hiện thời điểm.
 
-**Chỉ đổi chi tiết cục bộ.** Nếu thay tên biến trong vòng lặp mà mọi bên gọi, dữ liệu lưu và cách chạy đều giữ nguyên, để diff và test giải thích. Viết một ADR riêng cho lần đổi tên làm người tìm quyết định về thu tiền phải đọc thêm một tiêu đề không liên quan.
-
-Ngay cả khi cần cả hình lẫn ADR, chúng có hai nhịp cập nhật khác nhau. Khi bản chạy riêng thực sự đi vào dùng, phải vẽ lại mức 2, giữ lịch sử 001 và kiểm xem còn ai gọi URL cũ. Đặt `DB_FILE` ngày mai không tự chép các kỳ đang ở trong bộ nhớ hôm nay. Nếu cần giữ chúng, phải đọc ra trước khi dừng tiến trình cũ và đối chiếu mã đăng ký cùng số kỳ sau khi chuyển. Nếu tiến trình đã dừng mà không có bản sao, ADR chỉ giải thích được nguyên nhân mất dữ liệu.
+**Chỉ đổi chi tiết cục bộ.** Đổi tên biến trong vòng lặp mà bên gọi, dữ liệu lưu và cách chạy đều giữ nguyên thì để diff và test giải thích. Viết ADR cho lần đổi tên chỉ làm danh sách quyết định dài thêm một tiêu đề vô ích.
 
 ## 6. Tự kiểm
 
-**1. Vì sao đổi từ gọi job bằng tay sang hẹn giờ gọi HTTP vẫn chưa đáp ứng yêu cầu bảo trì?**
+**1. Thay việc gọi `POST /jobs/charge` bằng tay bằng một bộ hẹn giờ tự gọi mỗi sáng. Vì sao vẫn chưa thu được tiền lúc chương trình API bảo trì?**
 
 <details>
 <summary>Đáp án</summary>
 
-Bộ hẹn giờ thay người gửi yêu cầu. Hàm thu tiền vẫn cần API đang nhận yêu cầu và kết nối mà API mở. Phải kiểm nơi thực thi và nơi đọc lịch khi API dừng.
+Bộ hẹn giờ chỉ thay người gửi yêu cầu. Hàm thu tiền vẫn chạy bên trong chương trình API và dùng database mà chương trình API mở. Tắt chương trình API thì yêu cầu không có nơi nhận.
 
 </details>
 
-**2. Vì sao thấy gói weekly ở cả hai tiến trình chưa chứng minh chúng dùng chung dữ liệu?**
+**2. Vì sao thấy gói `weekly` ở cả hai chương trình chưa chứng minh chúng dùng chung dữ liệu?**
 
 <details>
 <summary>Đáp án</summary>
 
-Mỗi lần khởi tạo kho mới đều có thể chèn gói mẫu. Hãy tạo đăng ký ở một bên rồi dùng đúng mã vừa sinh để tìm ở bên kia.
+Database trống nào cũng được `db.ts` chèn sẵn gói mẫu. Phải tạo một gói ở chương trình này rồi tìm đúng mã gói vừa sinh ở chương trình kia.
 
 </details>
 
-**3. Vì sao 002 đã ghi đủ quyết định mới mà vẫn cần giữ 001?**
+**3. Vì sao hình mức 2 ở mục 2.1 không vẽ cổng thanh toán và dịch vụ mail?**
 
 <details>
 <summary>Đáp án</summary>
 
-Khi một bản cài cũ chưa đặt đường dẫn database, 001 giải thích vì sao trước kia nó vẫn thu được. Người chuyển bản biết cần kiểm dữ liệu trong bộ nhớ trước khi dừng API.
+Hình đó trả lời câu "tắt chương trình API thì cái gì còn chạy, dữ liệu nằm đâu". Hai dịch vụ bên ngoài không đổi câu trả lời, và đã có ở mức 1.
 
 </details>
 
-**Ôn lại — Bài 3. Hai route bỏ kỳ không import nhau. Chúng có thể có coupling về nghiệp vụ ở đâu?**
+**Ôn lại — Bài 3. Coupling là mức độ đổi phần này buộc phải đổi phần kia. Phần của khách và phần của nhân viên đều cho bỏ kỳ nhưng không import nhau. Với luật "không bỏ quá 2 kỳ liền nhau", chúng có coupling ở đâu?**
 
 <details>
 <summary>Đáp án</summary>
 
-Cả hai cùng quyết định lúc nào một kỳ được chuyển sang `skipped`. Đổi giới hạn số kỳ liền nhau buộc ta xét cả hai đường ghi, kể cả đường nhân viên đang thiếu phép kiểm. Chỉ đếm import giữa hai file sẽ bỏ sót sự phụ thuộc vào cùng một luật.
+Cả hai cùng quyết định khi nào một kỳ được chuyển sang đã bỏ, nên cả hai phải giữ cùng luật. Nếu tiệm đổi giới hạn từ 2 thành 3 kỳ liền nhau, phải sửa phép kiểm ở cả hai phần. Đếm import giữa hai file sẽ không thấy phụ thuộc vào cùng một luật này.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[be-05-testing]] — Đọc khi cần chọn phép thử chứng minh hai tiến trình thấy cùng một đăng ký.
-- [[sd-28-payment-system]] — Đọc khi muốn vẽ lại ranh giới thanh toán lúc thay hàm giả bằng dịch vụ thật.
-- [[sd-22-email-service]] — Đọc khi cần phân biệt việc nhận yêu cầu gửi thư với việc chuyển thư đến người nhận.
+- [[be-05-testing]] — chọn phép thử chứng minh hai chương trình thấy cùng một gói.
+- [[sd-28-payment-system]] — vẽ lại ranh giới thanh toán khi cổng thanh toán là một hệ thống thật.
+- [[sd-22-email-service]] — phân biệt việc nhận yêu cầu gửi mail với việc đưa mail tới người nhận.
 
-→ **Bài 5 — Clean Code và code smell** — Khi đã khoanh được phần code cần đọc, làm sao chọn chỗ đáng sửa trước giữa những hàm dài và những phép tính lặp?
+→ **Bài 5 — Clean Code và code smell** — khi đã khoanh được phần code cần đọc, chọn chỗ nào đáng sửa trước giữa một hàm dài và một phép tính bị viết ở nhiều nơi?

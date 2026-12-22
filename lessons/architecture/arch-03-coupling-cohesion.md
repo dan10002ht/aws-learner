@@ -1,84 +1,98 @@
 # Bài 3 — Coupling và cohesion
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Đây là tất cả các cặp file từng được sửa cùng nhau trong ba tháng đầu năm của app cà phê thu nhỏ, sau khi bỏ lần tạo repo.
+### 1.1 App và luật cần giữ
 
-| File thứ nhất | File thứ hai | Số lần cùng sửa | Số lần chỉ sửa một trong hai |
-|---|---|---:|---:|
-| `charge.ts` | `preview.ts` | 5 | 0 |
-| `label.test.ts` | `label.ts` | 3 | 0 |
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**. Khách mua một gói, tiệm giao cà phê theo từng **kỳ** và thu tiền mỗi kỳ. Một túi cà phê giá 1.890 cent, tức 18,90 USD. Thỉnh thoảng tiệm chạy một đợt giảm giá, mọi gói được giảm một tỉ lệ gọi là **mức giảm**, ví dụ 25%. Tiệm giữ một luật:
 
-Đổi chữ in trên nhãn thùng hàng thì phải sửa cả dòng chữ mà test mong đợi, nên hàng dưới khá dễ hiểu. Hàng trên lạ hơn vì một file chạy khi khách mở màn xem giá, file kia chạy lúc đến hạn thu tiền, có khi cách nhau cả tuần. Tìm trong hai file cũng chẳng thấy bên nào import bên kia. Vì sao suốt ba tháng, cứ sửa bên này là người viết lại phải mở bên kia?
+> Số tiền khách thấy trên màn xem giá phải bằng số tiền tiệm thu ở kỳ đó.
 
-## ⏸ Dừng lại — đoán trước
+Hai phần code liên quan tới luật này. **Màn xem giá** (`preview.ts`) chạy khi khách mở app. **Phần thu tiền** (`charge.ts`) chạy khi kỳ đến hạn, có khi cách nhau cả tuần. Cả hai lấy giá túi từ file `plan.ts`.
 
-Trước đợt khuyến mãi tới, bạn tìm chỗ dễ sửa sót bằng cách nào?
+### 1.2 Sửa một nơi, suýt quên nơi kia
 
-- A. Đưa hai file ở hàng đầu vào cùng thư mục vì chúng có số lần cùng sửa cao nhất.
-- B. Mở các bản sửa ở hàng đầu, tìm quyết định nào được viết hai lần rồi thử chỉ đổi một bên.
-- C. Bỏ qua hàng đầu vì không thấy import trực tiếp, tách test khỏi phần in nhãn.
+Trong ba tháng, tiệm đổi mức giảm năm lần. Lần thứ năm là đợt giảm 25% mùa xuân, do một dev mới vào team làm.
 
-## 2. Cơ chế
-
-### 2.1 Nếu quên sửa một bên thì sao?
-
-Chọn **B**. Mở lần sửa cuối tháng ba, bạn thấy hai dòng giống hệt nhau. Ở cả hai file, người viết thay số 0 bằng 25 trong phép tính tiền. Đây là phần đầu của `preview.ts` sau lần sửa ấy.
+1. Dev mở `preview.ts`, thay mức giảm 0 bằng 25. Màn xem giá tính 1.890 × 75 / 100 = 1.417,5 cent, làm tròn thành 1.418 và hiện 14,18.
+2. Dev tìm nơi dùng `preview.ts`, không thấy file nào, nên chuẩn bị phát hành.
+3. Người review hỏi: "`charge.ts` đâu?". Phần thu tiền tự viết lại cùng phép tính, có mức giảm riêng, và không import `preview.ts`.
 
 ```ts
+// preview.ts
 import { cents } from "./plan.ts";
-export function total(quantity: number) {
-  return Math.round(cents * quantity * (100 - 25) / 100);
-}
-export const preview = (quantity: number) => (total(quantity) / 100).toFixed(2);
+const total = (q: number) => Math.round(cents * q * (100 - 25) / 100);
+
+// charge.ts: cùng phép tính, chưa ai sửa
+import { cents } from "./plan.ts";
+const total = (q: number) => Math.round(cents * q * (100 - 0) / 100);
 ```
 
-Mở `charge.ts` ở cùng lần sửa. Bốn dòng đầu trùng nhau, còn dòng cuối giữ nguyên số cent để gửi đi thu.
+Nếu phát hành lúc đó, khách thấy 14,18 nhưng bị thu 18,90. Cả hai hàm vẫn chạy không lỗi, nên chỉ ai so giá đã hứa với số tiền đã thu mới thấy. Dev sửa nốt `charge.ts` trong cùng commit. Lịch sử Git cho thấy cả năm lần đổi mức giảm đều phải sửa cả hai file.
 
-```ts
-export const charge = (quantity: number) => total(quantity);
-```
+### 1.3 Coupling là gì
 
-Một túi giá 1.890 cent. Khách thấy giá giảm 25% vì màn xem trước tính 1.890 × 75 / 100 = 1.417,5 cent, làm tròn thành 1.418 cent rồi hiện 14,18. Nếu quên sửa bên thu, khách bị tính đủ 1.890 cent. Cả hai hàm vẫn nhận một số và chạy đến cuối. Chỗ sai chỉ lộ ra khi đem giá đã hứa so với số tiền định thu cho cùng một túi, cùng kỳ và cùng chương trình giảm giá.
+**Coupling giữa hai phần code là mức độ mà đổi phần này buộc phải đổi phần kia để app vẫn đúng.** Coupling cao nghĩa là nhiều loại thay đổi kéo theo nhau.
 
-**Coupling** là mức độ phụ thuộc giữa hai phần của hệ thống. Một cách tìm ra nó là hỏi “đổi gì ở A thì buộc phải đổi gì ở B để ứng dụng vẫn đúng?”. Ở đây nếu sửa cách hiện dấu thập phân, bạn có thể để yên bên thu. Nếu sửa mức giảm áp dụng cho kỳ ấy, bạn phải sửa cả hai. Cần nói rõ loại thay đổi ngay cả khi đang xét đúng một cặp file.
+Hình dung tiệm có quầy báo giá và quầy thu ngân, mỗi quầy dán một tờ bảng giá riêng. Hai quầy không cần nói chuyện với nhau, nhưng đổi giá thì phải dán lại cả hai tờ, quên một tờ là khách bị tính sai.
 
-Có những phụ thuộc ta nhìn thấy khi đọc code. Chẳng hạn, đổi tên biến xuất ra từ `plan.ts` mà bỏ tên `cents` thì cả hai dòng import mất tên cần lấy. Đây là **phụ thuộc tĩnh**, có thể lần theo trước khi chạy. Nếu chỉ đổi giá túi từ 1.800 thành 1.890 cent, vẫn dùng tên cũ và đơn vị cũ, cả hai bên tự nhận giá mới. Cùng một import có thể truyền thay đổi đến đúng nơi mà người viết chẳng phải sửa nơi nhận.
+Muốn biết hai phần có coupling hay không, hỏi theo từng loại thay đổi:
 
-Còn luật giảm giá nằm riêng trong đầu mỗi hàm. Thử tìm nơi dùng `total` của màn xem trước, bạn sẽ bỏ qua hàm trùng tên ở bên thu. Hãy lần ngược từ hai đầu ra của cùng một kỳ để tìm xem hai bên cùng quyết định việc gì.
+1. Đổi cách hiện dấu thập phân trên màn xem giá thì phần thu tiền có phải đổi không? Không, vì phần thu tiền chỉ cần số cent để thu, không in chuỗi.
+2. Đổi giá túi trong `plan.ts` thì sao? Cả hai tự nhận giá mới qua `import`, người sửa không phải mở hai file kia.
+3. Đổi mức giảm thì sao? Phải sửa cả hai, vì mỗi file tự quyết định mức giảm.
 
-Trong bản đầy đủ `labs/architecture/s0-crud/src`, hãy lần từ `getSubscription` đến dòng `toFixed(2)`, từ màn admin đến `Math.round` và từ `jobs/charge.ts` đến `Math.floor`. Cả ba nơi đều quyết định xử lý phần lẻ. Lab riêng dưới đây giữ hai nơi và cố tình cho chúng tính đúng giống nhau ngay từ đầu. Nhờ vậy ta vẫn phát hiện được chỗ dễ sửa sót ngay cả khi chưa có khách nào thấy giá lệch.
+Vì vậy câu "hai file này coupling cao" chỉ có nghĩa khi nói kèm loại thay đổi nào.
 
-### 2.2 Những điều người gọi phải biết
+### 1.4 Coupling khác cohesion thế nào
 
-Thử chuyển sang một phiên bản mà màn xem giá chỉ đọc số tiền đã lưu. Câu hỏi tiếp theo là ai ghi nó và ghi theo đơn vị nào. Nếu tác vụ thu và màn xem cùng đọc cột `amount` trong một bảng database, đổi nghĩa cột từ cent sang đơn vị tiền chính buộc cả hai kiểm lại phép quy đổi. Tên cột và kiểu số có thể giữ nguyên. Phụ thuộc vào **dữ liệu** như vậy dễ lọt qua một lần tìm import, kể cả khi hai chương trình viết bằng hai ngôn ngữ khác nhau.
+**Module** ở bài này là một file hoặc một thư mục code phụ trách một việc. **Cohesion** là mức độ những thứ nằm chung trong một module cùng phục vụ một việc, tức là thường đổi vì cùng một lý do.
 
-Ngay cả khi đã thống nhất đơn vị, người gọi có thể phải biết **thứ tự**. Giả sử hàm tính tiền ghi mức giảm vào kỳ giao rồi hàm thu mới đọc kỳ đó. Ai chạy lại riêng bước thu sau khi chương trình giảm giá có hiệu lực sẽ lấy mức cũ nếu kỳ chưa được tính lại. Khi tính đúng đòi hỏi một bước khác phải hoàn tất trước, ta có **temporal coupling**, tức phụ thuộc về thời điểm hoặc thứ tự thực hiện. Hãy thử đảo hai bước với một kỳ đã lưu giá cũ. Dữ liệu khởi đầu toàn giá mới sẽ che mất lỗi.
+| | Coupling | Cohesion |
+|---|---|---|
+| Nhìn vào đâu | Giữa hai module | Bên trong một module |
+| Câu hỏi | Đổi module A có kéo theo module B không? | Những thứ trong module này có đổi cùng nhau không? |
+| Ví dụ trong app | Đổi mức giảm kéo theo cả `preview.ts` và `charge.ts` | Phép tính sau giảm nằm lẫn trong hai file làm việc khác nhau |
 
-#### ⏸ Dừng lại — đoán trước
+Hai khái niệm đi cùng nhau. Ở mục 1.2, mỗi file vừa làm việc chính của nó (hiện giá hoặc thu tiền), vừa giữ một bản sao luật giảm giá. Vì bản sao đó, coupling giữa hai file tăng, còn cohesion của từng file giảm vì nó chứa một việc không phải của riêng nó.
 
-Đội quyết định bỏ lời gọi trực tiếp sang bên thu. Sau khi tính, chương trình phát một event, tức thông báo rằng kỳ đã có giá. Bên thu nhận mã kỳ rồi đọc cột `amount`. Điều gì đã được giải quyết chắc chắn?
+### 1.5 Câu hỏi của bài này
 
-- A. Bên thu có thể đọc trước khi giao dịch ghi giá hoàn tất.
-- B. Đổi đơn vị của `amount` chỉ còn phải sửa bên tính.
-- C. Bên tính không còn phải gọi trực tiếp hàm thu.
+Hai file không import nhau, vì sao vẫn phải sửa cùng? Gộp hai file làm một có giải quyết được không? Làm sao đếm được chỗ dễ sửa sót?
 
-Chọn **C**. Nếu thông báo đến nơi trong khi giá mới chưa hiện ra cho bên đọc, bên thu vẫn có thể lấy giá cũ. Kể cả khi luôn đọc được bản mới, nó vẫn phải hiểu một đơn vị trong cột đáng giá bao nhiêu. Phần phối hợp diễn ra lúc chương trình chạy là **phụ thuộc động**. Đưa cả số tiền vào thông báo có thể bỏ lần đọc bảng, nhưng lúc ấy hai bên phải thống nhất đơn vị ngay trên thông báo. Bài 26 sẽ xét việc phát thông báo sau một thay đổi nghiệp vụ.
+## 2. Ý chính
 
-> **Nguồn.** [iSAQB, LG 03-04 và 03-06](https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html) yêu cầu giữ đủ liên kết để làm được việc và lưu ý rằng thay phụ thuộc tĩnh bằng phụ thuộc động chưa chắc giảm coupling bên dưới. Ví dụ về thời điểm đọc giá ở đây giả định bên đọc có thể nhận thông báo trước khi thấy lần ghi.
+**Gom những đoạn code phải đổi cùng nhau vì cùng một quyết định vào một chỗ, và để riêng những đoạn được phép đổi độc lập.** Mục tiêu không phải là xoá hết phụ thuộc, mà là để mỗi quyết định nằm ở đúng một nơi.
 
-### 2.3 Phần nào đáng đặt cùng nhau?
+### 2.1 Coupling không chỉ là import
 
-**Cohesion** là mức gắn kết giữa những việc bên trong một đơn vị code, chẳng hạn một module. Để đánh giá cách chia hiện tại, có thể đo gần đúng bằng **change locality**. Lấy những đoạn thường phải thay đổi vì cùng một lý do và xem chúng đã nằm cùng chỗ đến đâu.
+Tìm import chỉ thấy loại phụ thuộc đầu tiên trong bảng dưới.
 
-Nếu chuyển cả màn xem lẫn tác vụ thu vào một file dài, số file chạm tới giảm ngay. Nhưng lần đổi tiếp theo bạn vẫn phải tìm hai số 25, và người đổi cách in giá lại phải đọc qua code thu tiền. Thử đếm thêm số nơi tự quyết định mức giảm sẽ phát hiện ra cách gom ấy.
+| Loại | Nghĩa là | Ví dụ | Tìm bằng cách nào |
+|---|---|---|---|
+| Phụ thuộc tĩnh | File này import tên từ file kia, đọc code là thấy | Đổi tên `cents` trong `plan.ts` làm hỏng hai dòng import | Tìm import |
+| Cùng một luật | Hai nơi tự viết cùng một quyết định | Mức giảm 25 viết ở hai file | Đọc các commit hay sửa cùng nhau |
+| Cùng dữ liệu | Hai nơi đọc cùng một cột, phải hiểu nó theo cùng một nghĩa | Nếu cả hai đọc cột `amount`, đổi cột từ cent sang đơn vị tiền buộc cả hai đổi phép quy đổi | Tìm mọi nơi đọc cột đó |
+| Thứ tự (temporal coupling) | Một bước chỉ đúng nếu bước khác đã chạy xong trước | Nếu phần thu tiền đọc giá do bước khác lưu sẵn, chạy nó trước bước đó sẽ lấy giá cũ | Thử đảo thứ tự hai bước |
 
-Thay vào đó, cho hai bên cùng lấy `total` từ `pricing.ts`. Bấm qua lại để xem chỗ phải sửa khi đổi mức giảm. Mũi tên đi từ file viết import tới file cung cấp tên được dùng.
+Ba loại sau không để lại dòng import nào. Ở mục 1.2, tìm nơi dùng `total` của màn xem giá sẽ bỏ qua hàm cùng tên trong phần thu tiền.
+
+Giả sử app có một bước riêng tính giá rồi lưu vào database. Có người đề xuất cho bước đó gửi một **thông báo** "giá của kỳ này đã tính xong" để phần thu tiền tự nhận, thay cho gọi hàm trực tiếp. Lời gọi hàm mất đi, nhưng coupling vẫn còn: phần thu tiền vẫn phải hiểu đúng đơn vị số tiền, và vẫn đọc phải giá cũ nếu thông báo tới trước khi giá mới lưu xong.
+
+> **Nguồn.** [iSAQB, LG 03-04 và 03-06](https://public.isaqb.org/curriculum-foundation/curriculum-foundation-en.html) lưu ý rằng thay phụ thuộc tĩnh bằng phụ thuộc lúc chạy chưa chắc giảm coupling bên dưới.
+
+### 2.2 Gộp file không làm tăng cohesion
+
+Cách nhanh nhất là chép màn xem giá và phần thu tiền vào một file. Số file phải mở giảm còn một, nhưng trong file vẫn có hai số 25 phải nhớ đổi cùng lúc. Người chỉ muốn đổi cách in giá còn phải đọc qua code thu tiền.
+
+Thước đo hợp hơn là **change locality**: những đoạn code đổi vì cùng một lý do nằm gần nhau đến đâu. Ở đây lý do "đổi mức giảm" đang có code nằm ở hai nơi.
+
+Cách sửa là tạo `pricing.ts` chứa phép tính sau giảm, rồi cho cả hai file dùng chung. Bấm qua lại để xem chỗ phải sửa khi đổi mức giảm. Mũi tên đi từ file có dòng import tới file được import.
 
 <ab-toggle data-labels="Tự tính|Dùng chung">
 <svg viewBox="0 0 460 262" role="img" aria-labelledby="arch03-0-t arch03-0-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch03-0-t">Hai bản của công thức</title>
-<desc id="arch03-0-d">Màn xem và bên thu đều dùng plan.ts và đều cần sửa mức giảm.</desc>
+<title id="arch03-0-t">Mỗi file tự tính mức giảm</title>
+<desc id="arch03-0-d">Màn xem giá và phần thu tiền đều import plan.ts và đều phải sửa khi đổi mức giảm.</desc>
 <defs><marker id="arch03-arrow0" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g fill="currentColor" text-anchor="middle" font-size="16">
 <rect x="25" y="10" width="172" height="58" rx="9" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/>
@@ -94,7 +108,7 @@ Thay vào đó, cho hai bên cùng lấy `total` từ `pricing.ts`. Bấm qua l�
 </svg>
 <svg viewBox="0 0 460 262" role="img" aria-labelledby="arch03-1-t arch03-1-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto">
 <title id="arch03-1-t">Dùng chung phép tính</title>
-<desc id="arch03-1-d">Màn xem và bên thu cùng dùng pricing.ts, file duy nhất cần sửa. Từ đây có một đường ra tới plan.ts.</desc>
+<desc id="arch03-1-d">Màn xem giá và phần thu tiền cùng import pricing.ts, file duy nhất phải sửa khi đổi mức giảm. pricing.ts import plan.ts.</desc>
 <defs><marker id="arch03-arrow1" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g fill="currentColor" text-anchor="middle" font-size="16">
 <rect x="25" y="10" width="172" height="38" rx="9" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/>
@@ -110,169 +124,59 @@ Thay vào đó, cho hai bên cùng lấy `total` từ `pricing.ts`. Bấm qua l�
 </g>
 </g>
 </svg>
-<ab-note>Đổi giá túi chỉ sửa <code>plan.ts</code>, còn đổi mức giảm phải sửa cả hai file phía trên.</ab-note>
-<ab-note>Hai đường vào <code>pricing.ts</code> cùng nhận tác dụng của một lần sửa.</ab-note>
+<ab-note>Đổi mức giảm phải sửa cả hai file phía trên.</ab-note>
+<ab-note>Đổi mức giảm chỉ sửa <code>pricing.ts</code>.</ab-note>
 </ab-toggle>
 
-Bản sau thêm một đường import nhưng khi đợt giảm giá kết thúc, ta chỉ sửa một công thức. Coupling bằng 0 không phải mục tiêu. Hai bên cần cùng một kết quả nên ta chủ động cho chúng phụ thuộc vào cùng một phép tính.
+Bản sau có thêm một đường import, nhưng đó là phụ thuộc ta chủ động tạo ra: hai bên phải ra cùng một số tiền, nên chúng dựa vào cùng một phép tính. Mục 5 nêu ba trường hợp nên để riêng.
 
-> **Nguồn.** [Shopify Engineering, Balance Loose Coupling With High Cohesion](https://shopify.engineering/shopify-monolith) dùng change locality để xem các phần cần thay đổi cùng nhau có ở cùng chỗ hay không. Họ mô tả việc đếm component bị chạm trong từng pull request. Ở đây một commit mô phỏng một yêu cầu, còn đơn vị đếm nhỏ hơn là file.
-
-**Gom những đoạn code buộc phải đổi cùng nhau vì cùng một quyết định, giữ riêng những đoạn được phép thay đổi độc lập.**
-
-Với mỗi cặp tìm được trong lịch sử Git, mở vài bản sửa cùng loại rồi đối chiếu với yêu cầu để biết vì sao cả hai file đều đổi.
-
-| Hỏi | Nghiêng về gom lại | Nghiêng về để riêng |
-|---|---|---|
-| Hai bên sửa gì trong mỗi lần? | Cùng một luật được viết hai lần | Một bên thực hiện, bên kia kiểm tra |
-| Nếu chỉ sửa A thì sao? | B cho kết quả sai với cùng đầu vào | B vẫn đáp ứng yêu cầu riêng |
-| Khi nào hai bên được phép khác nhau? | Cả hai phải theo cùng cam kết | Mỗi bên có ngày hiệu lực riêng |
+> **Nguồn.** [Shopify Engineering, Balance Loose Coupling With High Cohesion](https://shopify.engineering/shopify-monolith) đo change locality bằng số phần code bị chạm trong từng pull request. Bài này đếm theo file.
 
 ## 3. Con số và một phép tính thử
 
-Đứng tại `pricing.ts` ở bản sau. Có hai file dùng nó, nên **afferent coupling** (Ca), số phụ thuộc đi vào, bằng 2. Bản thân nó chỉ dùng `plan.ts`, nên **efferent coupling** (Ce), số phụ thuộc đi ra, bằng 1. Ta đếm file khác nhau ở mỗi chiều. Lấy ba tên từ cùng một file vẫn chỉ tạo một đường theo chiều ấy.
+Có hai con số đếm được ngay từ các dòng import. **Afferent coupling (Ca)** là số file khác import file đang xét, tức số đường đi vào. **Efferent coupling (Ce)** là số file mà file đang xét import, tức số đường đi ra. Lấy ba tên từ cùng một file vẫn chỉ tính một đường.
 
-**Độ bất ổn** (instability, I) là phần đường đi ra trong tổng số đường vào và ra. Với `pricing.ts`, ta có **I = Ce / (Ca + Ce) = 1 / (2 + 1) ≈ 0,33**. Thử tự tính cho `plan.ts`. Dù hai nơi dùng giá gián tiếp qua `pricing.ts`, chỉ một nơi import trực tiếp nên Ca = 1, Ce = 0 và I = 0.
+Từ hai số đó tính **độ bất ổn (instability, I)**: phần đường đi ra trong tổng số đường. Gọi là "bất ổn" vì mỗi file mình import là một nơi có thể đổi và kéo mình đổi theo: càng nhiều đường ra, file càng dễ bị lay động từ bên ngoài.
 
-> **Nguồn.** [JDepend, Package Metrics](https://github.com/clarkware/jdepend/blob/master/docs/JDepend.html) đếm theo package Java. Lab dùng lại công thức ở mức file TypeScript. Khi cả hai số đều bằng 0, [JDepend trả 0](https://github.com/clarkware/jdepend/blob/master/src/jdepend/framework/JavaPackage.java), còn lab in dấu `—` để phân biệt phép chia 0/0 với trường hợp có người dùng nhưng không có đường ra.
+**I = Ce / (Ca + Ce)**
 
-Một file có nhiều nơi dùng thì khi đổi cách gọi, bạn phải tính đến nhiều nơi hơn. Một file dùng nhiều nơi khác thì có nhiều nguồn có thể buộc nó thích nghi. Tỷ lệ I giúp đặt câu hỏi theo hai hướng đó. Nó không cho biết xác suất phải sửa file. Chẳng hạn `calendar.ts` đứng riêng vẫn đổi hai lần trong quý, còn `plan.ts` có I bằng 0 vẫn đổi giá một lần. Hai file có 1 vào, 1 ra và 20 vào, 20 ra cùng được 0,5 dù số nơi cần kiểm khi đổi tên khác hẳn nhau.
+Ở bản dùng chung, `pricing.ts` có hai file import nó và nó import một file, nên Ca = 2, Ce = 1 và I = 1 / (2 + 1) ≈ 0,33. File `plan.ts` giờ chỉ được `pricing.ts` import, nên Ca = 1, Ce = 0 và I = 0.
 
-Đối chiếu với lịch sử của **cùng năm lần đổi mức giảm**. Mỗi lần đếm file một lượt, kể cả file đã xuất hiện ở lần trước. Chỉ tính đường import nội bộ của phần tính tiền trong dòng cuối.
+I gần 1 nghĩa là file dựa vào nhiều nơi khác, nên dễ bị buộc đổi theo. I gần 0 nghĩa là nhiều nơi dựa vào file này, nên đổi cách gọi nó phải kiểm nhiều nơi. Con số chỉ giúp đặt câu hỏi: một file 1 vào, 1 ra và một file 20 vào, 20 ra cùng có I = 0,5, dù số nơi phải kiểm khác hẳn nhau.
 
-| Đếm từ hai bản lab | Mỗi bên tự tính | Dùng chung `pricing.ts` |
+> **Nguồn.** [JDepend, Package Metrics](https://github.com/clarkware/jdepend/blob/master/docs/JDepend.html) định nghĩa Ca, Ce và I theo package Java. Bài này dùng cùng công thức ở mức file.
+
+Giờ đếm cái giá của năm lần đổi mức giảm trong quý:
+
+| Đếm trên mô hình | Mỗi bên tự tính | Dùng chung `pricing.ts` |
 |---|---:|---:|
-| Số công thức cần sửa mỗi lần | 2 | 1 |
-| Lượt sửa file cho 5 lần | 5 × 2 = 10 | 5 × 1 = 5 |
-| Lần phải sửa cả màn xem lẫn bên thu | 5 | 0 |
+| Số chỗ viết mức giảm | 2 | 1 |
+| Lượt sửa file cho 5 lần đổi | 5 × 2 = 10 | 5 × 1 = 5 |
+| Số lần phải nhớ sửa cả màn xem giá lẫn phần thu tiền | 5 | 0 |
 | Đường import trong phần tính tiền | 2 | 3 |
 
-> **Suy luận.** Lịch sử dựng lại cho biết ta tiết kiệm được năm lượt sửa file nếu dùng chung ngay từ đầu. Nó chưa tính công chuyển code cũ hay thời gian chạy test. Không thể từ đó suy ra thời gian làm việc giảm một nửa.
+> **Chưa đo.** Đây là phép đếm trên lịch sử giả định của ví dụ, chưa tính công chuyển code cũ hay thời gian chạy test.
 
-## 4. Thực hành
+## 4. Mô hình hoá từng bước
 
-Dùng Git, `mktemp` và Node.js từ 22.18 trên macOS hoặc Linux. Chạy từ gốc repo, giữ nguyên cửa sổ terminal. Mỗi lần chạy `create.ts` sẽ tạo một thư mục tạm mới, đặt tên và email chỉ trong repo đó rồi in đường dẫn để bạn giữ trong biến.
+Câu hỏi "file nào hay đổi cùng nhau" trả lời được bằng lịch sử Git. App có sáu file: `plan.ts` (giá túi), `preview.ts`, `charge.ts`, `calendar.ts` (lịch giao), `label.ts` (in nhãn thùng hàng) và `label.test.ts` (test của phần in nhãn). Trong quý có 11 commit, không tính commit tạo repo.
 
-```bash
-cd labs/architecture/arch-03-coupling
-A=$(node create.ts)
-node pairs.ts "$A"
-git -C "$A" log --format=%s --no-merges --min-parents=1 -- charge.ts
-```
+Cách đếm: mỗi commit sửa k file tạo ra k × (k − 1) / 2 **cặp cùng sửa**. Cộng các cặp qua mọi commit.
 
-```text
-11 commits, 2 pairs
-5 charge.ts + preview.ts
-3 label.test.ts + label.ts
-Apply the 25% spring discount
-End the holiday promotion
-Run the 20% holiday promotion
-Raise the winter discount to 10%
-Offer 5% off the subscription
-```
+| Loại commit | Số commit | File sửa mỗi commit | Cặp mỗi commit |
+|---|---:|---|---:|
+| Đổi mức giảm | 5 | `charge.ts`, `preview.ts` | 1 |
+| Đổi chữ trên nhãn | 3 | `label.ts`, `label.test.ts` | 1 |
+| Đổi lịch giao | 2 | `calendar.ts` | 0 |
+| Đổi giá túi | 1 | `plan.ts` | 0 |
 
-Trong `pairs.ts`, `git log` in mã commit rồi đến tên các file TypeScript. Script bỏ commit khởi tạo vì hôm đó mọi file đều mới, và bỏ commit hợp nhất nhiều nhánh. Với từng danh sách đã xếp theo tên, mỗi file chỉ ghép với những file đứng sau nó, nên một cặp chỉ được tính một lần. Ba commit còn lại của 11 commit chỉ sửa từng file lẻ. Chúng vẫn được tính vào số commit.
+Kết quả: cặp charge + preview 5 lần, cặp label + label.test 3 lần. Cặp thứ hai dễ hiểu, vì đổi chữ trên nhãn thì test phải đổi chuỗi mong đợi. Cặp thứ nhất đáng mở ra xem: hai file không import nhau, nhưng cả năm commit đều ghi cùng một mức giảm ở hai nơi. Đó là coupling qua cùng một luật ở mục 2.1.
 
-**Đọc bản trước.** Kiểm tra hai thay đổi ở lần cuối, rồi tìm xem có đường import nào giữa hai file không.
-
-```bash
-git -C "$A" diff HEAD^ HEAD
-node imports.ts "$A"
-```
-
-```text
-file Ca Ce I
-calendar.ts 0 0 —
-charge.ts 0 1 1.00
-label.test.ts 0 1 1.00
-label.ts 1 0 0.00
-plan.ts 2 0 0.00
-preview.ts 0 1 1.00
-```
-
-Cả `charge.ts` lẫn `preview.ts` đều có Ca bằng 0. Xem dòng đầu mỗi file để biết Ce bằng 1 đi đâu. Script chỉ nhận dạng kiểu import một dòng với đường dẫn cục bộ như `"./plan.ts"` trong các file nằm ngay ở gốc lab. Nó tính cả test, bỏ thư viện Node và không lần theo lời gọi lúc chạy. Trên repo dùng bí danh đường dẫn hoặc import nhiều dòng, cần đọc đồ thị từ trình biên dịch trước khi tin con số.
-
-**Chạy bản sau.** Cờ `--shared` dựng lại cùng lịch thay đổi từ tháng một. Xem riêng lần giảm 25% rồi so kết quả cho một túi ở hai bản.
-
-```bash
-B=$(node create.ts --shared)
-git -C "$B" diff --name-only HEAD^ HEAD
-node pairs.ts "$B"
-node imports.ts "$B"
-for repo in "$A" "$B"; do
-  (cd "$repo" && node --input-type=module -e 'import {preview} from "./preview.ts"; import {charge} from "./charge.ts"; console.log(preview(1), charge(1))')
-done
-```
-
-```text
-pricing.ts
-11 commits, 1 pair
-3 label.test.ts + label.ts
-file Ca Ce I
-calendar.ts 0 0 —
-charge.ts 0 1 1.00
-label.test.ts 0 1 1.00
-label.ts 1 0 0.00
-plan.ts 1 0 0.00
-preview.ts 0 1 1.00
-pricing.ts 2 1 0.33
-14.18 1418
-14.18 1418
-```
-
-Mở `"$B/charge.ts"`. Từ đây bên thu chỉ còn quyết định sẽ dùng kết quả ở dạng nào.
-
-```ts
-import { total } from "./pricing.ts";
-export const charge = (quantity: number) => total(quantity);
-```
-
-Để kiểm lại năm lượt sửa trong bảng, chạy lệnh xem lịch sử của `charge.ts` lúc đầu với `"$B"` và `pricing.ts`. Bạn sẽ thấy lại năm tiêu đề cũ. Bảng cặp không hiện một dòng nào về giá vì từng lần ấy chỉ sửa đúng một file.
-
-**Cố ý làm hỏng phép đo.** Tạo một bản sao của lịch sử A có thêm một commit đổi cách trình bày code. Chỉ đọc ba dòng đầu.
-
-```bash
-C=$(node create.ts --format)
-node pairs.ts "$C" | head -n 3
-```
-
-```text
-12 commits, 15 pairs
-6 charge.ts + preview.ts
-4 label.test.ts + label.ts
-```
-
-**Tự tìm.** Vì sao một commit thêm được 13 cặp mới nhưng hai cặp cũ cũng tăng? Thử chỉ ra commit cần bỏ bằng `git -C "$C" log --stat`. Đọc `pairs.ts` để tìm cách loại riêng nó mà vẫn giữ các commit trước. Nếu chỉ giữ những cặp xuất hiện ít nhất hai lần, hàng đầu có về đúng 5 không?
-
-<details>
-<summary>Đối chiếu cách lọc và khôi phục phép đo</summary>
-
-```bash
-git -C "$C" show --stat --format=%s HEAD
-git -C "$C" diff -w HEAD^ HEAD --stat
-node pairs.ts "$C" HEAD
-```
-
-```text
-Format TypeScript files
-
- calendar.ts   | 2 +-
- charge.ts     | 4 ++--
- label.test.ts | 2 +-
- label.ts      | 2 +-
- plan.ts       | 2 +-
- preview.ts    | 4 ++--
- 6 files changed, 8 insertions(+), 8 deletions(-)
-11 commits, 2 pairs
-5 charge.ts + preview.ts
-3 label.test.ts + label.ts
-```
-
-Lệnh thứ hai bỏ qua khoảng trắng và không in dòng nào. Đọc cả diff gốc để chắc khoảng trắng không nằm trong chữ cần in trên nhãn. Sau khi kiểm, truyền `HEAD` làm đối số thứ hai cho `pairs.ts`. Script lấy mã đầy đủ của commit rồi bỏ qua đúng mã ấy khi đếm. Nếu đã có commit mới hơn, thay `HEAD` bằng mã vừa tìm trong log.
+**Đổi một chi tiết.** Thêm một commit thứ 12: "định dạng lại code", chạm cả sáu file chỉ để sửa khoảng trắng. Commit này tạo 6 × 5 / 2 = 15 cặp.
 
 <svg viewBox="0 0 460 300" role="img" aria-labelledby="arch03-pairs-t arch03-pairs-d" style="width:100%;max-width:460px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch03-pairs-t">Một commit ghép sáu file thành 15 cặp</title>
-<desc id="arch03-pairs-d">Mỗi hàng chỉ ghép với các cột phía sau. Hai ô có dấu cộng là cặp đã tồn tại, 13 ô còn lại là cặp mới.</desc>
+<title id="arch03-pairs-t">Một commit sáu file tạo 15 cặp</title>
+<desc id="arch03-pairs-d">Mỗi hàng chỉ ghép với các cột phía sau. Hai ô có dấu cộng là cặp đã có từ trước, 13 ô còn lại là cặp mới.</desc>
 <g fill="currentColor" font-size="15" text-anchor="middle">
 <text x="85" y="58">1   calendar.ts</text><text x="181" y="22">1</text>
 <rect x="210" y="38" width="34" height="29" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/>
@@ -295,66 +199,69 @@ Lệnh thứ hai bỏ qua khoảng trắng và không in dòng nào. Đọc cả
 <text x="85" y="202">5   label.test.ts</text><text x="365" y="22">5</text>
 <rect x="394" y="182" width="34" height="29" rx="5" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/>
 <text x="85" y="238">6   plan.ts</text><text x="411" y="22">6</text>
-<text x="230" y="279">Ô trống là cặp mới  ·  Dấu + là cặp đã có</text>
+<text x="230" y="279">Ô không dấu là cặp mới  ·  Dấu + là cặp đã có</text>
 </g>
 </svg>
 
-File đầu ghép với 5 file, file kế tiếp còn 4, rồi 3, 2 và 1. Tổng là 15 cặp. Hai cặp đã có từ trước nhận thêm một lượt, còn 13 cặp xuất hiện lần đầu. Lọc theo số lần sẽ bỏ được 13 cặp mà vẫn báo sai hai số cũ. Lọc đúng commit thì kết quả trở lại như A và lịch sử Git vẫn nguyên vẹn.
+File đầu ghép với 5 file, file kế tiếp còn 4, rồi 3, 2 và 1, tổng 15 cặp. Mười ba cặp mới xuất hiện dù không có quyết định nào nối chúng, và hai cặp cũ tăng thêm một: charge + preview thành 6, label + label.test thành 4.
+
+<details>
+<summary>Chỉ giữ những cặp xuất hiện ít nhất 2 lần có sửa được kết quả không?</summary>
+
+Chỉ sửa được một nửa. Bộ lọc bỏ được 13 cặp mới, nhưng hai cặp cũ vẫn báo 6 và 4 thay vì 5 và 3. Cách đúng là mở commit đó, xác nhận nó chỉ đổi khoảng trắng (so sánh bỏ qua khoảng trắng không còn dòng nào khác nhau), rồi loại đúng commit đó khỏi phép đếm. Lịch sử Git vẫn giữ nguyên, chỉ phép đếm bỏ qua nó.
 
 </details>
 
 ## 5. Khi nào không dùng
 
-**Lịch sử gộp nhiều việc.** Nếu mỗi lần phát hành chỉ có một commit chứa cả sửa giá lẫn đổi lịch giao, hãy đọc từng yêu cầu và bản sửa trước khi gộp. Nếu không còn bản sửa riêng, thử đi theo một yêu cầu mới từ lúc bắt đầu đến khi test qua rồi ghi lại file cần chạm.
+**Lịch sử gộp nhiều việc.** Nếu mỗi lần phát hành chỉ có một commit chứa cả sửa giá lẫn đổi lịch giao, mọi file trong đó đều thành cặp. Khi ấy hãy đọc từng yêu cầu thay vì tin số cặp, hoặc lấy một yêu cầu mới, làm tới khi test qua và ghi lại những file phải chạm.
 
-**Một bên là bằng chứng kiểm tra bên kia.** Mở ba lần sửa nhãn và xem test ghi sẵn chuỗi mong đợi. Giữ riêng chuỗi ấy. Nếu cho test dùng luôn hàm tạo nhãn để sinh kết quả mong đợi, in sai chữ vẫn qua test. Đặt hai file cạnh nhau để người sửa dễ tìm là đủ.
+**Một bên là bằng chứng kiểm tra bên kia.** Cặp label + label.test luôn sửa cùng nhau, nhưng không nên gom. Test không được lấy chuỗi mong đợi từ chính hàm in nhãn, vì khi hàm in sai thì chuỗi mong đợi cũng sai theo và test vẫn qua. Test phải tự viết sẵn chuỗi đúng. Đặt hai file cạnh nhau để dễ tìm là đủ.
 
-**Hai nơi trùng phép tính hôm nay nhưng có quyền đổi riêng.** Nếu báo giá cho khách mới phải theo giá hôm nay còn khách cũ giữ giá đã ký, hãy thử tăng giá cho riêng khách mới. Khi người phụ trách xác nhận hoá đơn cũ phải đứng yên, giữ riêng quyết định chọn giá ở hai luồng. Có thể dùng chung phép nhân sau khi mỗi bên đã chọn đúng giá. Gom luôn bước chọn giá sẽ khiến một thay đổi hợp lệ ở màn xem làm đổi khoản thu đã cam kết.
-
-Ngay cả khi hai bên phải khớp, gom công thức vẫn để lại chi phí. Bản sửa sai trong `pricing.ts` sẽ làm cả hai bên sai giống nhau, nên ngoài phép so hai kết quả còn cần một ca có đáp số tính độc lập, chẳng hạn 1.418 cent. Với kỳ cũ đã chốt giá, phải đọc số đã chốt hoặc tìm lại đúng phiên bản luật. Nếu trước đây chỉ lưu số túi và giá hiện hành, hãy đối chiếu hoá đơn cũ trước khi tính lại. Việc chuyển code không phục hồi được mức giảm chưa từng lưu.
+**Hai nơi trùng phép tính hôm nay nhưng được phép đổi riêng.** Giả sử báo giá cho khách mới theo giá hôm nay, còn khách cũ giữ giá đã ký. Nếu gom luôn bước chọn giá, một lần tăng giá cho khách mới sẽ đổi luôn số tiền đã cam kết với khách cũ. Hãy để mỗi bên tự chọn giá, rồi mới dùng chung phép nhân phía sau.
 
 ## 6. Tự kiểm
 
-**1. Vì sao đổi giá túi trong `plan.ts` không làm xuất hiện cặp với `charge.ts`, dù bên thu dùng giá đó?**
+**1. Phần thu tiền dùng giá túi. Vì sao đổi giá túi trong `plan.ts` không tạo ra cặp cùng sửa với `charge.ts`?**
 
 <details>
 <summary>Đáp án</summary>
 
-Bên thu đã đọc giá qua tên `cents`. Đổi giá trị giữ nguyên tên và đơn vị, nên chỉ một file thay đổi. Git ghi nhận nơi sửa code, còn kết quả lúc chạy có thể đổi ở nhiều nơi.
+Phần thu tiền đọc giá qua tên `cents` được import. Đổi giá trị mà giữ nguyên tên và đơn vị thì chỉ `plan.ts` bị sửa. Giá mới vẫn chảy sang `charge.ts` lúc chạy, nhưng file đó không bị sửa nên không thành cặp.
 
 </details>
 
-**2. Vì sao I của `charge.ts` vẫn bằng 1 sau khi cả năm lần đổi mức giảm đều không cần sửa nó nữa?**
+**2. Sau khi có `pricing.ts`, năm lần đổi mức giảm không còn phải sửa `charge.ts`. Vì sao I của `charge.ts` vẫn bằng 1?**
 
 <details>
 <summary>Đáp án</summary>
 
-Nó vẫn có một đường ra và không có đường vào trong tập file đang đếm. Đích chuyển từ `plan.ts` sang `pricing.ts`. Tỷ lệ không ghi lại việc quyết định mức giảm vừa chuyển sang file khác.
+`charge.ts` vẫn có một đường đi ra và không có đường đi vào, chỉ là đích đổi từ `plan.ts` sang `pricing.ts`. Công thức I chỉ đếm đường import, không ghi nhận việc quyết định mức giảm đã chuyển sang file khác.
 
 </details>
 
-**3. Vì sao không tự loại mọi commit chạm sáu file trở lên?**
+**3. Commit định dạng lại code làm sai phép đếm. Vì sao không tự động bỏ mọi commit chạm từ sáu file trở lên?**
 
 <details>
 <summary>Đáp án</summary>
 
-Một lần đổi đơn vị tiền có thể buộc cả sáu nơi sửa thật. Bỏ theo kích thước sẽ che đúng loại thay đổi đang cần tìm. Hãy kiểm từng diff lớn và ghi rõ lý do bỏ từng mã commit.
+Một lần đổi đơn vị tiền có thể thật sự buộc cả sáu file phải sửa. Bỏ theo kích thước sẽ che đúng loại thay đổi đang cần tìm, nên phải mở từng commit lớn và xác nhận lý do trước khi loại.
 
 </details>
 
-**Ôn lại — Bài 2. Viết một quality scenario để kiểm tra yêu cầu “dễ đổi mức giảm” ở lần khuyến mãi kế tiếp.**
+**Ôn lại — Bài 2. Viết một kịch bản chất lượng (ai làm gì, trong điều kiện nào, thế nào là đạt) cho yêu cầu "dễ đổi mức giảm".**
 
 <details>
 <summary>Đáp án</summary>
 
-Trong một đợt phát hành bình thường, khi bộ phận bán hàng yêu cầu đổi mức giảm cho các kỳ chưa chốt, lập trình viên sửa phần tính tiền rồi chạy test màn xem và bên thu. Chấp nhận khi chỉ phải sửa một file nghiệp vụ, hai kết quả khớp đáp số tính trước và số tiền của kỳ đã chốt giữ nguyên.
+Khi tiệm yêu cầu đổi mức giảm cho các kỳ chưa thu, trong một đợt phát hành bình thường, dev sửa phần tính tiền rồi chạy test. Đạt khi chỉ phải sửa một file nghiệp vụ, màn xem giá và phần thu tiền cùng khớp đáp số tính tay, và số tiền của kỳ đã thu không đổi.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[be-01-api-design]] — Đọc khi hai bên trao đổi giá qua API và bạn cần tìm những thay đổi buộc phía gọi sửa theo.
-- [[msg-14-event-driven]] — Đọc khi đang cân nhắc gửi mã kỳ hay gửi cả số tiền trong thông báo.
-- [[msg-12-schema-registry]] — Đọc khi cần kiểm xem bên nhận cũ còn đọc được thông báo mới hay không.
+- [[be-01-api-design]] — thay đổi API nào buộc phía gọi phải sửa theo.
+- [[msg-14-event-driven]] — gửi thông báo giữa các phần thay cho gọi trực tiếp, và nên gửi mã kỳ hay gửi cả số tiền.
+- [[msg-12-schema-registry]] — bên nhận cũ còn đọc được thông báo mới không, một dạng coupling qua dữ liệu.
 
-→ **Bài 4 — Vẽ và ghi quyết định** — Khi giải thích vì sao thêm một import lại giúp bớt sửa code, bạn sẽ vẽ những phần nào và ghi lại lý do ở đâu?
+→ **Bài 4 — Vẽ và ghi quyết định** — khi muốn giải thích cho người mới vì sao thêm một import lại bớt việc sửa, ta vẽ những phần nào và ghi lý do ở đâu?

@@ -1,32 +1,37 @@
-# Bài 5
+# Bài 5 — Kiểm tra bản viết lại
 
-OPENINGS.md đề nghị | 5 | Hai nhận xét cùng một lượt review | Một người chê hàm thu tiền dài, người kia chỉ ba công thức trước đợt giảm theo số túi |
+Phần chữ có 12985 ký tự sau khi bỏ SVG. Đã render hai hình bằng `rsvg-convert -b white` và xem PNG. Đã chạy lại bằng Node các con số dấu phẩy động trong bài: 18,9 × 0,75 = 14.174999999999999, `toFixed(2)` = "14.17", × 100 = 1417.5, `Math.round` → 14,18, `Math.floor` → 1417. Gói 18,90 không giảm, floor so với round theo số túi: 1 túi 1889/1890, 2 túi 3779/3780, 3 túi 5670/5670, 4 túi 7559/7560, 5 túi 9450/9450. Số dòng 28 → 16 và 33 → 53 đã đếm lại trên `labs/architecture/s0-crud` và `s1-clean` (chỉ đọc).
 
-Node 22.23.4, DB_FILE=:memory:, node --test test/*.ts tại s0 và s1. Kết quả lần lượt là # pass 5 và # pass 13. wc -l file 33 → 53, sed từ khai báo tới dấu đóng 28 → 16. Đã chạy merge.ts trong thư mục tạm rồi node --test "$dir/s1-clean/test/behavior.test.ts" (exit 1), chép trả pricing.ts và chạy lại (exit 0).
+Thay đổi chính so với bản cũ: bỏ hộp đoán trước, lab `merge.ts`/`read.ts`, lệnh và output test. Ca "gom cả cách làm tròn" chuyển thành mô hình ở mục 4. Giữ bảng bốn smell, bảng xếp hạng, bảng 3→1 nơi / 28→16 / 33→53 dòng, hai hình, nguồn Fowler và Ousterhout. Bỏ đoạn `recordFailure`/`recordPayment` (lấn sang Bài 6–7).
 
-~~~text
-    not ok 3 - hai màn hình, N+1, thu nhiều kỳ theo thứ tự và chạy lại
-      expected: '14.17'
-      actual: '14.18'
-    not ok 5 - thử lại thành công sau khi thay thẻ
-    not ok 7 - ghi kỳ thất bại sau khi thu tiền, chạy lại thu trùng
-not ok 1 - s1 giữ hành vi HTTP, SQLite, mail và thanh toán của s0
-# pass 4
-# fail 4
+Sau lượt đọc thử: sửa câu "mọi kỳ không giảm giá bị thu thêm 1 cent" thành số liệu 1–5 túi ở trên, và dùng nó làm bằng chứng lỗi dấu phẩy động khó đoán. Mục 5 về `multiply` sửa cho khớp code (số 100 nằm ở `scale`). Đổi `chargeWithFlooredCents` thành `toFlooredCents`; ghi rõ `amount` là số tiền sau giảm chưa làm tròn; viết "so với một tên chung như `calculate`". Lưu ý: tên mới khác tên trong `labs/architecture/s1-clean/src/pricing.ts`; bài không còn trỏ sang lab. Thêm một câu nối với Bài 3 (ở đó tính trên số nguyên cent rồi làm tròn một lần nên ra 1.418). Câu ý chính tách thành ba câu. "Thứ tự" → "thứ tự ưu tiên"; "câu ghi database lỗi" → "lệnh ghi database bị lỗi". Mysterious Name đổi ví dụ sang `total` (chuỗi ở màn khách, số ở màn admin) có trong code của bài. Mục 5 "hai luật tình cờ giống nhau" dùng màn khách và phần thu tiền. Luật giảm theo số túi được ghi là giả định. Để bù độ dài: bỏ hàng thứ ba của bảng xếp hạng và vài câu nối.
 
-# pass 8
-# fail 0
+## Kết quả bốn gate
 
-18.9 1889 1889
-14.174999999999999 1417 1417
+Theo thứ tự gate-arch, check-visuals, check-emoji và git diff --check.
+
 ~~~
-
-Hai dòng cuối từ node arch-05-smell/read.ts. Số lần mở định nghĩa khác 0 và 3, cùng file. Hai hình tĩnh mục 2.2 và 2.3 đã render rsvg-convert -b white và xem PNG, sửa cạnh đè nhãn.
-
-~~~text
-arch-05-clean-code-smell.md: 16396 ký tự, 2 svg, 4 nhãn -> PASS
+arch-05-clean-code-smell.md: 12985 ký tự, 2 svg -> PASS
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 0, icon dùng 0
 OK: 1 file sạch emoji
+git diff --check — exit 0, không có output
 ~~~
 
-git diff --check exit 0. mr-pattern-scan origin/main không xét các file lab, rà tay. Nguồn và trích nguyên văn trong tmp/sources/arch-05.md. Fowler phân biệt dấu hiệu và vấn đề (https://martinfowler.com/bliki/CodeSmell.html), thiên về hàm ngắn theo ý định (https://martinfowler.com/bliki/FunctionLength.html). Ousterhout nhấn mạnh công hiểu phối hợp ở §9.8 (https://web.stanford.edu/~ouster/cgi-bin/aposd2ndEdExtract.pdf#page=14). Không suy từ sách Clean Code. Chưa biết tần suất đổi thực hay quy tắc làm tròn đúng của cửa hàng. Xếp hạng dựa trên kịch bản giả định.
+## Thuật ngữ
+
+Tính từ dòng tiêu đề, kể cả các dòng SVG.
+
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| gói đăng ký, kỳ, mức giảm | 7 | 7–9 |
+| màn khách, màn admin, phần thu tiền, cổng thanh toán, cent | 11 | 11 |
+| dấu phẩy động | 33 | 33 |
+| clean code | 1 (tiêu đề) | 42 |
+| code smell | 1 (tiêu đề) | 44–50 |
+| trùng code, trùng kiến thức | 54 (tiêu đề mục) | 58–64 |
+| `PERCENT_SCALE`, `CENTS_PER_UNIT` | 61 | 61 |
+| Shotgun Surgery, Long Function, Primitive Obsession, Mysterious Name | 80–83 | 80–83 (cột "Dấu hiệu") |
+| `discountedAmount`, `pricing.ts` | 113 | 113 |
+| `toFlooredCents`, `amount`, `cents` | 115 | 115 |
+| bản dọn | 152 | 152 |
+| coupling (Ôn lại Bài 3) | 225 | 225 |
