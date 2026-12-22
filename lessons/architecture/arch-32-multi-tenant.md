@@ -1,33 +1,65 @@
 # Bài 32 — Kiến trúc multi-tenant
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Một chuỗi quán cà phê muốn mua quyền dùng phần mềm giao định kỳ, gửi kèm bảng câu hỏi bảo mật. Đến ô “dữ liệu của chúng tôi nằm chung bảng với ai?”, người phụ trách bán hàng chuyển cả bảng cho bạn. Chuỗi muốn giữ cách đánh số gói từ 1 như trong sổ của họ, trong khi khách hàng đầu tiên của bạn đã dùng đến số 7. Họ còn hỏi nếu rút khỏi dịch vụ thì mất bao lâu để lấy bản sao cuối cùng và xoá phần còn lại. Bạn cần mở những gì ngoài sơ đồ database để trả lời được cả hai câu?
+### 1.1 Một app, nhiều chuỗi quán cùng dùng
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho tiệm cà phê bán **gói đăng ký**: khách mua một gói, tiệm giao cà phê theo từng **kỳ**, mỗi kỳ một số túi. Giờ app được bán lại cho nhiều chuỗi quán. Chuỗi A và chuỗi B cùng dùng một bản app do mình chạy, và hợp đồng ghi ba luật:
 
-Hai chuỗi A và B đều có gói số 7. Nhân viên A đã đăng nhập, muốn xem số túi trong gói của mình. Dấu hiệu nào thuyết phục nhất khi xem code xử lý yêu cầu này?
+1. Mỗi chuỗi chỉ được xem và sửa gói của chính mình.
+2. Mỗi chuỗi tự đánh số gói từ 1. Vì vậy chuỗi A và chuỗi B có thể cùng có một gói số 7.
+3. Trụ sở mỗi chuỗi đặt giờ chốt đơn cho mọi quán của chuỗi đó. A đổi giờ chốt từ 9 giờ sang 10 giờ thì hai mươi quán của A đổi theo, còn B giữ nguyên.
 
-- A. Màn hình chỉ hiện số gói của A trong danh sách chọn.
-- B. Bảng gói đã có khoá chính gồm mã chuỗi và số gói.
-- C. Nơi xử lý nhận một kho gói đã giới hạn theo chuỗi của phiên đăng nhập, chỉ cần gọi `find(7)`.
+### 1.2 Nhân viên A thấy gói của B
 
-## 2. Cơ chế
+Cả hai chuỗi đang lưu gói trong cùng một bảng `plans`, và sáu kỳ của mỗi gói trong **bảng kỳ** `cycles`. Gói 7 của A giao 2 túi mỗi kỳ, gói 7 của B giao 5 túi.
 
-### 2.1 Tách thứ gì, cho ai?
+1. Nhân viên A đăng nhập, mở gói số 7.
+2. Code tìm gói bằng câu `SELECT * FROM plans WHERE id = 7`. Câu này không nhắc tới chuỗi nào, nên trả về cả hai dòng.
+3. Màn hình lấy dòng đầu tiên. Hôm nay dòng của B đứng đầu, nên nhân viên A thấy 5 túi.
+4. Nhân viên A sửa thành 3 túi và bấm lưu. Câu `UPDATE plans SET bags = 3 WHERE id = 7` cũng không nhắc tới chuỗi, nên đổi cả gói của B.
 
-Chọn C. Muốn kiểm tra tiếp, mở chỗ tạo kho và câu truy vấn bên trong nó. Danh sách chọn chỉ cho biết màn hình vừa hiển thị gì. Khoá chính ở B cho phép hai dòng cùng số 7 tồn tại hợp lệ, nhưng khi chỉ tìm theo số 7 thì cả hai đều thoả.
+Luật 1 bị phá hai lần: đọc nhầm, rồi ghi nhầm. Hôm qua dòng của A đứng đầu nên màn hình hiện đúng 2 túi, và không ai thấy lỗi. Gốc lỗi nằm ở luật 2: số gói một mình không còn chỉ ra được một gói, nên **khoá chính** của bảng (cột dùng để nhận ra một dòng) phải là cặp (chuỗi, số gói), không phải `id`.
 
-Một tenant là một khách hàng dùng chung phần mềm với những khách hàng khác, có dữ liệu và cấu hình cần giữ riêng. Trong hợp đồng này mỗi chuỗi là một tenant. Hai mươi quán của A cùng dùng một giờ chốt đơn do trụ sở A đặt. Đổi giờ chốt từ 9 sang 10 phải có hiệu lực ở cả hai mươi quán và không đổi giờ chốt của B. Nếu lấy mỗi tài khoản nhân viên làm một tenant thì ngay cả hai người làm hai ca ở cùng quán cũng không thấy cùng một lịch.
+### 1.3 Tenant là gì
 
-**Hãy chọn phần dùng chung và phần dành riêng theo từng tài nguyên, rồi chỉ ra cơ chế giữ đúng phạm vi tenant ở mọi đường đọc và ghi tài nguyên đó.**
+**Tenant là một khách hàng dùng chung phần mềm với các khách hàng khác, nhưng có dữ liệu và cấu hình phải giữ riêng.** Một app phục vụ nhiều tenant như vậy gọi là app **multi-tenant**. Ở đây mỗi chuỗi là một tenant.
 
-Silo là cách dành riêng một tập tài nguyên cho từng tenant. Pool là cách cho nhiều tenant dùng chung tài nguyên và phân biệt phần của từng bên ngay trong đó. Bridge là cách kết hợp hai cách trên trong một hệ thống.
+Hình dung một toà văn phòng cho thuê. Các công ty dùng chung thang máy và bảo vệ, nhưng mỗi công ty có phòng riêng và chìa khoá riêng. Bảo vệ không mở cửa phòng theo lời người đứng trước cửa, mà theo thẻ ra vào đã đăng ký.
 
-Thử điền bảng câu hỏi cho phương án sau. Cùng một nhóm tiến trình nhận yêu cầu HTTP của cả hai chuỗi. Bảng gói cũng chung, còn việc in nhãn giao hàng được đưa vào hai hàng đợi riêng. Nhìn chỗ hai đường nhập lại và tách ra trong hình để xác định lời hứa nào có thể kiểm tra bằng cách đếm tài nguyên.
+Trong app, "thẻ ra vào" là **phiên đăng nhập**: thông tin máy chủ tự ghi lại sau khi kiểm mật khẩu, trong đó có người này làm việc cho chuỗi nào. Mỗi yêu cầu đi qua hai bước:
 
-<svg viewBox="0 0 480 240" role="img" aria-labelledby="arch32-map-t arch32-map-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
-<title id="arch32-map-t">Hai chuỗi dùng chung API và dữ liệu, tách hàng đợi</title><desc id="arch32-map-d">Hai nhánh A và B nhập vào API rồi tách riêng khi xếp việc. Bảng gói chứa cả hai dòng số 7.</desc>
+1. Máy chủ đọc phiên và lấy **mã chuỗi**, tức mã tenant, ví dụ A. Số gói 7 do người dùng gửi lên, nhưng mã chuỗi chỉ lấy từ phiên, không bao giờ từ thứ người dùng gửi. Không có mã chuỗi thì dừng yêu cầu, chứ không coi là "xem hết".
+2. Mọi câu đọc và ghi đều kèm mã chuỗi đó, lưu ở cột `tenant`, ví dụ `WHERE tenant = 'A' AND id = 7`.
+
+### 1.4 Tenant khác người dùng thế nào
+
+| | Người dùng | Tenant |
+|---|---|---|
+| Là gì | Một tài khoản đăng nhập | Một khách hàng của mình, gồm nhiều người dùng |
+| Chung cái gì | Không chung gì với người khác | Mọi người dùng trong tenant thấy cùng gói, cùng giờ chốt |
+| Luật bảo vệ | Ai được bấm nút nào (vai trò) | Dữ liệu của tenant này không lọt sang tenant khác |
+
+### 1.5 Câu hỏi của bài này
+
+Thứ gì nên dùng chung giữa các chuỗi, thứ gì nên tách riêng cho từng chuỗi? Khi đã dùng chung, làm sao chắc mọi đường đọc và ghi đều giữ đúng chuỗi? Và cái giá của mỗi cách là bao nhiêu?
+
+## 2. Ý chính
+
+**Chọn dùng chung hay tách riêng cho từng loại tài nguyên một, rồi bảo đảm mọi đường đọc và ghi tài nguyên đó đều lấy mã chuỗi từ phiên đăng nhập.** Khi tách riêng, chỗ dễ sai là bước chọn database của đúng tenant. Khi dùng chung, chỗ dễ sai là từng câu truy vấn: câu nào quên mã chuỗi cũng có thể lộ dữ liệu. Tài nguyên ở đây là thứ app cần để chạy: máy chạy code, database, danh sách việc chờ in.
+
+### 2.1 Silo, pool và bridge
+
+Có ba cách xếp tài nguyên cho tenant:
+
+- **Silo**: mỗi tenant có tài nguyên riêng, ví dụ mỗi chuỗi một database. Câu truy vấn chạy trên database của A không thể trả dòng của B, với điều kiện app đã mở đúng database.
+- **Pool**: các tenant dùng chung tài nguyên, mỗi dòng ghi thêm mã chuỗi để phân biệt. Rẻ hơn và chỉ phải nâng cấp một chỗ, nhưng câu nào quên mã tenant là lộ dữ liệu như mục 1.2.
+- **Bridge**: trộn hai cách trên, chọn riêng cho từng tài nguyên.
+
+Hình dưới là một bridge. Phần nhận yêu cầu (code nhận yêu cầu từ màn hình) và bảng gói dùng chung, nên hai gói số 7 nằm cạnh nhau. Việc in nhãn giao hàng thì vào hai **hàng đợi** riêng, tức danh sách việc chờ một chương trình chạy nền lấy ra làm.
+
+<svg viewBox="0 0 480 250" role="img" aria-labelledby="arch32-map-t arch32-map-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
+<title id="arch32-map-t">Hai chuỗi dùng chung phần nhận yêu cầu và bảng gói, tách hàng đợi in</title><desc id="arch32-map-d">Hai nhánh A và B nhập vào phần nhận yêu cầu chung rồi tách thành hai hàng đợi in. Bảng gói chứa cả hai dòng số 7.</desc>
 <g font-family="sans-serif" font-size="15" fill="currentColor" text-anchor="middle">
 <rect x="30" y="6" width="120" height="36" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
 <text x="90" y="29">Chuỗi A</text>
@@ -35,55 +67,53 @@ Thử điền bảng câu hỏi cho phương án sau. Cùng một nhóm tiến t
 <rect x="330" y="6" width="120" height="36" rx="7" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/>
 <text x="390" y="29">Chuỗi B</text>
 <path d="M390 42 V58 H240 V74" stroke="currentColor" fill="none" stroke-width="1.5"/>
-<rect x="120" y="74" width="240" height="36" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/>
-<text x="240" y="97">API chung</text>
-<path d="M240 110 V130 H80 V163 M240 130 H325 V150 M80 130 H190 V163" stroke="currentColor" fill="none" stroke-width="1.5"/>
-<rect x="30" y="163" width="100" height="46" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
-<text x="80" y="191">Hàng A</text>
+<rect x="100" y="74" width="280" height="36" rx="7" fill="#3b82f6" fill-opacity="0.15" stroke="currentColor"/>
+<text x="240" y="97">Phần nhận yêu cầu (chung)</text>
+<path d="M240 110 V130 H80 V163 M240 130 H357 V150 M80 130 H190 V163" stroke="currentColor" fill="none" stroke-width="1.5"/>
+<rect x="25" y="163" width="110" height="46" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
+<text x="80" y="185">Hàng đợi</text>
+<text x="80" y="202">in A</text>
+<rect x="140" y="163" width="100" height="46" rx="7" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/>
+<text x="190" y="185">Hàng đợi</text>
+<text x="190" y="202">in B</text>
 <rect x="265" y="155" width="185" height="30" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
 <text x="357" y="175">A · 7 · 2 túi</text>
-<rect x="140" y="163" width="100" height="46" rx="7" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/>
-<text x="190" y="191">Hàng B</text>
 <rect x="265" y="189" width="185" height="30" rx="7" fill="#f59e0b" fill-opacity="0.15" stroke="currentColor"/>
 <text x="357" y="209">B · 7 · 5 túi</text>
 <path d="M255 150 H460 V224 H255 Z" stroke="currentColor" fill="none" stroke-width="1.5"/>
+<text x="357" y="238" font-size="13">Bảng gói (chung)</text>
 </g>
 </svg>
 
-Ta có thể trả lời rằng các gói nằm cùng bảng với gói của chuỗi khác thuộc cùng nhóm phục vụ. Khi A muốn biết cụ thể có ai đọc được dữ liệu của họ, cần mô tả quyền của ứng dụng và của người vận hành. Chỉ đưa tên các bên cùng bảng vừa để lộ danh sách khách hàng vừa chưa trả lời được câu hỏi về quyền.
+Chọn theo từng tài nguyên vì mỗi tài nguyên có câu hỏi riêng. Nếu chuỗi A đòi khôi phục gói của mình từ bản sao lưu lúc 9 giờ sáng mà không kéo B lùi theo, bảng gói riêng cho A làm việc đó dễ hơn nhiều. Ví dụ trong hình chưa có yêu cầu khôi phục riêng, nên bảng gói vẫn chung.
 
-Giả sử A yêu cầu lưu bản sao riêng để tự khôi phục. Có thể đổi riêng nơi lưu gói và lịch giao của A, vẫn giữ nhóm tiến trình chung. Lúc ấy phải kiểm tra chỗ chọn kết nối. Nếu mỗi chuỗi có một file database riêng, một câu SQL chạy trên file của A sẽ không đọc nhầm dòng của B, với điều kiện chương trình đã mở đúng file. Chuyển sang silo dời một phần trách nhiệm sang nơi chọn tài nguyên.
+> **Nguồn.** AWS mô tả silo, pool và bridge trong [SaaS Tenant Isolation Strategies, trang 4–12](https://docs.aws.amazon.com/pdfs/whitepapers/latest/saas-tenant-isolation-strategies/saas-tenant-isolation-strategies.pdf). Cách tách hàng đợi in trong hình là lựa chọn của ví dụ.
 
-> **Nguồn.** AWS mô tả silo, pool và bridge trong [SaaS Tenant Isolation Strategies, trang 4–12](https://docs.aws.amazon.com/pdfs/whitepapers/latest/saas-tenant-isolation-strategies/saas-tenant-isolation-strategies.pdf). Ngay cả khi cấp riêng cả cụm cho từng khách, nhà cung cấp vẫn có thể dùng chung quy trình tiếp nhận khách, triển khai và vận hành. Cách tách riêng hàng in trong hình là lựa chọn của ví dụ.
+### 2.2 Trong pool, đặt mã chuỗi vào một chỗ
 
-### 2.2 Từ phiên đăng nhập tới dòng số 7
-
-Lần ngược từ `find(7)`. Số 7 do người dùng chọn. Mã A phải đến từ phiên mà máy chủ đã xác thực và đã kiểm tra người này được làm việc cho A. Một kế toán làm cho cả hai chuỗi có thể chọn chuỗi trên giao diện. Khi đổi chuỗi, máy chủ cần kiểm tra lại tư cách thành viên trước khi lập ngữ cảnh mới. Nếu không xác định được chuỗi thì dừng yêu cầu. Đừng để “thiếu mã” có nghĩa là “xem hết”.
-
-Mỗi yêu cầu nhận một kho riêng. Trong `kho.ts`, giá trị `tenant` được giữ trong phạm vi của lần gọi hàm tạo kho. Hai phương thức dùng lại cùng điều kiện `scope`. Khi A và B gọi xen kẽ, việc tạo kho B không thể thay giá trị mà kho A đã giữ như khi dùng một biến toàn cục.
+Sửa lỗi ở mục 1.2 bằng cách nhớ thêm `tenant = ?` vào từng câu thì sớm muộn có người quên. Cách chắc hơn là mỗi yêu cầu nhận một **kho gói** (repository), tức một đối tượng gom mọi câu đọc và ghi bảng gói, đã gắn sẵn mã chuỗi lấy từ phiên. Code màn hình chỉ gọi `find(7)`. Việc không dùng thẳng kết nối database là quy ước của nhóm; code dưới đây không tự chặn được ai làm khác.
 
 ```ts
-  const tenant = session.tenant;
+function plansFor(session: Session, db: Db) {
+  const tenant = session.tenant;            // lấy từ phiên, không từ request
   if (!tenant) throw new Error("Thiếu tenant");
   const scope = "WHERE tenant = ? AND id = ?";
   return {
-    find(id: number) {
-      return db.prepare(`SELECT * FROM plans ${scope}`).all(tenant, id);
-    },
-    resize(id: number, bags: number) {
-      return db.prepare(`UPDATE plans SET bags = ? ${scope}`).run(bags, tenant, id).changes;
-    },
+    find: (id: number) => db.get(`SELECT * FROM plans ${scope}`, tenant, id),
+    resize: (id: number, bags: number) =>
+      db.run(`UPDATE plans SET bags = ? ${scope}`, bags, tenant, id),
   };
+}
 ```
 
-Chuyển giữa hai thẻ và nhìn số đường đi tới kết quả. Nếu đổi từ lấy tất cả dòng sang lấy dòng đầu tiên, màn hình có thể hiện đúng 2 túi cho A dù câu truy vấn vẫn sai. Lặp lại với B mới thấy vì sao không thể lấy số dòng hiển thị làm bằng chứng.
+Bấm hai tab để so cùng câu tìm gói số 7, trước và sau khi thêm mã chuỗi.
 
-<ab-toggle data-labels="Chỉ mã gói|Cả chuỗi và gói">
+<ab-toggle data-labels="Chỉ số gói|Cả chuỗi và số gói">
 <svg viewBox="0 0 480 162" role="img" aria-labelledby="arch32-q0-t arch32-q0-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
-<title id="arch32-q0-t">Phạm vi tìm gói</title><desc id="arch32-q0-d">Hai gói trùng mã 7. Cả hai dòng khớp.</desc>
+<title id="arch32-q0-t">Tìm theo số gói</title><desc id="arch32-q0-d">Hai gói cùng số 7. Cả hai dòng khớp điều kiện.</desc>
 <g font-family="sans-serif" font-size="15" fill="currentColor" text-anchor="middle">
 <text x="110" y="22">id = 7</text>
-<text x="385" y="22">Kết quả của A</text>
+<text x="385" y="22">Trả cho nhân viên A</text>
 <rect x="10" y="40" width="200" height="42" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
 <text x="110" y="66">A    ·    7    ·    2 túi</text>
 <path d="M210 61 h90 l-7 -5 m7 5 l-7 5" stroke="currentColor" fill="none" stroke-width="1.5"/>
@@ -97,10 +127,10 @@ Chuyển giữa hai thẻ và nhìn số đường đi tới kết quả. Nếu 
 </g>
 </svg>
 <svg viewBox="0 0 480 162" role="img" aria-labelledby="arch32-q1-t arch32-q1-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
-<title id="arch32-q1-t">Phạm vi tìm gói</title><desc id="arch32-q1-d">Hai gói trùng mã 7. Chỉ dòng A khớp.</desc>
+<title id="arch32-q1-t">Tìm theo chuỗi và số gói</title><desc id="arch32-q1-d">Hai gói cùng số 7. Chỉ dòng của A khớp điều kiện.</desc>
 <g font-family="sans-serif" font-size="15" fill="currentColor" text-anchor="middle">
 <text x="110" y="22">tenant = A và id = 7</text>
-<text x="385" y="22">Kết quả của A</text>
+<text x="385" y="22">Trả cho nhân viên A</text>
 <rect x="10" y="40" width="200" height="42" rx="7" fill="#10b981" fill-opacity="0.15" stroke="currentColor"/>
 <text x="110" y="66">A    ·    7    ·    2 túi</text>
 <path d="M210 61 h90 l-7 -5 m7 5 l-7 5" stroke="currentColor" fill="none" stroke-width="1.5"/>
@@ -110,213 +140,109 @@ Chuyển giữa hai thẻ và nhìn số đường đi tới kết quả. Nếu 
 <text x="110" y="126">B    ·    7    ·    5 túi</text>
 </g>
 </svg>
-<ab-note>Cùng số 7 nên cả hai dòng đi qua phép lọc. Thứ tự chỉ quyết định dòng nào đứng đầu.</ab-note>
-<ab-note>Thêm mã chuỗi lấy từ phiên loại dòng của B trước khi trả kết quả cho nơi gọi.</ab-note>
+<ab-note>Cùng số 7 nên cả hai dòng lọt qua. Thứ tự dòng chỉ quyết định màn hình hiện dòng nào trước.</ab-note>
+<ab-note>Mã chuỗi lấy từ phiên loại dòng của B trước khi kết quả về tới màn hình.</ab-note>
 </ab-toggle>
 
-Đưa kho vào hàm xử lý thay cho kết nối thô thì người viết màn mới không phải nhớ thêm điều kiện vào từng lần gọi. Người sửa chính kho vẫn viết được câu SQL mới bỏ qua `scope`. Vì thế lab còn kiểm tra danh sách thao tác và kết quả của từng thao tác. Với truy vấn nối gói với kỳ, hãy kiểm tra cả cặp mã chuỗi và mã gói ở điều kiện nối. Lọc đúng gói phía trái rồi nối chỉ bằng số 7 vẫn ghép được sáu kỳ của B vào gói A.
+Còn hai chỗ hay sót. Thứ nhất, câu ghép bảng gói với bảng kỳ (JOIN) phải so cả mã chuỗi lẫn số gói; ghép chỉ theo số 7 sẽ kéo sáu kỳ của gói 7 bên B vào gói của A. Thứ hai, người sửa chính kho gói vẫn viết được câu mới quên `scope`, nên test phải chạy mỗi thao tác với cả hai chuỗi cùng có gói số 7, rồi đọc lại toàn bảng xem dòng của chuỗi kia có đổi không.
 
-Ở PostgreSQL có thể thêm một lớp ngay tại bảng. Row-level security (RLS) cho phép đặt chính sách giới hạn những dòng một vai trò được nhìn thấy hoặc được ghi. Khi đã bật RLS mà chưa có chính sách cho phép thì mặc định chặn truy cập dòng thông thường. Nếu chính sách dựa trên tenant của phiên kết nối, cần đặt đúng ngữ cảnh cho giao dịch đang chạy và kiểm tra việc dùng lại kết nối giữa hai yêu cầu. Chính sách nhận nhầm B vẫn sẽ lọc rất chính xác ra dữ liệu của B.
+PostgreSQL có thêm một lớp ngay tại bảng gọi là **row-level security** (RLS): chính sách gắn vào bảng quy định một vai trò database (tài khoản app dùng để kết nối) được thấy và ghi những dòng nào. App đặt mã chuỗi vào kết nối, và chính sách lọc theo mã đó. Bẫy nằm ở **connection pool**: app giữ sẵn vài kết nối và cho các yêu cầu dùng lại. Nếu mã chuỗi gắn vào kết nối, yêu cầu của A có thể nhận kết nối còn mang mã B của yêu cầu trước. Cách sửa là đặt mã trong từng transaction (nhóm câu chạy trọn hoặc không chạy gì), ví dụ bằng `SET LOCAL`, để mã tự mất khi transaction kết thúc.
 
-> **Nguồn.** [PostgreSQL — Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) nêu chủ bảng thường bỏ qua RLS, trừ khi áp dụng `FORCE ROW LEVEL SECURITY` cho chủ bảng. Superuser và vai trò có `BYPASSRLS` luôn bỏ qua. Hãy thử bằng đúng vai trò chạy ứng dụng. Lab dùng SQLite, không có cơ chế RLS này.
+> **Nguồn.** [PostgreSQL — Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html): chủ bảng thường bỏ qua RLS, trừ khi bật `FORCE ROW LEVEL SECURITY`; superuser và vai trò có `BYPASSRLS` luôn bỏ qua. Vì vậy phải thử bằng đúng vai trò mà app dùng.
 
-#### ⏸ Dừng lại — đoán trước
+### 2.3 Dùng chung thì một tenant có thể làm chậm tenant khác
 
-A gửi 600 việc in trước khi B gửi một việc. Hai chuỗi có hai hàng riêng nhưng cùng dùng một tiến trình in, mỗi lần lấy một việc và luôn vét hết hàng A trước khi nhìn sang B. Mỗi việc mất đúng một giây. B bắt đầu được in sau bao lâu nếu chưa việc nào bắt đầu và không có việc mới?
+Dùng chung còn một rủi ro khác. Giả sử hai hàng đợi in A và B dùng chung một **tiến trình in**, tức một chương trình chạy nền lấy từng việc ra in nhãn. Tiến trình này luôn lấy hết việc của A rồi mới nhìn sang B. A gửi 600 việc ngay trước khi B gửi một việc, nên B phải chờ cả 600 việc của A.
 
-- A. Ngay lập tức vì hai hàng đã tách.
-- B. Sau một giây vì chỉ có một tiến trình.
-- C. Sau 600 giây vì thứ tự lấy việc vẫn cho A dùng hết lượt.
-
-### 2.3 Những việc phải làm được cho đúng một khách hàng
-
-Chọn C. Suốt 600 giây, tiến trình vẫn làm việc đúng tốc độ. Nhìn tổng số nhãn in mỗi phút sẽ không thấy B phải chờ mười phút. Đây là noisy neighbor, tình trạng một khách dùng tài nguyên chung khiến khách khác bị chậm. Ghi thời gian từ lúc vào hàng đến lúc bắt đầu in theo từng chuỗi sẽ thấy chỗ cần sửa. Nếu chỉ cần cho B một lượt sau mỗi lượt A khi cả hai có việc, hãy thử đổi cách lấy việc trước khi mua máy in thứ hai.
-
-Quay lại yêu cầu lấy bản sao. Sao lưu cả database chung bảo vệ trước sự cố mất cả cụm. Để đưa riêng A về 9 giờ sáng mà giữ các đơn B vừa tạo lúc 10 giờ, hãy phục hồi bản sao sang nơi tạm, trích đúng các dòng của A, kiểm quan hệ giữa chúng rồi thay phần A trong lúc đã chặn ghi của A. Phải quyết định xử lý các kỳ A đã giao sau 9 giờ ra sao trước khi mở lại. Phục hồi nguyên cụm tại chỗ sẽ kéo cả B lùi một giờ.
-
-Với file riêng, có thể phục hồi một file đã sao lưu nhất quán, kiểm tra rồi chuyển kết nối A sang bản phục hồi. Vẫn phải đối soát hàng đã giao. Với bridge, nếu gói nằm riêng mà việc in nằm chung, cần kiểm cả những việc đang chờ mang mã A. Một việc cũ chạy sau khi xoá có thể tạo lại nhãn chứa địa chỉ khách.
-
-Khi thay cấu trúc bảng, hay schema, chiều thuận lợi lại đổi. Thêm cột vào bảng chung chỉ chạy một lần nhưng mọi chuỗi cùng chịu tác động nếu thao tác giữ khoá lâu. Khi mỗi chuỗi có một file riêng, có thể thử trên một file trước, đổi lại phải biết file nào đã lên phiên bản mới và code hiện hành còn đọc được file cũ hay không. Bridge có cả hai lịch nâng cấp. Khi chuyển A giữa hai nơi lưu, kiểm phiên bản đích trước khi chép.
+Tình trạng một tenant dùng tài nguyên chung khiến tenant khác bị chậm gọi là **noisy neighbor** (hàng xóm ồn). Đồ thị tổng số nhãn in mỗi phút không cho thấy B đang chờ; phải ghi thời gian chờ theo **từng chuỗi**. Cách sửa rẻ nhất thường là đổi cách lấy việc (mục 4).
 
 ## 3. Con số và một phép tính thử
 
-Giả sử một tháng nhóm tiến trình chung tốn 120 đơn vị, trong đó 40 là chi phí duy trì tối thiểu chia đều cho A và B. Nhóm quy ước phân bổ 80 còn lại theo giây CPU đã ghi nhận. A dùng 900 giây, B dùng 100 giây. Hai hàng in riêng tốn thêm 6 và 4 đơn vị. Tính cho A được 40 / 2 + 80 × 900 / 1.000 + 6 = 98. B chịu 20 + 8 + 4 = 32. Cộng lại được 130, khớp hoá đơn giả định.
+Muốn báo giá cho A, phải biết phục vụ A tốn bao nhiêu khi dùng chung máy với B. Giả sử một tháng:
 
-Nếu chia đều cả 130 thì mỗi bên chịu 65. Báo giá 80 cho A có vẻ dư 15 theo cách chia đều, nhưng lại thiếu 18 theo cách vừa tính. Trước khi kết luận A đang lỗ, kiểm tra xem giây CPU có thật sự giải thích phần chi biến đổi hay hoá đơn chủ yếu do lưu bản sao. Hãy thử giảm một nửa việc in của A và hỏi khoản nào trên hoá đơn thực sự giảm.
+- Phần nhận yêu cầu chung tốn 120 đơn vị. Trong đó 40 là phí duy trì tối thiểu, có hay không có khách cũng phải trả, chia đều cho hai chuỗi.
+- 80 còn lại chia theo thời gian CPU đã dùng: A dùng 900 giây, B dùng 100 giây.
+- Hai hàng đợi in riêng tốn thêm 6 đơn vị cho A và 4 cho B.
 
-> **Suy luận.** Đây là quy ước phân bổ để so giá phục vụ từng khách. Khi A rời đi, 40 đơn vị duy trì có thể vẫn còn nguyên. Không thể lấy 98 làm số tiền chắc chắn tiết kiệm được.
+Phần của A là 40 / 2 + 80 × 900 / 1.000 + 6 = 20 + 72 + 6 = **98**. Phần của B là 20 + 8 + 4 = **32**. Cộng lại 130, khớp tổng hoá đơn.
 
-Giờ đếm một việc cụ thể trên lab. Mỗi chuỗi có một gói, sáu kỳ và một cấu hình. Bản pool phải xoá kỳ trước gói vì khoá ngoại, rồi xoá cấu hình. Bản silo đóng kết nối trước khi bỏ file. Chỉ đếm lệnh loại dữ liệu đang dùng, tách khỏi bước chuẩn bị và kiểm tra.
+Nếu chia đều 130 thì mỗi chuỗi chịu 65. Báo giá 80 cho A có vẻ lãi 15 theo cách chia đều, nhưng lỗ 18 theo cách chia theo CPU. Vì lãi hay lỗ phụ thuộc cách chia, trước khi báo giá phải kiểm chi phí thật có tăng theo thời gian CPU không.
 
-| Việc cho một chuỗi | Pool | Silo theo file |
-|---|---|---|
-| Loại dữ liệu đang dùng | 3 câu xoá trong 1 giao dịch | 1 lần bỏ file |
-| Số dòng phải biến mất | 6 + 1 + 1 = 8 | Cả 8 dòng theo file |
-| Số dòng B phải giữ nguyên | 8 | 8 |
+> **Chưa đo.** Các con số trên là giả định. Đây là quy ước phân bổ, không phải số tiền tiết kiệm được: nếu A rời đi, 40 đơn vị phí duy trì vẫn còn.
 
-Nếu có thêm bảng địa chỉ độc lập, số câu xoá riêng từng bảng tăng lên bốn, còn số file A vẫn là một. Nếu thiết kế xoá dây chuyền qua khoá ngoại thì số câu gọi từ ứng dụng có thể giảm. Vẫn phải kiểm đủ bốn bảng. Ba câu SQL và một lần bỏ file không cho biết cách nào nhanh hơn.
+## 4. Mô hình hoá từng bước
 
-## 4. Thực hành
+Quay lại tiến trình in ở mục 2.3. Để dễ đếm, cho mỗi việc in mất đúng 1 giây và chỉ có một tiến trình in. Lúc 0 giây, hàng đợi A có 600 việc, hàng đợi B có 1 việc, không có việc mới.
 
-Dùng Node.js từ 22.18, không cần cài package. Dữ liệu dưới đây do `db.ts` tạo lại mỗi lần chạy. Bắt đầu từ gốc repo.
+| Thứ tự in | Lấy hết A trước | Xen kẽ A, B |
+|---:|---|---|
+| 1 | A, việc 1 | A, việc 1 |
+| 2 | A, việc 2 | B, việc 1 (bắt đầu ở giây 1) |
+| 3 | A, việc 3 | A, việc 2 |
+| … | … | … |
+| 601 | B, việc 1 (bắt đầu ở giây 600) | A, việc 600 |
 
-```bash
-cd labs/architecture/arch-32-tenant
-npm run -s truoc
-```
+Cùng một tiến trình, cùng tổng 601 giây. Cách "xen kẽ" (round robin: mỗi hàng đợi đến lượt lấy một việc) đưa thời gian chờ của B từ 600 giây xuống 1 giây, còn A chỉ chậm thêm 1 giây ở việc cuối.
 
-```text
-A / 7 [{"tenant":"A","id":7,"bags":2},{"tenant":"B","id":7,"bags":5}]
-```
-
-Mở `truoc.ts`. Chỉ có một truy vấn lấy gói. Tham số đã được truyền qua dấu hỏi, nhưng điều kiện chưa đủ để chọn đúng dòng.
-
-```ts
-const rows = db.prepare("SELECT * FROM plans WHERE id = ? ORDER BY tenant").all(7);
-```
-
-Đọc `sau.ts` trước khi chạy. Lab dựng sẵn đối tượng phiên thay cho bước đăng nhập, không triển khai máy chủ xác thực. Trên cùng yêu cầu, tham số do bên gọi gửi ghi B, còn phiên ghi A. Theo dõi giá trị nào đi vào `scope` trong `kho.ts`.
-
-```ts
-const request = { id: 7, tenant: "B" };
-const plans = bind(db, { tenant: "A" }, request);
-console.log("A / 7", JSON.stringify(plans.find(request.id)));
-```
-
-```bash
-npm run -s sau
-npm run -s test
-npm run -s xoa
-```
-
-```text
-A / 7 [{"tenant":"A","id":7,"bags":2}]
-A find OK
-A resize OK
-B find OK
-B resize OK
-pool: 3 DELETE, 6+1+1 dòng, B còn 8
-silo: 1 unlink, B còn 8
-```
-
-Trong `test.ts`, mỗi cặp chuỗi và thao tác bắt đầu với dữ liệu mới. Test thử cả mã 8 chưa tồn tại. Khi sửa số túi, test đọc lại toàn bảng bằng một truy vấn không đi qua `scope`. Nếu chỉ gọi lại `find` của A, bạn không biết số túi của B có bị sửa theo không. Trong `xoa.ts`, tìm hai chỗ so dữ liệu còn lại với `expected`. B còn đủ tám dòng nhưng bị đổi giờ chốt cũng phải trượt.
-
-**Cố ý làm hỏng.** Tạo bản sao tạm, kiểm tra đường dẫn in ra kết thúc bằng `/copy`. Từ đây chỉ sửa file trong bản sao.
-
-```bash
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R "$LAB" "$WORK/copy" && cd "$WORK/copy"
-pwd
-```
-
-Trong `kho.ts` đổi vế phải của `const tenant` từ `session.tenant` thành `request.tenant ?? session.tenant`. Giữ nguyên SQL. Chạy `npm run -s sau`, rồi `npm run -s test`. Đây là dòng của chương trình và dòng báo lỗi đầu tiên của phần kiểm tra.
-
-```text
-A / 7 [{"tenant":"B","id":7,"bags":5}]
-```
-
-```text
-AssertionError [ERR_ASSERTION]: Missing expected exception.
-```
-
-**Tự tìm.** Vì sao test dừng trước cả khi so 2 túi với 5 túi? Nếu ngày mai có thêm thao tác đếm gói, làm sao biết người viết đã nhớ thử nó với cả hai chuỗi?
+**Đổi một chi tiết.** B gửi 600 việc, A gửi 600 việc, cùng lúc. Xen kẽ vẫn công bằng, nhưng giờ cả hai cùng chờ tới giây 1.200 mới xong. Nếu cả A và B đều được hứa in xong trong 600 giây thì 1.200 việc cần 1.200 giây, vượt sức một tiến trình dù sắp thứ tự thế nào. Lúc đó mới đáng thêm tiến trình in, ví dụ cho B một tiến trình riêng, tức chuyển tài nguyên này sang silo.
 
 <details>
-<summary>Đối chiếu và thử thêm thao tác thứ ba</summary>
+<summary>Vì sao đồ thị tổng số nhãn in mỗi phút không cho thấy lỗi ở cột "Lấy hết A trước"?</summary>
 
-Test đầu tiên đòi từ chối phiên có mã chuỗi rỗng. Khi tham số B được ưu tiên, kho vẫn được tạo nên thiếu ngoại lệ. Khôi phục bằng `cp "$LAB/kho.ts" .`. Trong đối tượng sau `return {` của kho, thêm phương thức này.
-
-```ts
-    count() { return db.prepare("SELECT count(*) AS n FROM plans").get()!.n; },
-```
-
-Chạy `npm run -s test`. Phép so tên phương thức với tên ca kiểm tra báo `Thiếu ca kiểm tra` và chỉ ra `'count'`. Thêm dòng sau ngay trước `find:` trong `cases` ở `test.ts` rồi chạy lại.
-
-```ts
-  count: (store) => { assert.equal(store.count(), 1); },
-```
-
-```text
-AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-
-2 !== 1
-```
-
-Kiểm tên chỉ bắt thiếu ca. Kỳ vọng mỗi chuỗi có đúng một gói mới bắt được câu đếm quên điều kiện. Nếu cả hai chuỗi đều có một gói, đếm nhầm riêng B cho A vẫn được 1. Muốn phân biệt cả trường hợp ấy hãy thêm một gói chỉ cho B và đổi kỳ vọng tương ứng.
+Ở cả hai cột, tiến trình in luôn bận và in 60 nhãn mỗi phút; chỉ thứ tự đổi. Lỗi chỉ hiện khi tách thời gian chờ theo từng chuỗi: B chờ 600 giây ở cột trái, 1 giây ở cột phải.
 
 </details>
-
-**Khôi phục.** Chép lại cả hai file vào bản sao. Kiểm tra kết quả trở về 2 túi của A và đủ bốn dòng OK rồi quay lại bản gốc.
-
-```bash
-cp "$LAB/kho.ts" "$LAB/test.ts" .
-npm run -s sau
-npm run -s test
-cd "$LAB"
-```
 
 ## 5. Khi nào không dùng
 
-Trước khi chọn, lấy một tài nguyên cụ thể như bảng gói, điền từng hàng dưới đây rồi làm lại cho hàng đợi. Hai cột có thể thắng ở hai tài nguyên khác nhau.
+**Một công ty nhiều chi nhánh không cần multi-tenant.** Dấu hiệu: các chi nhánh cùng một chủ, được phép xem sổ của nhau, dùng chung cấu hình. Cách đơn giản hơn là phân quyền theo vai trò cộng bộ lọc chi nhánh trên báo cáo. Lý do: biến mỗi chi nhánh thành tenant thì báo cáo toàn công ty phải gom lại dữ liệu đã tách vô cớ.
 
-| Câu hỏi | Nghiêng về dùng chung | Nghiêng về dành riêng |
-|---|---|---|
-| Khách yêu cầu tách tới đâu? | Cho phép chung bảng nếu kiểm soát truy cập | Hợp đồng đòi kho dữ liệu riêng |
-| Thử khôi phục một khách mất bao lâu? | Trích và đối soát kịp hạn | Chỉ phục hồi riêng mới kịp hạn |
-| Khi tải một bên tăng, bên khác chờ bao lâu? | Chia lượt đã đạt mức cam kết | Chia lượt vẫn trễ vì hết năng lực xử lý |
-| Ai theo dõi nâng cấp? | Chỉ quản được một phiên bản | Đã kiểm được phiên bản và lỗi từng nơi |
+**Đừng tách database chỉ vì một tenant làm chậm tenant khác.** Dấu hiệu: chỉ hàng đợi in chậm, bảng gói vẫn nhanh. Cách đơn giản hơn là xen kẽ như mục 4, đo lại thời gian chờ theo từng chuỗi. Lý do: tách database không thêm được giây nào cho tiến trình in, mà còn bắt mình nâng cấp schema (cấu trúc bảng) trên từng database một.
 
-Nếu ứng dụng nội bộ chỉ phục vụ một công ty, các chi nhánh cùng xem sổ và cùng cấu hình, dùng quyền theo vai trò và bộ lọc chi nhánh cho báo cáo là đủ. Tách mỗi chi nhánh thành tenant sẽ buộc báo cáo chung đi gom lại dữ liệu vốn được phép xem cùng nhau.
-
-Nếu chỉ hàng in gây chậm, đo lại sau khi chia lượt. Khi B đã được in đúng hạn, giữ bảng gói chung giúp tránh phải nâng cấp từng file. Tách file không tạo thêm một giây nào cho tiến trình in.
-
-Nếu hợp đồng cấm để chung bảng, bỏ phương án pool cho bảng đó ngay cả khi bộ test qua hết. Một kho riêng cho khách này và cùng một bản ứng dụng cho mọi người đáp ứng đúng phạm vi cam kết, tránh phải duy trì thêm một bản phát hành.
-
-Ngay cả khi đã chọn đúng, dữ liệu cũ vẫn có thể chỉ mang số 7. Phải tìm chứng từ gốc để gán lại chuỗi, cách ly các dòng chưa rõ chủ rồi mới đổi khoá và mở đọc. Kiểm cả bản xuất, bộ nhớ đệm và bản sao lưu. Xoá file đang dùng không xoá các bản sao ấy. Muốn hứa ngày xoá sạch, cần biết hạn lưu từng loại và cách ngăn bản phục hồi đưa dữ liệu đã xoá trở lại.
+**Đừng giữ pool khi hợp đồng cấm chung bảng.** Dấu hiệu: khách ghi rõ dữ liệu phải ở database riêng. Cách đơn giản hơn là silo cho đúng tài nguyên đó, còn code app vẫn là một bản cho mọi chuỗi. Lý do: test qua hết không thay được điều khoản hợp đồng.
 
 ## 6. Tự kiểm
 
-**1. Vì sao kho trả đúng gói mà màn chi tiết vẫn có thể hiện mười hai kỳ?**
+**1. Kho gói đã trả đúng gói 7 của A. Vì sao màn chi tiết vẫn có thể hiện mười hai kỳ?**
 
 <details>
 <summary>Đáp án</summary>
 
-Phép nối chỉ theo số 7 ghép sáu kỳ mỗi bên vào cùng gói. Kiểm tra cả mã chuỗi trong điều kiện nối và thử với hai lịch khác nhau.
+Câu ghép gói với kỳ chỉ so số gói 7, nên kéo cả sáu kỳ của A lẫn sáu kỳ của B. Điều kiện ghép phải so cả mã chuỗi và số gói, và test phải có hai chuỗi cùng gói số 7 với lịch khác nhau.
 
 </details>
 
-**2. Vì sao tách hàng chưa chắc giúp B in sớm hơn?**
+**2. Vì sao tách hàng đợi in A và B chưa chắc giúp B in sớm hơn?**
 
 <details>
 <summary>Đáp án</summary>
 
-Hai hàng vẫn đợi cùng một tiến trình. Nếu nó luôn vét A trước thì thời gian B chờ phụ thuộc vào lượng việc A còn gửi tới.
+Hai hàng đợi vẫn chờ cùng một tiến trình in. Nếu tiến trình lấy hết A trước thì B vẫn chờ tới khi A hết việc; phải đổi cách lấy việc sang xen kẽ.
 
 </details>
 
-**3. Vì sao phục hồi thử cả cụm thành công vẫn chưa trả lời được yêu cầu của A?**
+**3. Vì sao lấy mã chuỗi từ tham số yêu cầu gửi lên, rồi đưa vào điều kiện `tenant = ?`, vẫn để lộ dữ liệu?**
 
 <details>
 <summary>Đáp án</summary>
 
-Phải chứng minh lấy riêng được A ở thời điểm đã hẹn, còn các thay đổi mới hơn của B vẫn nguyên vẹn. Đo cả thời gian trích, đối soát và chuyển lại nơi đọc.
+Người dùng của A tự sửa tham số thành B là đọc được gói của B. Mã chuỗi phải lấy từ phiên do máy chủ ghi sau khi kiểm đăng nhập.
 
 </details>
 
-**Ôn lại — Bài 15. Hai nhân viên A cùng đọc gói 7 ở phiên bản 3. Sau khi người thứ nhất lưu lên 4, điều kiện mã chuỗi và mã gói có chặn lần lưu trên bản cũ không?**
+**Ôn lại — Bài 15. Hai nhân viên của A cùng đọc gói 7 ở phiên bản 3. Người thứ nhất lưu, gói lên phiên bản 4. Điều kiện mã chuỗi và số gói có chặn lần lưu thứ hai không?**
 
 <details>
 <summary>Đáp án</summary>
 
-Không. Cả hai vẫn tìm đúng dòng. Với optimistic lock, câu ghi còn so phiên bản đã đọc và tăng phiên bản khi thành công. Lần thứ hai không khớp dòng nào. Kho thu nhỏ của bài này chỉ kiểm phạm vi tenant.
+Không. Cả hai lần lưu đều tìm đúng dòng của A. Muốn chặn phải dùng khoá lạc quan (optimistic lock): câu ghi so thêm số phiên bản đã đọc, và lần thứ hai không khớp vì phiên bản đã lên 4.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[kc-30-saas-multitenant-chon-idp]] — Đọc mục 3.2 khi từng chuỗi muốn dùng hệ thống đăng nhập riêng.
-- [[dst-24-hotspot-noisy-neighbor]] — Đọc mục 8 khi cần chia lượt và giới hạn tài nguyên cho từng khách.
-- [[dst-19-migrations-online-schema]] — Đọc khi phải đổi khoá trên bảng lớn trong lúc vẫn nhận đơn.
+- [[kc-30-saas-multitenant-chon-idp]] — khi mỗi chuỗi muốn dùng hệ thống đăng nhập riêng, mã chuỗi trong phiên đến từ đâu.
+- [[dst-24-hotspot-noisy-neighbor]] — giới hạn tài nguyên cho từng khách khi tải lớn hơn mục 4.
+- [[dst-19-migrations-online-schema]] — đổi khoá chính sang cặp (mã chuỗi, số gói) trên bảng lớn mà vẫn nhận đơn.
 
-→ **Bài 33 — Các style còn lại** — Khi việc in nhãn làm chậm cả màn xem gói, ngoài chia lượt giữa các chuỗi còn có thể đổi cách tổ chức phần nhận yêu cầu và phần làm việc ra sao?
+→ **Bài 33 — Các style còn lại** — việc in nhãn chạy nền tách khỏi phần nhận yêu cầu là một style riêng; bài sau xem nó cùng vài style khác.

@@ -1,236 +1,201 @@
 # Bài 34 — Micro-frontend
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Hai team cùng sửa trang tài khoản của khách đặt cà phê. Team Giao hàng đổi một dòng chữ từ “Giao thứ ba” thành “Giao thứ tư”, nhưng phải chờ ba ngày vì nhánh của team Thanh toán chưa xong. Hai phần nằm ở hai thư mục, không có lấy một dòng xung đột khi gộp code. Vướng ở chỗ bản dùng để nghiệm thu đã ghép cả hai, muốn đưa ra cho khách thì phải duyệt lại cả trang. Làm sao để Giao hàng sửa ngày rồi tự đưa lên, kể cả khi Thanh toán đang dở việc?
+### 1.1 Một trang, hai nhóm cùng sửa
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho tiệm cà phê bán **gói đăng ký**: khách mua một gói, tiệm giao cà phê theo từng **kỳ** và thu tiền mỗi kỳ. Khách có một **trang tài khoản** gồm hai phần:
 
-Phép thử nào cho thấy hai team đã tách được lịch phát hành?
+- **Lịch giao**: ngày giao kỳ tới và giá đơn kỳ tới. Nhóm Giao hàng phụ trách.
+- **Biên lai**: số tiền đã thu từng kỳ, phí giao kỳ tới và nút tải biên lai. Nhóm Thanh toán phụ trách, vì nhóm này giữ bảng phí.
 
-- A. Chuyển mỗi thư mục sang một repo, chạy test ở cả hai nơi.
-- B. Đưa phiên bản mới của Giao hàng lên rồi quay về bản cũ, giữ nguyên bản đang phục vụ của Thanh toán và phần khung trang trong cả hai lượt.
-- C. Chia JavaScript thành hai file để trình duyệt có thể tải song song.
+Tiệm đặt hai yêu cầu cho trang này:
 
-## 2. Cơ chế
+1. Khi kho đổi ngày giao, chữ trên lịch phải đổi trong ngày, vì khách dựa vào đó để ở nhà nhận hàng.
+2. Lịch giao có lỗi thì khách vẫn phải xem và tải được biên lai.
 
-### 2.1 Đi theo việc khách muốn làm
+### 1.2 Đổi một dòng chữ mà chờ ba ngày
 
-Chọn B. Sau mỗi lượt, mở trang như khách và kiểm cả ngày giao lẫn biên lai. Hai repo vẫn có thể cùng phải chờ một lệnh đóng gói. Hai file tải song song vẫn có thể do chính lệnh ấy sinh ra. Thử quay về bản cũ còn cho biết một điều mà lần đưa lên thành công chưa chứng minh được. Khi ngày giao bị ghi nhầm, Giao hàng có thể tự sửa hậu quả đến đâu?
+Kho chuyển ngày giao từ thứ Ba sang thứ Tư. Nhóm Giao hàng sửa "Giao thứ ba" thành "Giao thứ tư".
 
-Micro-frontend là cách ghép các ứng dụng giao diện có thể phát hành độc lập thành một sản phẩm thống nhất. **Chỉ nên tách giao diện theo năng lực nghiệp vụ khi nhóm phụ trách có thể tự phát hành và thu hồi thay đổi của mình mà các phần còn lại vẫn làm được việc.**
+1. Hai phần nằm ở hai thư mục, gộp code không có dòng nào xung đột.
+2. Nhưng cả trang tài khoản được **build**, tức đóng code thành một bản chạy duy nhất để đưa lên. Bản đó đang chứa cả phần biên lai mới của nhóm Thanh toán, còn làm dở.
+3. Muốn **phát hành** (đưa bản mới tới khách), phải duyệt lại cả trang. Nhóm Giao hàng chờ ba ngày cho nhóm Thanh toán làm xong.
 
-Hãy giao cho một nhóm toàn bộ việc xem lịch nhận cà phê. Khi kho đổi giờ chốt đơn, nhóm ấy sửa lời nhắc, cách hiện ngày, phản hồi khi khách chọn quá giờ và bài kiểm thử tương ứng. Cũng nhóm đó trả lời khi khách thấy hai ngày khác nhau trên điện thoại và máy tính. Thanh toán giữ việc xem biên lai, kể cả khi nhân viên vừa hoàn một phần tiền. Cả hai có thể dùng cùng kiểu nút bấm.
+Yêu cầu 1 bị trượt dù hai nhóm không hề sửa chung một file. Thứ buộc hai nhóm vào nhau là bản phát hành chung, không phải code.
+
+### 1.3 Micro-frontend là gì
+
+**Micro-frontend là cách chia giao diện của một sản phẩm thành nhiều mảnh, mỗi mảnh do một nhóm giữ trọn và phát hành riêng, rồi ghép lại thành một trang cho khách.** Phần ghép gọi là **trang vỏ** (shell), gọi tắt là vỏ.
+
+Hình dung một khu ẩm thực. Mỗi quầy tự nấu và tự đổi thực đơn mà không cần hỏi quầy bên cạnh. Ban quản lý giữ mặt bằng, bàn ghế và biển chỉ đường. Khách thấy một khu ăn uống, không thấy ranh giới giữa các bếp.
+
+Áp vào trang tài khoản, khi khách mở trang:
+
+1. Vỏ nhận yêu cầu, kiểm tra khách đã đăng nhập.
+2. Vỏ hỏi server của nhóm Giao hàng lấy **mảnh lịch giao**, hỏi server của nhóm Thanh toán lấy **mảnh biên lai**.
+3. Vỏ đặt hai mảnh vào bố cục trang rồi gửi cho khách.
+
+Đổi chữ trên lịch giờ chỉ cần nhóm Giao hàng thay server của mình. Vỏ và server Thanh toán giữ nguyên.
+
+### 1.4 Mảnh khác component thế nào
+
+Dev hay gặp **component**: một khối giao diện dùng lại được, như ô chọn ngày. Cả hai đều là "một phần của trang", nhưng khác ở chỗ ai quyết định lúc nó đến tay khách.
+
+| Component | Mảnh của micro-frontend |
+|---|---|
+| Nằm trong bản phát hành của app chứa nó | Có bản phát hành riêng |
+| Đổi xong phải chờ app đó phát hành | Nhóm giữ mảnh tự phát hành |
+| Chia để dùng lại hoặc cho code gọn | Chia để một nhóm làm trọn một việc nghiệp vụ |
+
+Tách một component ra repo riêng chưa làm nó thành mảnh. Nếu vỏ vẫn lấy nó lúc build, nhóm Giao hàng vẫn chờ vỏ phát hành.
+
+### 1.5 Câu hỏi của bài này
+
+Nên cắt giao diện theo đường nào để mỗi nhóm thật sự tự phát hành được? Ghép mảnh ở đâu thì bản mới của nhóm Giao hàng đến tay khách mà không chờ ai? Khi một mảnh hỏng, trang còn giữ được yêu cầu 2 không?
+
+## 2. Ý chính
+
+**Chỉ nên tách giao diện thành mảnh khi nhóm giữ mảnh tự phát hành và tự quay lui được mà các phần còn lại vẫn chạy; điều đó do chỗ ghép quyết định, không do việc chia thư mục hay repo.** Quay lui nghĩa là đưa bản cũ trở lại khi bản mới có lỗi.
+
+### 2.1 Cắt theo việc của khách, không theo lớp giao diện
+
+Giao cho nhóm Giao hàng trọn việc "xem lịch nhận cà phê": chữ hiển thị, cách hiện ngày, thông báo khi khách chọn quá giờ chốt đơn (giờ cuối tiệm nhận thay đổi cho kỳ tới), và test của phần đó. Nhóm Thanh toán giữ trọn việc "xem biên lai". Nhóm Tài khoản giữ vỏ.
 
 <svg viewBox="0 0 480 191" role="img" aria-labelledby="arch34-page-t arch34-page-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
-<title id="arch34-page-t">Một trang, ba chủ sở hữu</title><desc id="arch34-page-d">Trang vỏ bao cả hai cột. Mỗi nhóm giữ từ tiêu đề đến dữ liệu trong cột của mình.</desc>
+<title id="arch34-page-t">Một trang, ba nhóm giữ</title><desc id="arch34-page-d">Vỏ bao cả hai cột. Mỗi nhóm giữ từ tiêu đề đến dữ liệu trong cột của mình.</desc>
 <g font-family="sans-serif" font-size="15" fill="currentColor" text-anchor="middle">
-<rect x="6" y="5" width="468" height="180" rx="5" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="240" y="29">Nhóm tài khoản · điều hướng và bố cục</text><rect x="20" y="44" width="215" height="126" rx="5" stroke="currentColor" fill="#f59e0b" fill-opacity="0.15"/><text x="127" y="71">Thanh toán</text><text x="127" y="108">Biên lai</text><text x="127" y="145">Số tiền đã thu</text><path d="M34 84h187" stroke="currentColor"/><rect x="245" y="44" width="215" height="126" rx="5" stroke="currentColor" fill="#10b981" fill-opacity="0.15"/><text x="352" y="71">Giao hàng</text><text x="352" y="108">Lịch nhận</text><text x="352" y="145">Ngày và phí giao</text><path d="M259 84h187" stroke="currentColor"/>
+<rect x="6" y="5" width="468" height="180" rx="5" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="240" y="29">Vỏ · nhóm Tài khoản · đăng nhập, bố cục</text><rect x="20" y="44" width="215" height="126" rx="5" stroke="currentColor" fill="#f59e0b" fill-opacity="0.15"/><text x="127" y="71">Thanh toán</text><text x="127" y="108">Biên lai</text><text x="127" y="145">Tiền đã thu, phí giao</text><path d="M34 84h187" stroke="currentColor"/><rect x="245" y="44" width="215" height="126" rx="5" stroke="currentColor" fill="#10b981" fill-opacity="0.15"/><text x="352" y="71">Giao hàng</text><text x="352" y="108">Lịch giao</text><text x="352" y="145">Ngày giao, giá đơn</text><path d="M259 84h187" stroke="currentColor"/>
 </g>
 </svg>
 
-Thử kẻ đường ngang qua hình. Nếu một nhóm giữ các tiêu đề, nhóm khác giữ các dòng dữ liệu, đổi từ ngày dự kiến sang ngày đã xác nhận có thể buộc cả hai cùng sửa. Chia nhỏ hơn nữa, giao riêng ô chọn ngày cho nhóm thứ ba, thì ai chịu trách nhiệm khi ô vẫn cho chọn một ngày đã khoá? Một widget, tức một thành phần giao diện như ô chọn ngày, đáng để dùng lại khi nhiều màn cần nó. Nhu cầu dùng lại tự nó chưa tạo ra một lịch phát hành riêng.
+Thử kẻ đường cắt ngang thay vì dọc: một nhóm giữ mọi tiêu đề, nhóm kia giữ mọi dòng dữ liệu. Khi lịch đổi từ "ngày dự kiến" sang "ngày đã xác nhận", cả tiêu đề lẫn dòng dữ liệu cùng đổi, nên hai nhóm lại phải hẹn nhau. Cắt dọc theo việc nghiệp vụ thì thay đổi đó nằm gọn trong một cột.
 
-Trang vỏ là phần nhận yêu cầu mở trang, đặt từng mảnh vào đúng chỗ và cung cấp phần dùng chung. Trong hình, nhóm Tài khoản giữ đường dẫn, điều hướng, kiểm tra phiên đăng nhập và bố cục khi chỉ có một mảnh trả lời. Nhóm ấy cũng trực khi cả trang trắng. Nếu chưa giao việc này cho ai, hai nhóm có thể cùng báo “test của tôi xanh” đúng vào lúc khách cần hỗ trợ nhất.
+Vỏ cũng phải có chủ. Nhóm Tài khoản giữ đường dẫn, kiểm tra đăng nhập, bố cục khi một mảnh không trả lời, và trực khi cả trang trắng. Không giao việc này cho ai thì lúc trang hỏng, hai nhóm đều báo "phần của tôi vẫn chạy".
 
-> **Nguồn.** Cam Jackson định nghĩa micro-frontend qua khả năng giao từng phần độc lập và đề nghị tổ chức nhóm theo lát cắt nghiệp vụ. Trong ví dụ của ông, một nhóm thường giữ cả trang. Ở đây ta cố ý đặt hai phần trên cùng một trang để thấy chỗ chúng có thể cản nhau. [Micro Frontends](https://martinfowler.com/articles/micro-frontends.html)
+> **Nguồn.** Cam Jackson, [Micro Frontends](https://martinfowler.com/articles/micro-frontends.html): định nghĩa micro-frontend qua khả năng phát hành từng phần độc lập, và đề nghị chia nhóm theo lát cắt nghiệp vụ. Trong ví dụ của bài viết, một nhóm thường giữ cả trang; bài này cố ý đặt hai mảnh trên cùng một trang để thấy chỗ chúng cản nhau.
 
-### 2.2 Lúc nào bản mới đến tay khách?
+### 2.2 Ghép ở đâu thì ai phải phát hành
 
-Lần theo dòng chữ “Giao thứ tư” từ lúc Giao hàng xuất bản đến lúc khách nhìn thấy nó. Nếu nhóm phát hành một gói thư viện và trang vỏ lấy gói ấy lúc build, nghĩa là lúc tạo bản chạy, file khách đang tải vẫn chứa chữ cũ. Phải cho vỏ lấy phiên bản mới, đóng gói lại và phát hành. Đổi lại, công cụ đóng gói có thể gộp hai bản thư viện tương thích và báo sớm nếu một bên gọi sai kiểu tham số. Jackson liệt kê cách này để chỉ ra chỗ lịch phát hành lại bị buộc vào nhau.
+Lần theo chữ "Giao thứ tư" từ lúc nhóm Giao hàng sửa tới lúc khách thấy. Có bốn chỗ ghép hay gặp:
 
-Đẩy thời điểm ghép đến lúc có yêu cầu mở trang, server của vỏ có thể gọi hai địa chỉ cố định để lấy HTML. Mỗi lần đổi chữ, Giao hàng chỉ cần thay server trả mảnh đó. Khách nhận một tài liệu đã có nội dung kể cả trước khi chạy JavaScript. Hai server có thể dùng thư viện khác nhau để tạo HTML mà trình duyệt chẳng phải tải thư viện nào trong số ấy. Nhưng nếu cả hai đều nhúng mã định dạng tiền cho trình duyệt, cả hai bản mã cùng đến máy khách. Và khi vỏ chờ đủ hai câu trả lời mới gửi trang, một server đứng im là đủ để khách phải chờ.
+- **Lúc build**: mảnh được đóng thành một package (như package npm), vỏ lấy package đó khi build. File khách tải vẫn chứa chữ cũ cho tới khi vỏ build lại và phát hành.
+- **Server ghép HTML**: mỗi lần có khách mở trang, server của vỏ gọi server từng mảnh lấy HTML rồi ghép. Nhóm Giao hàng thay server của mình là xong.
+- **iframe**: vỏ chừa một khung, trình duyệt tải trang của mảnh vào khung đó như một trang riêng. Quy tắc CSS (màu, cỡ chữ) của hai bên không lẫn nhau, nhưng khung không tự co giãn theo nội dung, và nút quay lại của trình duyệt phải được thử trên cả trang.
+- **JavaScript tải lúc chạy**: vỏ tải file JavaScript của mảnh từ một địa chỉ cố định rồi gọi nó vẽ vào một vùng dành sẵn. Có thể đóng mảnh thành một thẻ HTML riêng như `<delivery-calendar>` (cơ chế web component).
 
-Cũng có thể để trình duyệt ghép. Với iframe, vỏ chừa một khung để tải một tài liệu khác bằng URL. Quy tắc tô màu nút trong tài liệu con không tự tô nút bên ngoài. Đổi lại, khi danh sách kỳ giao dài ra, bên trong phải báo chiều cao cho bên ngoài nếu muốn tránh hai thanh cuộn. Phím quay lại và vị trí con trỏ khi đóng hộp thoại cũng cần được thử trên cả trang. Mỗi tài liệu có môi trường chạy riêng, nên dù bộ nhớ đệm giúp tránh tải lại cùng một file, hai bên vẫn có thể khởi tạo thư viện hai lần.
-
-Với JavaScript tải lúc chạy, vỏ lấy mã mới rồi gọi hàm dựng lịch vào một vùng đã dành sẵn. Thay vì khai báo một hàm chung trên trang, nhóm có thể đăng ký một thẻ riêng như `<delivery-calendar>` bằng cơ chế web component. Trình duyệt gọi mã của thẻ khi nó được gắn vào tài liệu. Nếu thẻ dùng Shadow DOM, tức cây phần tử riêng gắn dưới thẻ, phần lớn quy tắc CSS bên ngoài không chọn trực tiếp được các nút bên trong. Những giá trị kế thừa như phông chữ vẫn có thể đi vào. Mã của thẻ vẫn chạy trong trang và có thể làm bận luồng xử lý chung.
-
-Đặt năm cách cạnh nhau. Cột giữa giả sử địa chỉ tải ổn định và bản mới vẫn hiểu dữ liệu vỏ giao cho nó. Nếu muốn đổi địa chỉ phải phát hành lại vỏ, hãy tính luôn bước đó.
-
-| Ghép ở đâu? | Ai cần phát hành để khách thấy chữ mới? | Phần được cô lập và phần có thể trùng |
+| Chỗ ghép | Ai phải phát hành để khách thấy chữ mới | Cái giá |
 |---|---|---|
-| Lúc build | Giao hàng rồi đến vỏ | Cùng tài liệu, có cơ hội gộp thư viện khi đóng gói |
-| Server ghép HTML | Giao hàng | Server riêng, HTML chung, mã nhúng có thể lặp |
-| iframe | Giao hàng đổi trang con | Tài liệu riêng, có thể tải hai bản thư viện ở hai URL |
-| JavaScript lúc chạy | Giao hàng thay file mà vỏ tải | Chung trang và biến toàn cục, mỗi file có thể mang một bản |
-| Web component | Giao hàng nếu mã đăng ký thẻ được tải riêng | Có thể tách CSS, tên thẻ và thư viện vẫn cần phối hợp |
+| Lúc build | Giao hàng, rồi vỏ | Hai lịch phát hành lại buộc vào nhau |
+| Server ghép HTML | Giao hàng | Vỏ phải chờ mọi mảnh trả lời (mục 4) |
+| iframe | Giao hàng | Khung, cuộn trang, nút quay lại khó làm liền mạch |
+| JavaScript lúc chạy | Giao hàng | CSS và biến toàn cục của hai mảnh có thể đè nhau; khách có thể tải hai bản framework (ví dụ hai bản React) |
 
-#### ⏸ Dừng lại — đoán trước
+Bẫy hay gặp: nhóm Giao hàng chuyển sang web component, nhưng file JavaScript định nghĩa thẻ `<delivery-calendar>` bị đóng vào bản build của vỏ. Khách chạy bản cũ của thẻ cho tới khi vỏ phát hành lại. Muốn biết ai quyết định ngày phát hành, hãy tìm chỗ quyết định tải file phiên bản nào.
 
-Giao hàng chuyển sang thẻ riêng. Vỏ vẫn import gói đăng ký thẻ khi build. Nhóm vừa phát hành gói sửa ngày. Khách tải lại trang, xoá cả bộ nhớ đệm. Họ thấy gì?
+### 2.3 Một mảnh hỏng thì trang còn hứa được gì
 
-- A. Ngày mới vì tên thẻ không đổi.
-- B. Ngày mới nếu thẻ có Shadow DOM.
-- C. Ngày cũ vì mã đăng ký thẻ đang được phục vụ vẫn là bản cũ.
+Biên lai của kỳ trước vẫn có nghĩa khi thiếu lịch giao. Vì vậy nếu mảnh lịch giao không về kịp, vỏ hiện biên lai kèm dòng "Lịch giao tạm gián đoạn", giữ được yêu cầu 2.
 
-Chọn C. Mở danh sách tài nguyên mà trang yêu cầu và tìm chỗ chọn phiên bản. Nếu bản vỏ đã chứa mã cũ thì tải lại chỉ lấy đúng những byte ấy. Thẻ riêng cho biết cách gắn một mảnh vào trang. Muốn biết ai quyết định ngày phát hành, phải tìm nơi chọn bản mã sẽ chạy.
+Nhưng không phải chỗ nào cũng được phép thiếu. Nếu trang cho khách xác nhận cùng lúc ngày giao mới (mảnh lịch giao) và phí giao mới (mảnh biên lai), hiện ngày mới cạnh phí cũ có thể khiến khách đồng ý nhầm. Lúc thiếu phí ứng với ngày đang chọn, phải khoá nút xác nhận. Lời hứa với khách quyết định mảnh nào được phép thiếu.
 
-### 2.3 Một mảnh biến mất thì trang còn hứa được gì?
-
-Biên lai của lần thu trước vẫn có nghĩa khi thiếu lịch giao. Vì thế nếu lịch không về kịp, vỏ có thể hiện biên lai kèm lời báo chưa lấy được lịch. Ngược lại, nếu trang cho xác nhận cả ngày nhận mới lẫn phí giao mới, việc hiện ngày mới cạnh phí cũ có thể khiến khách đồng ý nhầm. Khi thiếu báo giá ứng với ngày đang chọn, phải khoá thao tác xác nhận và cho phép lấy lại báo giá. Chính lời hứa với khách quyết định chỗ được phép thiếu.
-
-Còn một kiểu hỏng mà server trả 200 không phát hiện được. Giao hàng thêm quy tắc CSS cho mọi nút bị vô hiệu, làm nút tải biên lai trông như bấm được. Hai nhóm nên thống nhất bộ màu, trạng thái nút và một trang thử đặt hai mảnh cạnh nhau. Nhóm vỏ giữ bài thử mở trang, đi bằng bàn phím qua cả hai phần và thử thiếu từng phần. Nhóm giữ lịch kiểm chi tiết ngày nào chọn được. Nếu mọi lần sửa chữ đều phải đợi người giữ bộ nút duyệt, ta vừa dựng lại hàng chờ ở một chỗ khác.
-
-> **Suy luận.** Để chọn ranh giới, lấy vài yêu cầu đã phát hành và lần theo cả lượt đưa lên lẫn lượt quay lui. Ghi riêng thời gian chờ bản của nhóm khác và thời gian chờ chính sách duyệt chung. Tách server chỉ xử lý được phần chờ mà hai bên thực sự được phép bỏ.
+Còn một kiểu hỏng mà server không báo lỗi: nhóm Giao hàng thêm quy tắc CSS làm mờ mọi nút bị khoá trên trang, và nút tải biên lai của nhóm Thanh toán bị đổi theo. Hai nhóm cần chung bộ màu, trạng thái nút và một trang thử đặt hai mảnh cạnh nhau.
 
 ## 3. Con số và một phép tính thử
 
-Trong lab, cả phí giao lẫn tiền đã thu đều dùng hàm đổi cent thành chuỗi có hai chữ số sau dấu thập phân. Để thấy đúng chi phí lặp, ta gửi cùng một đoạn mã nhỏ ngay trong HTML. Dòng sau ở `demo.ts` chứa toàn bộ thư viện của phép thử.
-
-```ts
-const library = '<script>window.money = n => (n / 100).toFixed(2)</script>';
-```
-
-Khi mỗi mảnh tự mang mã, thân phản hồi cho lịch thứ tư dài 485 byte. Khi vỏ cấp một bản trước cả hai mảnh, thân phản hồi dài 428 byte. Phần màu cam trong hình tính cả hai thẻ bao mã. Đoạn màu xanh giữ nguyên cả chữ, số tiền và hai nơi gọi hàm.
+Tách mảnh có thể làm khách tải lặp code. Cả giá đơn kỳ tới (mảnh lịch giao) và tiền đã thu (mảnh biên lai) đều dùng một hàm nhỏ đổi số cent thành chuỗi có hai chữ số thập phân, ví dụ 1890 thành "18,90". Đếm byte phần thân HTML của trang ví dụ:
 
 <svg viewBox="0 0 480 154" role="img" aria-labelledby="arch34-size-t arch34-size-d" style="width:100%;max-width:480px;height:auto;display:block;margin:1.25rem auto" xmlns="http://www.w3.org/2000/svg">
-<title id="arch34-size-t">Dung lượng thân HTML</title><desc id="arch34-size-d">Hai thanh có chung 371 byte. Mỗi đoạn màu cam dài 57 byte.</desc>
+<title id="arch34-size-t">Dung lượng thân HTML</title><desc id="arch34-size-d">Hai thanh có chung 371 byte. Mỗi đoạn màu cam là một bản hàm định dạng tiền, dài 57 byte.</desc>
 <g font-family="sans-serif" font-size="15" fill="currentColor" text-anchor="middle">
-<text x="80" y="23">Mỗi mảnh tự cấp</text><text x="411" y="23">485 byte</text><rect x="20" y="33" width="334" height="34" rx="5" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="187" y="55">371</text><rect x="354" y="33" width="51" height="34" rx="5" stroke="currentColor" fill="#f59e0b" fill-opacity="0.15"/><text x="379" y="55">57</text><rect x="405" y="33" width="51" height="34" rx="5" stroke="currentColor" fill="#f59e0b" fill-opacity="0.15"/><text x="430" y="55">57</text><text x="80" y="93">Vỏ cấp dùng chung</text><text x="411" y="93">428 byte</text><rect x="20" y="103" width="334" height="34" rx="5" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="187" y="125">371</text><rect x="354" y="103" width="51" height="34" rx="5" stroke="currentColor" fill="#f59e0b" fill-opacity="0.15"/><text x="379" y="125">57</text>
+<text x="80" y="23">Mỗi mảnh tự mang</text><text x="411" y="23">485 byte</text><rect x="20" y="33" width="334" height="34" rx="5" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="187" y="55">371</text><rect x="354" y="33" width="51" height="34" rx="5" stroke="currentColor" fill="#f59e0b" fill-opacity="0.15"/><text x="379" y="55">57</text><rect x="405" y="33" width="51" height="34" rx="5" stroke="currentColor" fill="#f59e0b" fill-opacity="0.15"/><text x="430" y="55">57</text><text x="80" y="93">Vỏ cấp một bản</text><text x="411" y="93">428 byte</text><rect x="20" y="103" width="334" height="34" rx="5" stroke="currentColor" fill="#3b82f6" fill-opacity="0.15"/><text x="187" y="125">371</text><rect x="354" y="103" width="51" height="34" rx="5" stroke="currentColor" fill="#f59e0b" fill-opacity="0.15"/><text x="379" y="125">57</text>
 </g>
 </svg>
 
-Lấy 485 − 428 = 57 byte cho một bản. Bỏ cả hai bản ra để đối chiếu, 485 − 2 × 57 = 371 byte, đúng bằng 428 − 57. Nếu có thêm mảnh thứ ba dùng cùng hàm, giữ nguyên cách nhúng, phần tiết kiệm so với ba bản riêng sẽ là 2 × 57 = 114 byte. Không thể cộng 57 vào 485 rồi gọi đó là kích thước trang ba mảnh vì còn thiếu HTML của mảnh mới.
+1. Mỗi mảnh tự mang hàm: thân HTML dài 485 byte. Vỏ cấp một bản dùng chung: 428 byte.
+2. Một bản hàm (kể cả thẻ `<script>` bao nó) là 485 − 428 = 57 byte. Phần còn lại là 485 − 2 × 57 = 371 byte.
+3. Thêm mảnh thứ ba dùng cùng hàm thì vỏ cấp chung tiết kiệm 2 × 57 = 114 byte so với ba bản riêng.
 
-Số byte giảm đi kèm một phụ thuộc mới. Nếu vỏ thay hàm nhận cent bằng hàm nhận đơn vị tiền chính, mảnh cũ vẫn gọi với 1890 và hiển thị sai gấp 100 lần. Cách ít ràng buộc nhất cho hai con số chỉ đọc này là định dạng sẵn ở server. Lab cố tình giữ phép tính ở trình duyệt để đo chi phí của lựa chọn ấy.
+Số byte giảm đi kèm một ràng buộc mới. Nếu nhóm vỏ đổi hàm sang nhận đơn vị tiền chính (18,90 thay vì 1890), mảnh cũ vẫn gửi 1890 và trang hiện số tiền gấp 100 lần. Với hai con số chỉ để đọc, cách ít ràng buộc nhất là server định dạng sẵn chuỗi tiền.
 
-> **Chưa đo.** Đây là byte UTF-8 của thân HTML chưa nén, chưa tính header, lượt gọi nội bộ hay thời gian thực thi. Chưa có số đo tốc độ hiện trang. Muốn so trên thiết bị thật, giữ nguyên dữ liệu và tốc độ mạng, đo cả lần mở đầu lẫn lần quay lại vì file ngoài có thể còn trong bộ nhớ đệm.
+> **Chưa đo.** Đây là byte của thân HTML chưa nén trong ví dụ nhỏ, chưa tính header hay thời gian chạy. Chưa đo tốc độ hiện trang trên thiết bị thật.
 
-## 4. Thực hành
+## 4. Mô hình hoá từng bước
 
-Dùng Node từ 22.18, chạy từ gốc repo. Ta sẽ giữ nguyên địa chỉ của mảnh giao hàng khi thay server của nó, một lần ở lệnh thường và thêm một lần khi chạy với `--down`. Bản sao tạm cho phép sửa cách xử lý lỗi rồi bỏ đi sau buổi thử.
+Dùng cách ghép bằng server HTML. Vỏ gọi hai server cùng lúc rồi ghép. Có hai cách viết đoạn chờ:
 
-```bash
-work=$(mktemp -d)
-cp -R labs/architecture/arch-34-micro-frontend/. "$work/"
-cd "$work"
-node demo.ts
-```
+- **Ghép chặt**: chờ cả hai lời gọi bằng `Promise.all`. Một lời gọi lỗi là cả phép chờ lỗi, vỏ trả trang lỗi (mã 502).
+- **Ghép từng chỗ**: mỗi lời gọi tự bắt lỗi của mình và trả một đoạn thay thế, như "Lịch giao tạm gián đoạn".
 
-```text
-/shared 200 427 Đã thu | Giao thứ ba
-/own 200 485 Đã thu | Giao thứ tư
-/shared 200 428 Đã thu | Giao thứ tư
-```
+| Lượt | Chuyện xảy ra | Ghép chặt | Ghép từng chỗ |
+|---:|---|---|---|
+| 1 | Hai server chạy, lịch ghi "Giao thứ ba" | Đủ biên lai và lịch | Đủ biên lai và lịch |
+| 2 | Giao hàng thay server, vỏ và Thanh toán giữ nguyên | "Giao thứ tư" | "Giao thứ tư" |
+| 3 | Server Giao hàng dừng | Trang lỗi, mất cả biên lai | Biên lai và "Lịch giao tạm gián đoạn" |
+| 4 | Server Giao hàng chạy lại | "Giao thứ tư" | "Giao thứ tư" |
 
-Đọc dòng đầu và cuối để kiểm bản phát hành. Đọc hai dòng cuối để so dung lượng. Chữ “tư” và “ba” cùng có hai ký tự nhưng “ư” chiếm hai byte UTF-8, nên nếu lấy dòng đầu làm mốc bạn sẽ quy nhầm một byte cho thư viện.
+Lượt 2 cho thấy yêu cầu 1 đã đạt: chỉ một nhóm phát hành. Lượt 3 cho thấy ghép chặt phá yêu cầu 2, dù lỗi nằm ở mảnh được phép thiếu.
 
-Trong `demo.ts`, mỗi lần gọi `listen` tạo một HTTP server riêng trên máy cục bộ. Tìm hai dòng nằm giữa lần đo đầu và lần đo thứ hai.
-
-```ts
-  await stop(delivery);
-  delivery = await listen(fragment("Giao thứ tư", 0), deliveryPort);
-```
-
-Không có lệnh dừng `billing` hay `shell` ở giữa. Vỏ giữ số cổng, nên yêu cầu sau đi tới server mới. Cả ba cùng nằm trong một tiến trình Node để bạn chạy bằng một lệnh. Nếu tiến trình ấy chết thì cả ba cùng mất. Phép thử chỉ thay một server, cũng chưa kiểm việc phục vụ liên tục trong khoảng từ lúc dừng đến lúc nghe lại.
-
-Mở hàm `fragment`. Vỏ ghép nguyên HTML từ hai server do cùng hệ thống quản lý. Tên khách lại là dữ liệu được đặt vào phần chữ của HTML, nên chính nơi tạo mảnh phải mã hoá ký tự đặc biệt trước khi chèn.
-
-```ts
-function escapeText(value: string) {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-```
-
-Hàm đo kiểm tra có chuỗi `An &lt;A&amp;B&gt;` và không còn tên thô `An <A&B>`. Chỉ dùng hàm này cho vị trí văn bản vừa thấy. Mã hoá cả mảnh ở vỏ sẽ khiến khách nhìn thấy chính các thẻ. Lab kiểm nội dung nhận được qua HTTP, không chạy JavaScript trong trình duyệt.
-
-Giờ chủ động ngắt server Giao hàng. Tìm `Promise.all` trong vỏ và đoán dòng nào còn giữ được biên lai. Thử xác định chỗ mất biên lai trước khi mở lời giải.
-
-```bash
-node demo.ts --down
-```
-
-```text
-/shared 200 427 Đã thu | Giao thứ ba
-/own 200 485 Đã thu | Giao thứ tư
-/shared 200 428 Đã thu | Giao thứ tư
-/strict 502 0 trắng
-/shared 200 315 Đã thu | Giao hàng tạm gián đoạn
-/shared 200 428 Đã thu | Giao thứ tư
-```
+**Đổi một chi tiết.** Ở lượt 3, server Giao hàng không dừng hẳn mà nhận kết nối rồi im lặng. Không có lỗi nào xảy ra, nên cả hai cách đều chờ mãi và khách nhìn trang trắng. Phải thêm **thời hạn chờ** (timeout) cho từng lời gọi, ví dụ 300 ms: quá hạn thì coi như lỗi và trả đoạn thay thế. Thêm thời hạn vào bản ghép chặt thì không đủ, vì lỗi quá hạn vẫn làm `Promise.all` thất bại và kéo mất biên lai.
 
 <details>
-<summary>Vì sao hai lần gọi cùng lúc server đã dừng lại khác nhau?</summary>
+<summary>Vì sao chỉ đếm số lần vỏ trả trang thành công là không đủ?</summary>
 
-Ở đường `/strict`, lỗi kết nối đi thẳng ra khỏi `slot`. Chỉ một lời hứa bị từ chối là `Promise.all` thất bại. Vỏ đi vào nhánh trả 502 trước khi ghép bất cứ HTML nào. Bọc cả phép ghép trong một khối bắt lỗi giúp trả mã lỗi nhưng đã bỏ luôn biên lai.
-
-```ts
-async function slot(port: number, path: string, name: string) {
-  if (path === "/strict") return read(port, path);
-  try {
-    return await read(port, path, AbortSignal.timeout(300));
-  } catch {
-    return `<section>${name} tạm gián đoạn</section>`;
-  }
-}
-```
-
-Ở `/shared`, từng lời gọi tự trả nội dung thay thế khi gặp lỗi. Nếu kết nối được mà server cứ im lặng, tín hiệu huỷ sau 300 ms cũng đi vào nhánh này. Lần chạy trên ngắt hẳn server nên không chứng minh thời gian chờ là 300 ms. Dòng cuối chạy lại sau khi mở đúng cổng cũ và đã có lịch. Chạy lại `node demo.ts` để trở về phép thử bình thường.
+Ở cách ghép từng chỗ, vỏ vẫn trả trang thành công khi mảnh lịch giao chỉ hiện "tạm gián đoạn". Một buổi sáng không khách nào xem được lịch vẫn trông như buổi sáng bình thường. Phải đếm riêng số lần trả đoạn thay thế của từng mảnh.
 
 </details>
-
-Khi đưa cách ghép này vào ứng dụng, ghi số lần trả nội dung thay thế theo từng mảnh. Nếu chỉ đếm mã 200 của vỏ, một buổi sáng không khách nào xem được lịch cũng có thể trông như một buổi sáng bình thường.
 
 ## 5. Khi nào không dùng
 
-Trước khi tách, kiểm ba câu trên lịch sử thay đổi, cấu hình đóng gói và màn hình khi thiếu dữ liệu. Dùng cột bên phải làm điều kiện để thử tách một phần nhỏ.
+**Kẹt một lần thì chưa cần tách.** Dấu hiệu: ca chờ ba ngày ở mục 1.2 chỉ xảy ra một lần, vì một nhánh làm dở bị gộp quá sớm. Ca mở đầu chỉ đáng tách thành mảnh nếu kiểu chờ đó lặp lại hằng tuần. Cách đơn giản hơn là giữ nhánh chính luôn phát hành được và giấu phần chưa xong sau **cờ tính năng** (feature flag, một công tắc bật tắt tính năng mà không cần phát hành lại). Lý do: vì phần biên lai mới nằm sau cờ tính năng, nhóm Giao hàng phát hành bản sửa chữ ngay mà khách không thấy phần làm dở, khỏi phải nuôi thêm server và vỏ.
 
-| Câu hỏi | Giữ module trong một bản | Thử phát hành riêng |
-|---|---|---|
-| Vì sao lần trước phải chờ? | Một nhánh dở được gộp quá sớm | Nhiều đợt độc lập phải xếp sau lịch nhóm khác |
-| Khi quay lui phải đổi gì? | Cả hai nửa của cùng một biểu mẫu | Một mảnh vẫn hiểu dữ liệu của vỏ cũ |
-| Khi thiếu một nửa, nửa kia làm được gì? | Không xác nhận được lựa chọn nào | Vẫn tải được biên lai mà không cần lịch |
+**Hai phần luôn đổi cùng một biểu mẫu thì giữ một chủ.** Dấu hiệu: mỗi lần đổi ngày giao đều phải đổi phí giao trên cùng nút xác nhận. Cách đơn giản hơn là để một nhóm giữ cả thao tác xác nhận, gồm ngày lẫn phí. Lý do: tách thành hai bản phát hành buộc phải thử thêm ca ngày mới đi với phí cũ.
 
-Nếu chỉ có một đợt kẹt nhánh như đầu bài, thử giữ nhánh chính luôn phát hành được, giấu phần chưa xong sau cờ bật tính năng và giao quyền duyệt theo thư mục. Một repo với hai module rõ ràng đã cho phép sửa chữ mà không bật màn thanh toán mới. Đếm lại số ngày còn phải chờ trước khi nuôi thêm server.
-
-Nếu hai nửa luôn đổi cùng một biểu mẫu, giữ một chủ sở hữu cho cả thao tác xác nhận. Tách hàm tính phí và thành phần chọn ngày bên trong module đã cho phép thử riêng từng phần. Đẩy chúng sang hai bản phát hành còn buộc bạn thử trường hợp ngày mới đi với phí cũ.
-
-Nếu mục tiêu duy nhất là bớt JavaScript ở lần mở đầu, xem file nào được tải dù khách chưa mở lịch. Tải phần lịch khi khách mở nó rồi đo lại. Bạn có thể làm việc đó trong một bản phát hành và giữ một bản thư viện.
-
-Ngay cả khi tách có lợi, khách có thể giữ tab cũ suốt nhiều ngày. Hãy giữ bản dữ liệu cũ làm mẫu thử với mảnh mới, thử cả vỏ cũ với mảnh vừa quay lui và thống nhất khi nào được bỏ cách đọc cũ. Nhóm vỏ vẫn phải lo những tổ hợp ấy và trả chi phí vận hành trang thử chung.
+**Chỉ muốn trang nhẹ hơn thì tải lười.** Dấu hiệu: mục tiêu duy nhất là bớt JavaScript ở lần mở đầu. Cách đơn giản hơn là chỉ tải code lịch giao khi khách mở phần đó, rồi đo lại. Lý do: việc này làm được trong một bản phát hành, giữ một bản framework, không thêm vỏ.
 
 ## 6. Tự kiểm
 
-**1. Vì sao hai repo và hai lượt build xanh vẫn có thể khiến Giao hàng chờ ba ngày?**
+**1. Hai nhóm đã tách hai repo, build của cả hai đều qua. Vì sao nhóm Giao hàng vẫn có thể chờ ba ngày?**
 
 <details>
 <summary>Đáp án</summary>
 
-Nếu cả hai chỉ xuất bản gói để vỏ lấy lúc build, lần phát hành quyết định vẫn thuộc về vỏ. Hãy kiểm bản mà khách tải sau khi riêng Giao hàng thay đổi.
+Nếu cả hai chỉ xuất ra package để vỏ lấy lúc build, lần phát hành quyết định vẫn là của vỏ. Phải kiểm bản mà khách tải sau khi riêng nhóm Giao hàng thay đổi.
 
 </details>
 
-**2. Vì sao trang có thể nhẹ hơn mà lần quay lui lại khó hơn?**
+**2. Vỏ cấp chung hàm định dạng tiền tiết kiệm 57 byte. Vì sao quay lui mảnh lịch giao lại khó hơn?**
 
 <details>
 <summary>Đáp án</summary>
 
-Vỏ cấp một bản hàm dùng chung tiết kiệm 57 byte. Mảnh được khôi phục có thể vẫn truyền cent cho hàm nay nhận đơn vị tiền chính. Cần thử cặp phiên bản ấy hoặc giữ cách gọi cũ còn hoạt động.
+Mảnh lịch giao bản cũ có thể vẫn gửi số cent cho hàm mà vỏ đã đổi sang nhận đơn vị tiền chính, và hiện giá đơn sai gấp 100 lần. Phải thử cặp phiên bản đó, hoặc giữ cách gọi cũ còn chạy.
 
 </details>
 
-**3. Vì sao chỉ thêm thời hạn chờ vào hai lời gọi của đường ghép chặt `/strict` chưa giữ được biên lai?**
+**3. Vì sao chỉ thêm thời hạn chờ vào bản ghép chặt vẫn chưa giữ được biên lai?**
 
 <details>
 <summary>Đáp án</summary>
 
-Hết hạn làm lời gọi thất bại sớm hơn. Nếu lỗi vẫn thoát ra ngoài, cả phép ghép vẫn thất bại. Phải xử lý ngay tại mảnh được phép thiếu và trả về thứ có thể ghép.
+Quá hạn chỉ làm lời gọi lỗi sớm hơn. Lỗi vẫn thoát ra `Promise.all` nên cả trang lỗi. Phải bắt lỗi ngay tại mảnh được phép thiếu và trả đoạn thay thế.
 
 </details>
 
-**Ôn lại — Bài 3. Hai mảnh không import nhau nhưng cứ đổi đơn vị phí là cả hai phải sửa. Có thể kết luận coupling bằng không không?**
+**Ôn lại — Bài 3. Coupling là mức một phần phải sửa theo khi phần khác đổi. Hai mảnh không import code của nhau, nhưng mỗi lần đổi đơn vị tiền cả hai phải sửa. Coupling có bằng không không?**
 
 <details>
 <summary>Đáp án</summary>
 
-Không. Thay đổi đơn vị ở một bên buộc bên kia sửa để kết quả vẫn đúng. Hãy tìm nơi hai bên ngầm thoả thuận về dữ liệu, kể cả khi đồ thị import không có cạnh nối chúng.
+Không. Hai bên ngầm thoả thuận về đơn vị tiền, nên đổi một bên buộc bên kia sửa để số vẫn đúng. Đồ thị import không có cạnh nối không có nghĩa là không có phụ thuộc.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[be-10-api-gateway-lb]] — Đọc khi cần phân biệt chỗ gom dữ liệu cho từng loại thiết bị với chỗ ghép HTML của trang.
-- [[be-03-caching]] — Đọc khi bản giao hàng đã thay nhưng khách quay lại vẫn tải mã cũ.
-- [[fe-08-testing]] — Đọc khi cần chọn bài thử cho từng mảnh và cho thao tác đi qua cả trang.
+- [[be-10-api-gateway-lb]] — phân biệt chỗ gom dữ liệu cho từng loại thiết bị với chỗ ghép HTML của trang.
+- [[be-03-caching]] — khi nhóm Giao hàng đã thay bản mới mà khách quay lại vẫn tải file cũ.
+- [[fe-09-build-deploy-perf]] — build, phát hành và tải lười phần giao diện.
+- [[fe-08-testing]] — chọn bài thử cho từng mảnh và cho thao tác đi qua cả trang.
 
-→ **Bài 35 — Fitness function** — Nếu đã thống nhất hai mảnh chỉ liên lạc qua vỏ, làm sao phát hiện ngay lần đầu một bên import thẳng code của bên kia?
+→ **Bài 35 — Fitness function** — đã thống nhất hai mảnh chỉ nói chuyện qua vỏ, làm sao phát hiện ngay lần đầu một bên import thẳng code của bên kia?
