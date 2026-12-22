@@ -1,336 +1,257 @@
 # Bài 14 — Dựng hexagonal bằng TypeScript
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Còn đúng một giờ nữa đến buổi demo thu tiền cà phê, ban tổ chức báo phòng trình bày không có mạng. Nhóm cũng chưa có tài khoản thử của cổng thanh toán. Người xem muốn thấy hai kỳ đã đến hạn, đơn nào được tạo trước và khách nhận thư theo thứ tự nào. Đồng nghiệp vừa nạp kỳ 2 trước kỳ 1 vào dữ liệu mẫu. Làm sao chạy đúng hàm thu tiền hằng sáng ngay trên máy và biết thứ tự trình diễn có giống lúc dùng SQLite?
+### 1.1 App và việc thu tiền mỗi sáng
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**. Mỗi gói có nhiều **kỳ**, mỗi kỳ là một lần giao cà phê có ngày đến hạn. Mỗi sáng, một lịch chạy tự động gửi request HTTP kèm ngày hôm nay tới server của app, và server gọi **hàm thu**. Hàm thu xử lý mọi kỳ đến hạn, theo thứ tự mã gói rồi số kỳ:
 
-Bạn tìm gì đầu tiên trong tác vụ thu tiền?
+1. Gửi yêu cầu trừ tiền tới **cổng thẻ**, dịch vụ bên ngoài trừ tiền thẻ của khách.
+2. Cổng thẻ đồng ý: ghi kỳ đã thu, tạo một đơn giao, gửi **thư** "Đã thu tiền kỳ N" cho khách.
+3. Cổng thẻ từ chối: tính một lần thu lỗi; lần lỗi thứ 3 thì huỷ gói (Bài 13).
+4. Mất mạng, không nhận được câu trả lời: **không** tính là lần lỗi, vì chưa biết tiền đã bị trừ hay chưa. Hàm thu dừng và báo lỗi.
 
-- A. Tìm mọi chỗ có thể thêm cờ `demo` để trả kết quả mẫu.
-- B. Đếm bảng trong database rồi viết một interface cho từng bảng.
-- C. Tìm ai khởi động tác vụ, nó hỏi gì ở bên ngoài và ai chọn nơi trả lời từng câu hỏi.
-
-## 2. Cơ chế
-
-### 2.1 Đi từ lời gọi thật đến port
-
-Chọn C. Mở `labs/architecture/s1-clean/src/jobs/charge.ts` tại nhánh thu thành công rồi tìm nơi khai báo từng tên.
+Kỳ, gói và đơn giao nằm trong database SQLite (loại database gọn trong một file). Code hiện tại, gọi là **bản tự import**, để hàm thu tự import ba thứ nó dùng:
 
 ```ts
-    const result = await chargeCard(cycle.card_token, cents);
-    if (result.ok) {
-      recordPayment(cycle, amount);
-      await sendMail(cycle.customer_email, "Đã thu tiền kỳ " + cycle.number);
+// jobs/charge.ts (bản tự import)
+import { db } from "../db.ts";
+import { chargeCard } from "../gateway.ts";
+import { sendMail } from "../mailer.ts";
+
+export async function chargeDueCycles(today: string) { /* đọc kỳ, thu, ghi, gửi thư */ }
 ```
 
-File này import `chargeCard`, `sendMail` và cả `db` dùng trong `recordPayment`. Người gọi chỉ đưa được ngày chạy vào. Sửa file cổng cho buổi demo thì mọi nơi import nó đều nhận cách trình diễn của bạn.
+### 1.2 Buổi demo không có mạng
 
-Đọc `gateway.ts` và `mailer.ts` trước khi viết bản giả. Cả hai bản lab đã ghi yêu cầu thu vào mảng `charges` và thư vào `outbox`. SQLite cũng chạy ngoại tuyến. Nếu chỉ cần trình bày khi mất mạng, bạn có thể dừng ở đây. Ta thử thêm một yêu cầu cho `s2`. Chạy riêng tác vụ từ terminal với hai kỳ viết tay, không mở server hay SQLite và không chép lại luật thu tiền.
+Một giờ trước buổi demo thu tiền, ban tổ chức báo phòng không có mạng. Nhóm cũng chưa có tài khoản thử của cổng thẻ. Máy demo là laptop, không được chép database thật lên vì trong đó có email và mã thẻ của khách. Người xem muốn thấy một gói có kỳ 1 (đến hạn 07/01/2030) và kỳ 2 (đến hạn 14/01/2030), thu ngày 14/01, đơn và thư nào ra trước.
 
-**Muốn thay một phần bên ngoài mà giữ nguyên nghiệp vụ, hãy định nghĩa port theo điều ứng dụng cần, viết adapter đáp ứng giao ước ấy và chọn adapter tại nơi khởi động.**
+Vậy nhóm cần chạy đúng hàm thu từ terminal, với hai kỳ viết tay thay cho database, cổng thẻ giả thay cổng thật, thư giả thay thư thật. Với bản tự import, việc này khó vì:
 
-Bước đầu là tách các cuộc trao đổi theo người khởi xướng. Phía vào chỉ cần yêu cầu “thu các kỳ đến hạn tính đến ngày này”. Phía ra, ứng dụng hỏi kho về kỳ đến hạn, nhờ thu tiền, ghi kết quả rồi báo khách. Cổng thẻ không cần biết địa chỉ nhận thư. Bên gửi thư cũng không cần biết mã thẻ.
+1. Hàm thu chỉ nhận ngày. Ba thứ còn lại nó tự import, nên người gọi không đưa bản giả vào được.
+2. Sửa `gateway.ts` thành bản giả thì server cũng import file đó, nên server cũng thu bằng bản giả.
+3. Cách còn lại là thêm cờ `demo` và nhánh `if` vào chính code thu tiền.
 
-Tiếp theo, đọc `s2-hexagonal/src/app/ports.ts` để xem mỗi bên cần dữ liệu nào.
+### 1.3 Port, adapter và composition root là gì
 
-```ts
-export type Notify = (email: string, subject: string) => Promise<void>;
-export type CollectPayment = (token: string, cents: number) => Promise<{ ok: boolean }>;
-// …
-export type Billing = {
-  dueCycles(today: string): DueCycle[];
-  failureCount(id: string): number;
-  recordFailure(cycle: DueCycle, status: string, failures: number): void;
-  recordPayment(cycle: DueCycle, amount: number): void;
-};
-```
+**Port là kiểu do phía nghiệp vụ tự khai báo để nói nó cần gì từ bên ngoài. Adapter là phần code đáp ứng kiểu đó bằng một công nghệ cụ thể. Composition root là nơi duy nhất chọn adapter nào và nối chúng vào nghiệp vụ.** Đây là đảo chiều phụ thuộc của Bài 13: file công nghệ import port của nghiệp vụ, không có chiều ngược lại.
 
-`Promise` cho biết phải đợi kết quả. `ok: false` nghĩa là cổng đã trả lời từ chối. Nếu lời gọi ném lỗi do mất mạng mà adapter cũng trả về từ chối, ứng dụng sẽ tăng số lần thu lỗi của khách dù chưa biết cổng đã xử lý hay chưa.
+Hình dung máy pha cà phê: ở tiệm nối vào ống nước, ở hội chợ nối vào bình. Máy không đổi; người lắp đặt, tức composition root, chọn nối vào đâu. Dựng theo bốn bước:
 
-Cổng nhận `cents`, kho nhận `amount` theo đơn vị tiền của gói. Cả hai đều là `number` nên đảo chỗ vẫn có thể qua kiểm kiểu. Lab sẽ kiểm cả hai giá trị.
+1. **Chia cuộc trao đổi theo bên khởi xướng.** Phía vào là bên gọi ứng dụng, phía ra là bên ứng dụng gọi tới. Phía vào chỉ có một yêu cầu: "thu các kỳ đến hạn tính tới ngày X". Phía ra có ba: đọc và ghi kỳ, trừ tiền, gửi thư.
+2. **Viết port theo đúng thứ hàm thu cần.** Trong bài, **kho** là cách gọi port `CycleStore`, nơi hàm thu đọc kỳ đến hạn và ghi kết quả.
 
-> **Nguồn.** [Alistair Cockburn](https://alistair.cockburn.us/hexagonal-architecture/) mô tả nhiều adapter có thể cùng dùng một port, gồm cả chương trình kiểm thử phía gọi và database trong bộ nhớ ở phía được gọi. Cách chia riêng thu tiền và gửi thư ở đây xuất phát từ người dùng của hai hàm trong lab.
+   ```ts
+   // app/ports.ts
+   export type DueCycle = { id: string; number: number; status: string; price: number;
+                            card_token: string; customer_email: string };  // một kỳ kèm thông tin gói
+   export type CollectPayment = (token: string, cents: number) => Promise<{ ok: boolean }>;
+   export type Notify = (email: string, subject: string) => Promise<void>;
+   export type CycleStore = {
+     dueCycles(today: string): DueCycle[];
+     failureCount(id: string): number;
+     recordPayment(cycle: DueCycle, amount: number): void;   // ghi đã thu và tạo đơn giao
+     recordFailure(cycle: DueCycle, status: string, failures: number): void;
+   };
+   ```
 
-### 2.2 Nối hai phía ở đâu?
+3. **Hàm thu nhận port một lần lúc tạo.** `makeCharge(...)` nhớ ba thứ được truyền vào và trả về hàm thu; mỗi lần chạy chỉ cần đưa ngày. `price` tính tiền một kỳ, trả `amount` theo đơn vị tiền của gói (ví dụ đô la) và `cents`, cùng số tiền đổi ra xu.
 
-Bước thứ ba là viết adapter. Ở `s2-hexagonal/src/adapters/sqlite.ts`, đọc cuối câu truy vấn trong `dueCycles` để tìm cam kết còn thiếu trong chữ ký.
+   ```ts
+   // app/charge.ts
+   export function makeCharge(store: CycleStore, collect: CollectPayment, notify: Notify) {
+     return async function chargeDueCycles(today: string) {
+       for (const cycle of store.dueCycles(today)) {
+         const { amount, cents } = price(cycle);
+         const result = await collect(cycle.card_token, cents);   // mất mạng thì ném lỗi
+         if (result.ok) {
+           store.recordPayment(cycle, amount);
+           await notify(cycle.customer_email, "Đã thu tiền kỳ " + cycle.number);
+         } else { /* tính một lần lỗi, lần 3 thì huỷ */ }
+       }
+     };
+   }
+   ```
 
-```ts
-        WHERE c.status IN (?, ?) AND c.due_date <= ? ORDER BY s.id, c.number
-      `).all(SCHEDULED, FAILED, today) as DueCycle[];
-```
+4. **Mỗi chương trình có composition root riêng**, cùng gọi `makeCharge`, chỉ khác adapter. Kho có hai adapter: `sqliteStore` (kho SQLite) và `demoStore` (kho demo, giữ kỳ trong bộ nhớ).
 
-Kỳ đúng ngày cũng được lấy. Kỳ đã thất bại vẫn có thể xuất hiện trong lần chạy tiếp. Khi có nhiều kỳ, SQLite xếp theo mã gói rồi theo số kỳ. Vì `app/charge.ts` duyệt thẳng kết quả bằng `for ... of` và đợi gửi thư xong mới sang lượt kế, thứ tự lấy ra cũng là thứ tự ghi vào hộp thư đi của lab. Chữ `DueCycle[]` không hứa điều nào trong ba điều vừa kể.
+   ```ts
+   // main.ts
+   const charge = makeCharge(sqliteStore, chargeCard, sendMail);
+   // demo.ts
+   const charge = makeCharge(demoStore(twoCycles), fakeCard, fakeMail);
+   await charge("2030-01-14");
+   ```
 
-Ở phía vào, `adapters/http.ts` nhận `POST /jobs/charge`, lấy `today` khỏi body rồi gọi hàm. Còn `app/charge.ts` chỉ biết ngày và những thứ đã nhận từ lúc khởi tạo.
-
-```ts
-export function billing(store: Billing, collect: CollectPayment, notify: Notify) {
-  return async function chargeDueCycles(today: string) {
-    for (const cycle of store.dueCycles(today)) {
-      if (cycle.status !== ACTIVE && cycle.status !== PAST_DUE) continue;
-      const { amount, cents } = chargeWithFlooredCents(cycle.price, cycle);
-      const result = await collect(cycle.card_token, cents);
-      if (result.ok) {
-        store.recordPayment(cycle, amount);
-        await notify(cycle.customer_email, "Đã thu tiền kỳ " + cycle.number);
-```
-
-Lúc khởi động, gọi `billing` một lần để nhận lại hàm nhớ ba đối số vừa truyền. Mỗi request chỉ gọi hàm đó với ngày mới. Vì vậy request không cần mang theo lựa chọn cổng thanh toán.
-
-Bước cuối là tìm composition root đã gặp ở Bài 7, nơi chọn các bản triển khai cụ thể và ghép chúng thành chương trình chạy được. Với server, đó là `src/main.ts`.
-
-```ts
-export const { db, store } = openStore(process.env.DB_FILE ?? ":memory:");
-const server = httpServer(
-  subscriptions(store, () => randomUUID(), sendMail),
-  administration(store),
-  billing(store, chargeCard, sendMail),
-);
-```
-
-Cùng một `store` phục vụ ba nhóm nhu cầu. Riêng hàm `billing` chỉ nhìn thấy bốn thao tác của kiểu `Billing`. TypeScript cho phép truyền một đối tượng có đủ các thao tác này dù nó còn nhiều hàm khác. Nhờ vậy kho cho buổi demo không cần làm luôn chức năng liệt kê gói cho admin. Đổi tab để thấy phần nào còn dùng lại khi bỏ server.
+Cổng thẻ giả luôn đồng ý, thư giả ghi tiêu đề vào một danh sách, và không file nào trong `app/` phải sửa. Trong hình, mũi tên là lời gọi lúc chạy, không phải chiều import.
 
 <ab-toggle data-labels="Server|Demo">
 <svg viewBox="0 0 500 227" role="img" aria-labelledby="arch14-0-t arch14-0-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch14-0-t">Chạy qua HTTP</title><desc id="arch14-0-d">Server truyền ngày vào tác vụ đã được nối với SQLite, cổng và thư.</desc>
+<title id="arch14-0-t">Nối trong main.ts</title><desc id="arch14-0-d">Lịch chạy mỗi sáng gửi ngày qua HTTP vào hàm thu. Hàm thu được nối với kho SQLite, cổng thẻ thật và thư thật.</desc>
 <defs><marker id="arch14-0-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g text-anchor="middle" font-size="15" font-family="sans-serif">
-<rect x="10" y="86" width="109" height="48" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="64.5" y="115" fill="currentColor">HTTP</text><rect x="180" y="86" width="124" height="48" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="242" y="115" fill="currentColor">Hàm thu</text><path d="M119 110H179" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-0-m)"/><text x="149" y="98" fill="currentColor">ngày</text><rect x="365" y="12" width="126" height="48" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="428" y="41" fill="currentColor">SQLite</text><rect x="365" y="86" width="126" height="48" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="428" y="115" fill="currentColor">chargeCard</text><rect x="365" y="160" width="126" height="48" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="428" y="189" fill="currentColor">sendMail</text><path d="M242 86V36H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-0-m)"/><path d="M304 110H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-0-m)"/><path d="M242 134V184H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-0-m)"/><text x="110" y="209" fill="currentColor">Nối trong main.ts</text>
+<rect x="10" y="86" width="109" height="48" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="64.5" y="115" fill="currentColor">HTTP</text><rect x="180" y="86" width="124" height="48" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="242" y="115" fill="currentColor">Hàm thu</text><path d="M119 110H179" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-0-m)"/><text x="149" y="98" fill="currentColor">ngày</text><rect x="365" y="12" width="126" height="48" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="428" y="41" fill="currentColor">Kho SQLite</text><rect x="365" y="86" width="126" height="48" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="428" y="115" fill="currentColor">Cổng thẻ</text><rect x="365" y="160" width="126" height="48" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="428" y="189" fill="currentColor">Thư</text><path d="M242 86V36H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-0-m)"/><path d="M304 110H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-0-m)"/><path d="M242 134V184H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-0-m)"/><text x="110" y="209" fill="currentColor">Nối trong main.ts</text>
 </g>
 </svg>
 <svg viewBox="0 0 500 227" role="img" aria-labelledby="arch14-1-t arch14-1-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch14-1-t">Demo từ terminal</title><desc id="arch14-1-d">Kho demo thay SQLite, hàm thu và hai adapter còn lại không đổi.</desc>
+<title id="arch14-1-t">Nối trong demo.ts</title><desc id="arch14-1-d">demo.ts truyền ngày vào cùng hàm thu, nối với kho demo, cổng thẻ giả và thư giả.</desc>
 <defs><marker id="arch14-1-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g text-anchor="middle" font-size="15" font-family="sans-serif">
-<rect x="10" y="86" width="109" height="48" rx="10" stroke="currentColor" fill="#8b5cf6" fill-opacity="0.14"/><text x="64.5" y="115" fill="currentColor">demo.ts</text><rect x="180" y="86" width="124" height="48" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="242" y="115" fill="currentColor">Hàm thu</text><path d="M119 110H179" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-1-m)"/><text x="149" y="98" fill="currentColor">ngày</text><rect x="365" y="12" width="126" height="48" rx="10" stroke="currentColor" fill="#8b5cf6" fill-opacity="0.14"/><text x="428" y="41" fill="currentColor">Kho demo</text><rect x="365" y="86" width="126" height="48" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="428" y="115" fill="currentColor">chargeCard</text><rect x="365" y="160" width="126" height="48" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="428" y="189" fill="currentColor">sendMail</text><path d="M242 86V36H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-1-m)"/><path d="M304 110H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-1-m)"/><path d="M242 134V184H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-1-m)"/><text x="110" y="209" fill="currentColor">Nối trong demo.ts</text>
+<rect x="10" y="86" width="109" height="48" rx="10" stroke="currentColor" fill="#8b5cf6" fill-opacity="0.14"/><text x="64.5" y="115" fill="currentColor">demo.ts</text><rect x="180" y="86" width="124" height="48" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="242" y="115" fill="currentColor">Hàm thu</text><path d="M119 110H179" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-1-m)"/><text x="149" y="98" fill="currentColor">ngày</text><rect x="365" y="12" width="126" height="48" rx="10" stroke="currentColor" fill="#8b5cf6" fill-opacity="0.14"/><text x="428" y="41" fill="currentColor">Kho demo</text><rect x="365" y="86" width="126" height="48" rx="10" stroke="currentColor" fill="#8b5cf6" fill-opacity="0.14"/><text x="428" y="115" fill="currentColor">Cổng thẻ giả</text><rect x="365" y="160" width="126" height="48" rx="10" stroke="currentColor" fill="#8b5cf6" fill-opacity="0.14"/><text x="428" y="189" fill="currentColor">Thư giả</text><path d="M242 86V36H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-1-m)"/><path d="M304 110H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-1-m)"/><path d="M242 134V184H364" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch14-1-m)"/><text x="110" y="209" fill="currentColor">Nối trong demo.ts</text>
 </g>
 </svg>
-<ab-note>HTTP nhận ngày. Cùng kho SQLite còn phục vụ màn khách và admin.</ab-note>
-<ab-note>Chương trình chỉ nối tác vụ thu, nên kho mới chỉ cần đáp ứng <code>Billing</code>.</ab-note>
+<ab-note>Lịch chạy mỗi sáng gửi ngày qua HTTP tới server.</ab-note>
+<ab-note>Cùng hàm thu. Chỉ ba adapter và nơi nối thay đổi.</ab-note>
 </ab-toggle>
 
-#### ⏸ Dừng lại — đoán trước
+### 1.4 Test qua port khác test qua HTTP thế nào
 
-Kho demo giữ thứ tự nạp 2 rồi 1. Test ngày đầu đã thu đúng kỳ 1. Thử thế nào để biết có cần sắp xếp?
+Hai cách thử này chạy qua những đoạn code khác nhau, nên bắt lỗi khác nhau.
 
-- A. Chạy lại đúng ngày đầu thêm mười lần với kho mới.
-- B. Chọn ngày cả hai kỳ đã đến hạn, so dãy số kỳ hai kho trả về trước khi thu.
-- C. Chỉ kiểm tổng số cent của cả buổi.
+| Test qua port | Test qua HTTP |
+|---|---|
+| Gọi thẳng hàm thu, truyền adapter giả như kho demo | Gửi request vào server thật, so kết quả với bản tự import |
+| Chạy hàm thu và adapter giả | Chạy HTTP, hàm thu và kho SQLite |
+| Bắt lỗi trong luồng của hàm thu, ví dụ ca mất mạng | Bắt lỗi trong câu SQL, ví dụ đơn giao ghi sai số kỳ |
+| Không chạy câu SQL nào | Không chạy kho demo |
 
-Chọn B. Ngày đầu chỉ có một phần tử sau khi lọc nên mọi cách sắp xếp đều cho cùng đáp án. Cộng tiền hai kỳ cũng cho cùng tổng khi đảo thứ tự. Đọc dãy số trước khi thu giúp tách lỗi lấy dữ liệu khỏi lỗi ở vòng lặp gửi thư.
+Ca mất mạng kiểm luật ở mục 1.1: cổng thẻ giả ném lỗi, test kiểm rằng không có lần lỗi nào được ghi.
 
-### 2.3 Ba phép thử đi qua ba đoạn code
+### 1.5 Câu hỏi của bài này
 
-Test qua port phía vào gọi thẳng hàm ứng dụng. Trong `s2-hexagonal/test/use-cases.test.ts`, tìm `billingFixture`. Nó ghi lần lượt đối số đưa cho cổng, lần ghi kết quả và lần gửi thư. Ca mất mạng cho hàm thu ném đúng một lỗi rồi kiểm dấu vết chỉ còn một lần gọi cổng. Nếu code bắt lỗi rồi tự ghi một lần từ chối, dấu vết sẽ dài thêm. Test này không biết route có đọc đúng `today` hay không.
+Nên chia port theo gì? Kiểu TypeScript không nói được gì về adapter? Kho demo khác kho SQLite một chi tiết thì test nào bắt?
 
-Test qua HTTP của lab khởi động hai server ở loopback, gửi cùng kịch bản vào `s0` và bản cần so. Mở `s1-clean/test/compare.ts` tại `snapshot`. Sau mỗi request, bộ so giữ cả mã HTTP, JSON, dữ liệu gói, kỳ, đơn giao và hai mảng ghi thư với yêu cầu thu. Vì thế nó bắt được cả trường hợp trả 200 nhưng tạo đơn sai kỳ. Nếu chỉ so body `{ ok: true }`, lợi ích ấy biến mất. Và nếu cả hai bản cùng thu thiếu một cent, phép so vẫn cho qua.
+## 2. Ý chính
 
-Contract test ở Bài 7 lấy một cam kết cụ thể và chạy cùng phép kiểm trên các bản triển khai. Ta chọn giữ hành vi xếp kỳ hiện tại cho buổi demo, vì thứ tự hiển thị đã được người xem hỏi đích danh. Nếu nghiệp vụ chấp nhận mọi thứ tự, buộc mọi kho phải bắt chước SQL ở điểm này sẽ là một ràng buộc thừa.
+**Port viết theo thứ nghiệp vụ cần, adapter chỉ được chọn ở composition root, và mọi lời hứa mà kiểu TypeScript không nói ra phải có một test chạy trên mọi adapter.**
 
-> **Nguồn.** [Martin Fowler, Contract Test](https://martinfowler.com/bliki/ContractTest.html) đề nghị đối chiếu bản thay thế với dịch vụ mà nó mô phỏng bằng một bộ kiểm riêng. Lab áp dụng ý đó tại chỗ cho hai kho, chỉ với phần hành vi được nêu trong từng ca.
+### 2.1 Chia port theo nguồn dữ liệu và người dùng của nó
 
-Hình dưới đánh dấu những phần thực sự chạy trong từng phép thử. Đọc theo cột SQLite để tìm phép thử có cơ hội phát hiện lỗi trong câu tạo đơn. Sau đó đọc theo hàng cuối để thấy vì sao cần kiểm riêng phần ghi.
+Cổng thẻ không cần email, bên gửi thư không cần mã thẻ, nên hai port tách riêng. Bốn thao tác của `CycleStore` cùng đọc và ghi một nguồn dữ liệu là bảng kỳ, nên gộp chung một port. Tách chúng thành bốn tham số là một rủi ro: composition root có thể lỡ nối `dueCycles` vào kho demo và `recordPayment` vào kho SQLite, và kết quả ghi vào nơi không ai đọc lại.
+
+Kiểu cũng có chỗ không nói được. `cents` và `amount` đều là `number`, truyền nhầm chỗ vẫn qua kiểm kiểu. Adapter cổng thẻ biến lỗi mạng thành `{ ok: false }` thì hàm thu tính một lần lỗi, trái luật ở mục 1.1; chỉ test ca mất mạng mới bắt được.
+
+> **Nguồn.** [Alistair Cockburn](https://alistair.cockburn.us/hexagonal-architecture/) mô tả nhiều adapter có thể dùng chung một port, gồm cả chương trình test ở phía vào và database trong bộ nhớ ở phía ra.
+
+### 2.2 Lời hứa mà chữ ký không nói
+
+Kho SQLite lấy kỳ đến hạn bằng câu SQL sau (`c` là bảng kỳ, `s` là bảng gói):
+
+```sql
+SELECT c.number, s.* FROM cycles c JOIN subscriptions s ON s.id = c.subscription_id
+WHERE c.status IN ('scheduled', 'failed') AND c.due_date <= ?
+ORDER BY s.id, c.number
+```
+
+Câu này hứa ba điều: kỳ đến hạn đúng hôm nay cũng được lấy (`<=`), kỳ đã thu lỗi được lấy lại để thu tiếp, và kết quả xếp theo mã gói rồi số kỳ. Nó không lọc gói đã huỷ; hàm thu tự bỏ qua kỳ của gói không còn hoạt động bằng một dòng `if` không in ở trên. Hàm thu duyệt theo đúng thứ tự trả về, nên thứ tự này cũng là thứ tự đơn giao và thư. Kiểu `DueCycle[]` không nói điều nào trong số đó.
+
+Kho demo giữ kỳ trong một `Map`, và `Map` duyệt theo thứ tự thêm vào. Nếu kho demo không tự sắp xếp, thứ tự thư phụ thuộc dữ liệu mẫu được thêm thế nào.
+
+### 2.3 Ba phép thử phủ ba đoạn code
+
+Test qua port và test qua HTTP (mục 1.4) đều không chạy cả hai kho. Phép thử thứ ba lấp chỗ đó: **contract test**, tức một bộ kiểm chạy y hệt trên mọi adapter của cùng một port để chắc chúng giữ cùng lời hứa. Ở đây nó nạp cùng dữ liệu vào kho SQLite và kho demo, gọi `dueCycles` và so dãy số kỳ trả về.
+
+Hình dưới đánh dấu phần nào chạy trong từng phép thử.
 
 <svg viewBox="0 0 500 211" role="img" aria-labelledby="arch14-c-t arch14-c-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch14-c-t">Phạm vi ba phép kiểm</title><desc id="arch14-c-d">HTTP dùng SQLite, ca qua port trong demo dùng kho mới, hợp đồng đọc cả hai kho mà không gọi hàm thu.</desc>
+<title id="arch14-c-t">Ba phép thử chạy qua đâu</title><desc id="arch14-c-d">Test qua port chạy hàm thu với kho demo. Test qua HTTP chạy HTTP, hàm thu và kho SQLite. Contract test chỉ đọc kỳ từ cả hai kho.</desc>
 <defs><marker id="arch14-c-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g text-anchor="middle" font-size="15" font-family="sans-serif">
-<text x="174" y="26" fill="currentColor">HTTP</text><text x="263" y="26" fill="currentColor">Hàm thu</text><text x="352" y="26" fill="currentColor">SQLite</text><text x="441" y="26" fill="currentColor">Kho demo</text><text x="64" y="67" fill="currentColor">Port demo</text><text x="174" y="67" fill="currentColor">–</text><rect x="224" y="43" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="263" y="66.5" fill="currentColor">Chạy</text><text x="352" y="67" fill="currentColor">–</text><rect x="402" y="43" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="441" y="66.5" fill="currentColor">Chạy</text><text x="64" y="118" fill="currentColor">HTTP của s2</text><rect x="135" y="94" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="174" y="117.5" fill="currentColor">Chạy</text><rect x="224" y="94" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="263" y="117.5" fill="currentColor">Chạy</text><rect x="313" y="94" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="352" y="117.5" fill="currentColor">Chạy</text><text x="441" y="118" fill="currentColor">–</text><text x="64" y="169" fill="currentColor">Thứ tự kỳ</text><text x="174" y="169" fill="currentColor">–</text><text x="263" y="169" fill="currentColor">–</text><rect x="313" y="145" width="78" height="37" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="352" y="168.5" fill="currentColor">Đọc</text><rect x="402" y="145" width="78" height="37" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="441" y="168.5" fill="currentColor">Đọc</text>
+<text x="174" y="26" fill="currentColor">HTTP</text><text x="263" y="26" fill="currentColor">Hàm thu</text><text x="352" y="26" fill="currentColor">Kho SQLite</text><text x="441" y="26" fill="currentColor">Kho demo</text><text x="64" y="67" fill="currentColor">Qua port</text><text x="174" y="67" fill="currentColor">–</text><rect x="224" y="43" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="263" y="66.5" fill="currentColor">Chạy</text><text x="352" y="67" fill="currentColor">–</text><rect x="402" y="43" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="441" y="66.5" fill="currentColor">Chạy</text><text x="64" y="118" fill="currentColor">Qua HTTP</text><rect x="135" y="94" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="174" y="117.5" fill="currentColor">Chạy</text><rect x="224" y="94" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="263" y="117.5" fill="currentColor">Chạy</text><rect x="313" y="94" width="78" height="37" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="352" y="117.5" fill="currentColor">Chạy</text><text x="441" y="118" fill="currentColor">–</text><text x="64" y="169" fill="currentColor">Contract</text><text x="174" y="169" fill="currentColor">–</text><text x="263" y="169" fill="currentColor">–</text><rect x="313" y="145" width="78" height="37" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="352" y="168.5" fill="currentColor">Đọc</text><rect x="402" y="145" width="78" height="37" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="441" y="168.5" fill="currentColor">Đọc</text>
 </g>
 </svg>
+
+Chỉ đưa vào contract test lời hứa nghiệp vụ cần. Thứ tự thư được người xem hỏi đích danh nên đáng giữ; nếu tiệm chấp nhận mọi thứ tự thì buộc mọi kho theo `ORDER BY` là thừa.
+
+> **Nguồn.** [Martin Fowler, Contract Test](https://martinfowler.com/bliki/ContractTest.html) đề nghị kiểm bản thay thế với chính dịch vụ mà nó mô phỏng bằng một bộ kiểm riêng.
 
 ## 3. Con số và một phép tính thử
 
-Đếm dòng vật lý trong `src` bằng `wc -l`, kể cả dòng trống và chú thích. Với `s1`, tính `routes`, `jobs`, `pricing.ts` và `status.ts` là phía nghiệp vụ. Đếm cả import kiểu, mỗi khai báo một lần. Ba import từ job, hai từ route khách và một từ route admin đi tới database, thư hoặc cổng thẻ. Với `s2`, kiểm cùng chiều từ `src/app` sang `src/adapters`.
+So bản tự import với bản hexagonal của cả app, đếm mọi file mã nguồn, kể cả dòng trống.
 
-| Phép đo | `s1-clean` | `s2-hexagonal` |
+| Đại lượng | Bản tự import | Bản hexagonal |
 |---|---:|---:|
-| File trong `src` | 9 | 12 |
-| Dòng trong `src` | 298 | 404 |
-| Khai báo import toàn `src` | 19 | 26 |
-| Import từ nghiệp vụ sang adapter | 6 | 0 |
-| File phải đọc để lần đủ từ job đến câu tạo đơn | 1 | 4 |
+| File | 9 | 12 |
+| Dòng code | 298 | 404 |
+| Dòng `import` | 19 | 26 |
+| Import từ code nghiệp vụ tới database, thư, cổng thẻ | 6 | 0 |
+| File phải mở để lần từ hàm thu tới câu tạo đơn giao, kể cả file xuất phát | 1 | 4 |
 
-Chênh lệch là 404 − 298 = 106 dòng, tăng 106 / 298 × 100 ≈ 35,6%. Riêng `ports.ts` có 31 dòng. Ngay cả khi bỏ qua cả file đó trong phép đếm, vẫn còn 75 dòng chênh lệch. Một phần nằm ở chỗ dịch HTTP và khởi động, từ 31 dòng của `server.ts` sang 54 + 17 = 71 dòng. Đừng lấy riêng việc file thu tiền giảm từ 53 xuống 26 dòng để kết luận chương trình ngắn hơn.
+Chênh lệch là 404 − 298 = 106 dòng, tức 106 / 298 ≈ 35,6%. Sáu import gồm ba của hàm thu (mục 1.1) và ba của hai file xử lý request. Bốn file phải mở là `charge.ts`, `ports.ts`, `main.ts` (để biết kho nào được chọn) và kho SQLite, tức 3 bước nhảy theo cách đếm của Bài 13.
 
-Thử lần một đơn giao. Ở `s1`, từ dòng 44 của `jobs/charge.ts` đi ngược lên dòng 22 là thấy `INSERT INTO deliveries`. Ở `s2`, đi từ `app/charge.ts` dòng 14 tới `app/ports.ts` dòng 30 để biết chữ ký, mở `main.ts` dòng 10 và 14 để biết kho nào được chọn, cuối cùng tới `adapters/sqlite.ts` dòng 82. Bốn file là chi phí xác minh cả giao ước và nơi nối. Tìm chuỗi `INSERT` vẫn ra ngay một chỗ nhưng chưa cho biết buổi demo có chạy qua nó không.
+> **Chưa đo.** Các con số trên đếm trên code mẫu của khoá. Chưa đo thời gian một người lần từ hàm thu tới câu SQL ở hai bản.
 
-> **Suy luận.** Muốn biết nên giữ phép thử nào, hãy thử cài một lỗi mà nhóm sợ. Trên bản sao, khi ghi `cycle.number + 1` vào đơn giao của SQLite, cả 5 ca qua port vẫn qua. Bộ HTTP báo hỏng kịch bản 3, 5 và 7 cùng test cha. Bộ qua port không chạy câu SQL đó. Bộ HTTP có so bảng đơn giao nên thấy chênh lệch.
+## 4. Mô hình hoá từng bước
 
-## 4. Thực hành
+Chạy demo ngày 14/01, cả kỳ 1 và kỳ 2 đều đến hạn. Dữ liệu mẫu thêm kỳ 2 trước kỳ 1. So kho SQLite với kho demo **quên** sắp xếp.
 
-Dùng Node.js từ 22.18. Từ gốc repo, tạo bản sao tạm. Giữ ba thư mục cạnh nhau vì test HTTP của `s2` dùng bộ so ở `s1` và chạy cả `s0`. Kiểm tra `pwd` trỏ vào thư mục tạm trước khi làm tiếp. Lab chỉ dùng dữ liệu giả, server không có xác thực.
+| Lượt | Kho SQLite | Kho demo không sắp xếp |
+|---:|---|---|
+| 1 | `dueCycles` trả kỳ 1, 2 | `dueCycles` trả kỳ 2, 1 (theo thứ tự thêm) |
+| 2 | Thu kỳ 1, tạo đơn kỳ 1, thư "Đã thu tiền kỳ 1" | Thu kỳ 2, tạo đơn kỳ 2, thư "Đã thu tiền kỳ 2" |
+| 3 | Thu kỳ 2, tạo đơn kỳ 2, thư "Đã thu tiền kỳ 2" | Thu kỳ 1, tạo đơn kỳ 1, thư "Đã thu tiền kỳ 1" |
 
-```bash
-cd labs/architecture
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R s0-crud s1-clean s2-hexagonal "$WORK/" && cd "$WORK"
-pwd
-(cd s1-clean && npm test -s)
-```
+Tổng tiền và số đơn bằng nhau, chỉ thứ tự khác. Contract test so dãy số kỳ ở lượt 1 nên bắt được.
 
-Bản đầu báo `# pass 13` và `# fail 0`. Mở `s1-clean/src/jobs/charge.ts`, chỉ ra câu quyết định khi nào được gửi thư và câu thực sự ghi đơn. Đối chiếu bốn vị trí ở mục 3 rồi chạy bản sau.
-
-```bash
-(cd s2-hexagonal && npm test -s)
-for version in s1-clean s2-hexagonal; do
-  (cd "$version" && wc -l $(find src -name '*.ts'))
-done
-```
-
-Bản sau cũng báo 13 test qua. Đọc dòng `total` ở hai bảng để kiểm lại 298 và 404. Giờ thêm chương trình demo nằm cạnh bản sao `s2`. Nó có điểm khởi động riêng nên người chạy server cũ vẫn dùng đúng cấu hình cũ.
-
-```bash
-cp -R "$LAB/arch-14-adapter-moi" . && cd arch-14-adapter-moi
-```
-
-Mở `memory.ts`. Với đúng một gói, `pending` là bảng tra theo số kỳ, giữ ngày đến hạn của các kỳ chưa thu thành công. Khi thu được tiền, kho xoá kỳ đó khỏi bảng và ghi một đơn vào mảng `deliveries`. Khi thu lỗi, kỳ vẫn có thể được thử lại. Đọc phần lấy kỳ trước khi xem cách nối.
-
-```ts
-    dueCycles(today) {
-      return [...pending]
-        .filter(([, due]) => due <= today)
-        .sort(([a], [b]) => a - b)
-        .map(([number]) => ({ ...current, number, price: 18.9 }));
-    },
-```
-
-Mở `fixture.ts` để xác nhận ngày 07/01/2030 chỉ kỳ 1 đến hạn, ngày 14/01 có cả hai. Tại `demo.ts`, ba dòng sau thay chỗ khởi động server.
-
-```ts
-const { store, deliveries } = memoryBilling();
-const charge = billing(store, chargeCard, sendMail);
-await charge(second);
-```
-
-Chạy thử, kiểm hợp đồng và so toàn bộ cây `src/app` với bản gốc. Dòng cuối chỉ in khi `diff` không thấy khác biệt.
-
-```bash
-npm run -s demo
-npm test -s | grep -E '^# (SQLite|Demo|pass|fail)'
-diff -ru "$LAB/s2-hexagonal/src/app" ../s2-hexagonal/src/app && echo "src/app không đổi"
-```
-
-```text
-Cent đã yêu cầu: 1889, 1889
-Thứ tự giao: 1, 2
-Thư: Đã thu tiền kỳ 1 | Đã thu tiền kỳ 2
-# SQLite 1, 2
-# Demo 1, 2
-# pass 3
-# fail 0
-src/app không đổi
-```
-
-Mở `port.test.ts`. Chạy lại ngày đầu hai lần vẫn chỉ có một yêu cầu 1.889 cent và một đơn với `amount` bằng 18,9. Phép lấy phần nguyên ở `chargeWithFlooredCents` giữ nguyên lỗi làm tròn của bản trước. Đừng dùng kết quả so khớp này để xác nhận giá thu đúng.
-
-Cố ý làm hỏng kho trên bản sao. Mở `memory.ts` ngay tại thư mục đang đứng, xoá riêng dòng `.sort(([a], [b]) => a - b)`. Giữ nguyên thứ tự trong `fixture.ts`. Chạy riêng từng phép thử để không lẫn ca qua với ca hỏng.
-
-```bash
-node --test port.test.ts | grep -E '^# (pass|fail)'
-node --test contract.test.ts > result.txt
-echo "contract=$?"
-grep -E '^(# (SQLite|Demo|pass|fail)|not ok)' result.txt
-npm run -s demo
-```
-
-```text
-# pass 1
-# fail 0
-contract=1
-# SQLite 1, 2
-# Demo 2, 1
-not ok 2 - kho demo trả kỳ theo số
-# pass 1
-# fail 1
-Cent đã yêu cầu: 1889, 1889
-Thứ tự giao: 2, 1
-Thư: Đã thu tiền kỳ 2 | Đã thu tiền kỳ 1
-```
-
-Tự tìm chỗ đầu tiên hai đường chạy khác nhau. Nếu sửa bằng cách đảo hai dòng dữ liệu mẫu, phép thử nào sẽ xanh trở lại và lỗi nào vẫn còn? Xem `checkOrder` trong `contract.test.ts`.
+**Đổi một chi tiết.** Contract test chạy với ngày 07/01 thay vì 14/01. Hôm đó chỉ kỳ 1 đến hạn, danh sách có một phần tử, nên sắp hay không sắp đều ra cùng kết quả. Test xanh dù kho demo vẫn sai, nên ngày thử phải có ít nhất hai kỳ đến hạn.
 
 <details>
-<summary>Đối chiếu với thứ tự nạp</summary>
+<summary>Sửa bằng cách đảo lại dữ liệu mẫu cho kỳ 1 thêm trước có được không?</summary>
 
-`Map` duyệt theo thứ tự chèn. Khi lọc ngày thứ hai, cả hai kỳ đều còn nên dãy 2, 1 đi thẳng tới vòng lặp. SQLite sắp theo số kỳ dù nhận dữ liệu giống hệt. Đảo đầu vào thành 1, 2 khiến cả bộ qua, nhưng lần nạp ngược tiếp theo lại hỏng. Ca một kỳ có chạy qua kho mới, chỉ thiếu dữ liệu phân biệt hai cách làm. Test HTTP cũ thậm chí không nạp kho mới.
+Test sẽ xanh nhưng kho demo vẫn không sắp xếp, nên lần sau thêm dữ liệu theo thứ tự khác là lỗi quay lại. Phải sửa kho demo cho sắp theo mã gói rồi số kỳ.
 
 </details>
-
-Khôi phục file trong bản sao, kiểm ba test đều qua và thứ tự giao trở về 1, 2.
-
-```bash
-cp "$LAB/arch-14-adapter-moi/memory.ts" .
-npm test -s
-npm run -s demo
-diff -ru "$LAB/s2-hexagonal/src/app" ../s2-hexagonal/src/app
-cd "$LAB"
-```
 
 ## 5. Khi nào không dùng
 
-Đừng đếm số phương thức để ấn định số port. Hãy lấy một đề nghị tách cụ thể, tìm người gọi và thử thay bản triển khai. Với kho demo, bốn thao tác cùng phục vụ một tác vụ. Tách thành bốn đối số độc lập còn cho phép nối phần đọc vào kho này, phần ghi vào kho khác mà không ai có ý đó.
+**Port cho một công thức tính toán.** `price` chỉ tính từ giá và số lượng, không gọi ra ngoài, và chỉ có một cách tính. Bọc nó sau một port bắt người sửa giá phải mở `main.ts` để tìm xem cách tính nào được chọn, trong khi chỉ có một. Cứ gọi thẳng hàm.
 
-| Câu hỏi trước khi tách | Giữ chung hoặc gọi thẳng | Tách một port |
-|---|---|---|
-| Có ai cần chọn cách thực hiện riêng? | Mọi nơi đều dùng cùng phép tính | Demo dùng bộ nhớ, server dùng SQLite |
-| Người gọi cần biết bao nhiêu? | Cùng dùng đủ một nhóm thao tác | Job bị buộc làm thêm cả màn admin |
-| Có cam kết nào kiểm được? | Chỉ lặp lại chữ ký hàm sẵn có | Có thể thử từ chối, mất mạng hoặc thứ tự kỳ |
+**Thêm port phía vào khi phía vào đã là một hàm.** Hàm thu đã nhận ngày, nên HTTP và test gọi thẳng nó với ngày nào cũng được. Bọc thêm một lớp cùng tham số không thêm được ca thử nào.
 
-Nếu chỉ tính từ giá và số lượng, gọi hàm thuần. Một `PricingPort` chuyển nguyên tham số cho công thức duy nhất sẽ khiến người sửa giá phải tìm một lựa chọn chưa từng tồn tại.
-
-Nếu đầu vào đã là hàm nhận ngày, để HTTP và test gọi thẳng. Bọc thêm một lớp có cùng chữ ký không giúp thử ngày khác. Cũng không cần dịch vụ đồng hồ vì người gọi đã chọn ngày.
-
-Nếu buổi demo cần trình bày chính câu SQL và thứ tự đọc nhiều gói, dùng luôn SQLite với `:memory:`. Kho vừa viết cố định một gói và một giá, không kiểm được sắp xếp giữa các gói. Mở rộng nó cho mọi bảng sẽ tạo thêm một chương trình phải bảo trì song song.
-
-Ngay khi đáng tách, bạn vẫn phải nuôi bộ kiểm chung. Kho mẫu chỉ có ngày hợp lệ, số kỳ khác nhau và hai dòng mới. Với dữ liệu cũ, hãy tìm gói có kỳ thất bại xen kỳ chờ, ngày trống hoặc ngày lưu khác định dạng. Hỏi bên vận hành muốn xử lý chúng thế nào rồi thêm ca tương ứng trước khi đổi kho. Còn nếu một lần ghi dừng giữa chừng, biết thứ tự đúng cũng chưa đủ để biết database còn giữ được gì.
+**Demo cần chính câu SQL.** SQLite chạy được không cần mạng, cả trong bộ nhớ với dữ liệu mẫu. Nếu demo cần thứ tự đọc của nhiều gói, dùng kho SQLite như vậy; mở rộng kho demo cho mọi bảng là thêm một chương trình phải bảo trì song song.
 
 ## 6. Tự kiểm
 
-**1. Vì sao không cần sửa `main.ts` khi thêm kho demo dù đây là nơi chọn kho?**
+**1. Vì sao không cần sửa `main.ts` khi thêm kho demo, dù đó là nơi chọn kho?**
 
 <details>
 <summary>Đáp án</summary>
 
-`main.ts` khởi động server. Buổi demo là một chương trình khác có `demo.ts` tự nối cùng hàm `billing` với kho mới. Nếu muốn chính server dùng kho mới, phải xem lại cả hai nơi dùng `store` còn lại.
+`main.ts` là composition root của server. Buổi demo là một chương trình khác, có composition root riêng là `demo.ts`, tự nối `makeCharge` với kho demo.
 
 </details>
 
-**2. Vì sao test HTTP trả 200 vẫn có thể thấy đơn ghi sai kỳ?**
+**2. Vì sao test qua HTTP thấy được đơn giao ghi sai số kỳ dù mọi response đều là 200?**
 
 <details>
 <summary>Đáp án</summary>
 
-Bộ so còn đọc bảng đơn giao sau từng yêu cầu. Sai số kỳ làm dữ liệu khác bản gốc dù response giống nhau. Chỉ gửi HTTP và kiểm mã 200 sẽ bỏ lọt lỗi.
+Bộ so còn đọc bảng đơn giao sau mỗi request và so với bản tự import, nên sai số kỳ lộ ra dù response giống hệt.
 
 </details>
 
-**3. Vì sao test chung cần nạp kỳ 2 trước kỳ 1?**
+**3. Vì sao contract test phải thêm kỳ 2 trước kỳ 1?**
 
 <details>
 <summary>Đáp án</summary>
 
-Nạp thuận khiến thứ tự chèn trùng thứ tự đã hứa. Đảo đầu vào và cho cả hai kỳ cùng đến hạn mới buộc hai cách lấy dữ liệu bộc lộ khác biệt.
+Nếu thêm theo thứ tự 1, 2, thứ tự thêm trùng với thứ tự đã hứa, nên kho không sắp xếp vẫn trả đúng. Chỉ khi thêm ngược và có hai kỳ cùng đến hạn, hai kho mới lộ khác biệt.
 
 </details>
 
-**Ôn lại — Bài 13. Khi hàm thu gọi `store.recordPayment`, phụ thuộc mã nguồn qua biên đi về phía nào?**
+**Ôn lại — Bài 13. Lúc chạy, hàm thu gọi `store.recordPayment` của kho SQLite. Trong mã nguồn, mũi tên phụ thuộc qua ranh giới trỏ về phía nào?**
 
 <details>
 <summary>Đáp án</summary>
 
-Lúc chạy, tác vụ gọi ra kho. Trong mã nguồn, adapter nhập kiểu `Billing` của ứng dụng. Hàm thu chỉ cần biết kiểu đó và không cần tra file SQLite hay kho demo.
+Vào phía nghiệp vụ. Lúc chạy, hàm thu gọi ra kho; nhưng trong mã nguồn, adapter SQLite import kiểu `CycleStore` của nghiệp vụ, còn hàm thu không import file SQLite nào.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[be-05-testing]] — Đọc khi cần phân bổ ca thử giữa hàm, adapter và đường HTTP.
-- [[sd-28-payment-system]] — Đọc khi cần phân biệt từ chối rõ ràng với mất phản hồi sau khi gửi yêu cầu thu.
-- [[msg-12-schema-registry]] — Đọc khi dữ liệu qua biên được gửi thành thông điệp và hai phía nâng phiên bản khác lúc.
+- [[be-05-testing]] — chia ca thử giữa hàm thu, adapter và đường HTTP.
+- [[sd-28-payment-system]] — phân biệt cổng thẻ từ chối rõ ràng với mất phản hồi sau khi đã gửi yêu cầu trừ tiền.
+- [[msg-12-schema-registry]] — khi dữ liệu qua ranh giới thành thông điệp và hai phía nâng phiên bản không cùng lúc.
 
-→ **Bài 15 — Nghiệp vụ gặp database** — Nếu lưu gói thành công rồi tạo lịch thất bại, ai chịu trách nhiệm để lần đọc sau không thấy một gói thiếu kỳ?
+→ **Bài 15 — Nghiệp vụ gặp database** — nếu lưu gói thành công rồi tạo lịch kỳ thất bại, ai bảo đảm không còn lại một gói thiếu kỳ?

@@ -1,139 +1,54 @@
-# Bài 14
+# Bài 14 — Kiểm tra bản viết lại
 
-## Gate
+Phần chữ có 12945 ký tự sau khi bỏ SVG. Bỏ lab, lệnh, output, hộp đoán trước, tên bản `s1`/`s2` (gọi "bản trước" / "bản hexagonal"), giá 18,9 và 1889 cent vì không dùng lại. Kịch bản demo giờ thay cả ba adapter (kho demo, cổng thẻ giả, thư giả) trong `demo.ts`; bản cũ giữ `chargeCard`/`sendMail` của lab vốn đã ghi vào mảng. Giữ các con số 9→12 file, 298→404 dòng (+106, ≈35,6%), 19→26 import, 6→0 import ra adapter, 1→4 file phải mở; giữ phép thử cài lỗi `cycle.number + 1` (5 ca qua port vẫn xanh, HTTP báo 3 kịch bản). Bỏ chi tiết 31 dòng `ports.ts`, 53→26 và 31→71 dòng. Giữ hai hình (ab-toggle server/demo, ma trận ba phép thử), đổi nhãn cho một tên xuyên suốt: "Hàm thu", "Kho SQLite", "Kho demo", "Cổng thẻ", "Thư", "Qua port / Qua HTTP / Contract". Đã render từng hình bằng `rsvg-convert -b white` và xem PNG.
 
-Chạy gate-arch.py, check-visuals.py, check-emoji.py theo brief trên riêng bài, rồi git diff --check (exit 0, không in gì). Đã render cả ba SVG bằng rsvg-convert -b white và xem PNG.
+## Kết quả bốn gate
 
-```text
-arch-14-dung-hexagonal.md: 17129 ký tự, 3 svg, 3 nhãn -> PASS
+~~~
+arch-14-dung-hexagonal.md: 12945 ký tự, 3 svg -> PASS
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 1, icon dùng 0
 OK: 1 file sạch emoji
-```
+git diff --check — exit 0, không có output
+~~~
 
-## Lab trên Node 22.23.4
+## Thuật ngữ
 
-Trích output thực, bỏ cảnh báo SQLite và stack trace. Bước hỏng chạy trong bản sao mktemp.
+Số dòng tính trên file thật (kể cả SVG), sau lượt sửa.
 
-```text
-9 src/status.ts
-       5 src/mailer.ts
-      22 src/pricing.ts
-      53 src/jobs/charge.ts
-       8 src/gateway.ts
-      31 src/server.ts
-      40 src/db.ts
-      29 src/routes/admin.ts
-     101 src/routes/subscriptions.ts
-     298 total
-1..6
-# tests 13
-# suites 0
-# pass 13
-# fail 0
-# cancelled 0
-# skipped 0
-# todo 0
-# duration_ms 140.06125
-       9 src/app/status.ts
-      22 src/app/pricing.ts
-      23 src/app/admin.ts
-      18 src/app/types.ts
-      93 src/app/subscriptions.ts
-      31 src/app/ports.ts
-      26 src/app/charge.ts
-      17 src/main.ts
-       5 src/adapters/mailer.ts
-      54 src/adapters/http.ts
-      98 src/adapters/sqlite.ts
-       8 src/adapters/gateway.ts
-     404 total
-1..6
-# tests 13
-# suites 0
-# pass 13
-# fail 0
-# cancelled 0
-# skipped 0
-# todo 0
-# duration_ms 140.646125
-s1-clean/src/jobs/charge.ts:18:function recordPayment(cycle: DueCycle, amount: number) {
-s1-clean/src/jobs/charge.ts:22:  db.prepare("INSERT INTO deliveries (subscription_id, cycle_number, status) VALUES (?, ?, ?)")
-s1-clean/src/jobs/charge.ts:44:      recordPayment(cycle, amount);
-s2-hexagonal/src/app/charge.ts:7:export function billing(store: Billing, collect: CollectPayment, notify: Notify) {
-s2-hexagonal/src/app/charge.ts:14:        store.recordPayment(cycle, amount);
-s2-hexagonal/src/app/ports.ts:30:  recordPayment(cycle: DueCycle, amount: number): void;
-s2-hexagonal/src/main.ts:10:export const { db, store } = openStore(process.env.DB_FILE ?? ":memory:");
-s2-hexagonal/src/main.ts:14:  billing(store, chargeCard, sendMail),
-s2-hexagonal/src/adapters/sqlite.ts:6:export function openStore(filename: string) {
-s2-hexagonal/src/adapters/sqlite.ts:78:    recordPayment(cycle, amount) {
-s2-hexagonal/src/adapters/sqlite.ts:82:      db.prepare("INSERT INTO deliveries (subscription_id, cycle_number, status) VALUES (?, ?, ?)")
-Cent đã yêu cầu: 1889, 1889
-Thứ tự giao: 1, 2
-Thư: Đã thu tiền kỳ 1 | Đã thu tiền kỳ 2
-# SQLite 1, 2
-# Demo 1, 2
-# pass 3
-# fail 0
-src/app không đổi
---- bản hỏng ---
-# pass 1
-# fail 0
-contract=1
-# SQLite 1, 2
-# Demo 2, 1
-not ok 2 - kho demo trả kỳ theo số
-# pass 1
-# fail 1
-Cent đã yêu cầu: 1889, 1889
-Thứ tự giao: 2, 1
-Thư: Đã thu tiền kỳ 2 | Đã thu tiền kỳ 1
---- khôi phục ---
-# SQLite 1, 2
-# Demo 1, 2
-# pass 3
-# fail 0
-Cent đã yêu cầu: 1889, 1889
-Thứ tự giao: 1, 2
-Thư: Đã thu tiền kỳ 1 | Đã thu tiền kỳ 2
-src/app không đổi
-use-cases [57.110208, 58.913834, 60.020875, 58.747125, 58.581875, 58.924, 60.902125] 58.913834
-behavior [141.827584, 138.144625, 140.978334, 138.901334, 140.65575, 140.416542, 139.947875] 140.416542
-# pass 5
-# fail 0
-    not ok 3 - hai màn hình, N+1, thu nhiều kỳ theo thứ tự và chạy lại
-    not ok 5 - thử lại thành công sau khi thay thẻ
-    not ok 7 - ghi kỳ thất bại sau khi thu tiền, chạy lại thu trùng
-not ok 1 - s2-hexagonal giữ hành vi HTTP, SQLite, mail và thanh toán của s0
-# pass 4
-# fail 4
-src khôi phục
-1..6
-# tests 13
-# suites 0
-# pass 13
-# fail 0
-# cancelled 0
-# skipped 0
-# todo 0
-# duration_ms 141.966834
-```
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| gói đăng ký, kỳ, lịch chạy tự động, hàm thu | 7 | 7 |
+| cổng thẻ | 9 | 9 |
+| thư | 10 | 10 |
+| luật mất mạng không tính lần lỗi | 12 | 12 |
+| SQLite, bản tự import | 14 | 14 |
+| port, adapter, composition root | 35 (tiêu đề 1.3) | 37 |
+| phía vào, phía ra | 41 | 41 |
+| kho = port `CycleStore` | 42 | 42 |
+| DueCycle | 46 (khai báo trong code) | 46 |
+| cents, amount | 46 (code) | 58 |
+| makeCharge, price | 58 | 58 |
+| sqliteStore (kho SQLite), demoStore (kho demo) | 76 | 76 |
+| mũi tên trong hình Server/Demo là lời gọi lúc chạy | 86 | 86 |
+| test qua port, test qua HTTP | 107 (tiêu đề 1.4) | bảng ngay dưới |
+| bí danh `c`, `s` trong SQL | 138 | 138 |
+| câu SQL không lọc gói đã huỷ | 146 | 146 |
+| Map | 148 | 148 |
+| contract test | 152 | 152 |
+| bước nhảy (so với file phải mở) | 180 | 180 |
 
-## Đối chiếu nguồn
+Chỗ còn phân vân: bảng đếm dòng là số đo trên lab cũ (report cũ), nay bài không còn lab nên ghi "đếm trên code mẫu của khoá". Đã cắt con số 5 ca / 3 kịch bản vì chưa được giới thiệu trong bài.
 
-Mệnh đề | Trích nguyên văn tiếng Anh | URL
----|---|---
-Nhiều adapter cho cùng port | There will typically be multiple adapters for any one port | https://alistair.cockburn.us/hexagonal-architecture/
-Có thể dùng kho thay thế | adapter to a "mock" database, one that sits in memory | https://alistair.cockburn.us/hexagonal-architecture/
-Đối chiếu bản giả với bên được mô phỏng | These check that all the calls against your test doubles return the same results as a call to the external service would. | https://martinfowler.com/bliki/ContractTest.html
+## Lượt sửa sau đọc thử (22/12)
 
-## Đề nghị OPENINGS.md
-
-| 14 | Còn một giờ đến buổi demo ngoại tuyến | Chưa có tài khoản cổng thẻ, dữ liệu nạp kỳ 2 trước kỳ 1, cần kiểm thứ tự đơn và thư |
-
-## Giới hạn và chỗ chưa chắc
-
-Đối chiếu reports/s2-hexagonal.md với wc -l, grep và test chạy lại. Đếm 19 và 26 khai báo import, trong đó nghiệp vụ ra adapter là 3 + 2 + 1 = 6 và 0. Đường đọc đủ 1 và 4 file tính cả chữ ký và nơi nối. Output trên gồm thêm trung vị 7 lượt mỗi bộ (ms), rồi phép thử độc lập đổi số kỳ ghi đơn thành cycle.number + 1 ở bản sao SQLite, sau đó khôi phục. Test cha hỏng theo 3 ca con. Không suy chi phí mỗi request từ hai bộ khác nhau.
-
-Chỉ mô phỏng Billing cho một gói, hai kỳ, không kết luận tương đương đa gói hay mọi lỗi. Cả s1 và s2 đều có cổng và thư giả. Bản demo chạy bằng điểm khởi động riêng trong arch-14-adapter-moi, diff -ru src/app rỗng. Có sẵn trong server lab là thiếu xác thực, trả thông báo lỗi thô, không dùng dữ liệu thật. Không sửa các bản gốc. Không đo thời gian người đọc lần code.
-
-Cả hai lab qua TypeScript 5.9.3 strict, noEmit, erasableSyntaxOnly với @types/node 22 cài tạm. mr-pattern-scan origin/main xét 0 file do file mới chưa track, đã soát tay và kiểm đoạn trích TypeScript với mã nguồn.
+- 1.2 thêm lý do thật cho kho demo: laptop demo không được chép database thật (có email, mã thẻ khách). Cổng thẻ giả, thư giả thay cho mạng và tài khoản thử.
+- Đổi tên: kiểu port kho `Billing` thành `CycleStore`, hàm tạo `billing(...)` thành `makeCharge(...)`. "Kho" định nghĩa là port `CycleStore`; hai adapter là `sqliteStore` (kho SQLite) và `demoStore` (kho demo); `store` chỉ là tên tham số.
+- 2.1: lý do gộp là "bốn thao tác cùng đọc, ghi một nguồn dữ liệu là bảng kỳ"; tách bốn tham số được nói rõ là rủi ro (đọc kho demo, ghi kho SQLite).
+- 1.1: nói rõ một lịch chạy tự động gửi request HTTP kèm ngày mỗi sáng; nêu luật "mất mạng không tính là lần lỗi" ngay ở 1.1, trước khi 1.4 và 2.1 dùng.
+- Mục 3: hàng 6 → 0 đổi thành "import từ code nghiệp vụ tới database, thư, cổng thẻ", giải thích 6 = 3 của hàm thu + 3 của hai file xử lý request; "file phải mở" ghi rõ kể cả file xuất phát, quy ra 3 bước nhảy theo Bài 13. Cắt "5 ca / 3 kịch bản" cùng đoạn cài lỗi (ý đó đã có ở bảng 1.4 và câu tự kiểm 2).
+- Nêu đơn vị `amount` (đơn vị tiền của gói) và `cents` (xu), giải thích `price`. Khai báo `DueCycle` trong code ports.ts.
+- "Bản trước" thống nhất thành "bản tự import" ở 1.4, mục 3, tự kiểm.
+- SQL in đủ `SELECT … FROM … JOIN` để có bí danh `c`, `s`; ghi rõ câu không lọc gói đã huỷ, hàm thu tự bỏ qua.
+- Hình Server/Demo: câu dẫn ghi "mũi tên là lời gọi lúc chạy, không phải chiều import"; ghi chú tab Server bỏ câu thứ hai.
+- Viết lại các câu ở 1.2 (bước 2), mục 5 (port cho công thức, port phía vào).
+- Để giữ dưới 13.000 ký tự: bỏ đoạn kiểu TypeScript so theo hình dạng, rút đoạn contract test thừa, rút đáp án chi tiết đổi dữ liệu.

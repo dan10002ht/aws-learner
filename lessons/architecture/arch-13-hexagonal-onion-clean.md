@@ -1,303 +1,236 @@
 # Bài 13 — Hexagonal, Onion, Clean
 
-## 1. Tình huống
+## 1. Bắt đầu từ ví dụ
 
-Ba thành viên gửi vào nhóm ba bài viết trên mạng, mỗi người bảo vệ một sơ đồ cho phần thu tiền cà phê. Người thứ nhất vẽ lục giác, người thứ hai vẽ củ hành, người thứ ba khoanh riêng một vòng cho từng việc ứng dụng làm. Đến lúc đặt ba bản code cạnh nhau, cả nhóm thấy cùng một chuyện lạ. File đọc SQLite nào cũng import kiểu dữ liệu từ phía nghiệp vụ, còn file quyết định có huỷ gói hay không chẳng hề import SQLite. Nếu cả ba cùng đảo một mũi tên, họ còn bất đồng ở đâu và bạn có cần làm theo không?
+### 1.1 App và luật cần giữ
 
-## ⏸ Dừng lại — đoán trước
+Ở khoá này ta làm app cho một tiệm cà phê bán **gói đăng ký**: khách trả tiền bằng thẻ mỗi kỳ, tiệm giao cà phê theo lịch. Khi thu tiền một kỳ bị lỗi (thẻ hết hạn, không đủ tiền), tiệm áp luật:
 
-Bạn đặt điểm dừng trong hàm quyết định trạng thái gói sau một lần thu lỗi. Bấm đi vào lời gọi lấy số lần lỗi cũ, trình gỡ lỗi mở ngay file SQLite. Bạn kết luận được gì?
+> Lần thu lỗi thứ 1 và thứ 2: gói chuyển sang quá hạn thanh toán (`past_due`). Lần thu lỗi thứ 3: gói bị huỷ (`cancelled`).
 
-- A. Cả ba bản đều sai vì từ nghiệp vụ vẫn chạy ra database.
-- B. Chỉ biết hàm nào chạy tiếp. Muốn biết ai phụ thuộc ai còn phải xem nơi khai báo và nơi chọn hàm đọc.
-- C. Đã có ít nhất hai file nên nghiệp vụ và database chắc chắn tách được.
+Số lần thu lỗi đã xảy ra được lưu trong database **SQLite**, loại database nằm gọn trong một file. Ta dùng hai gói làm ví dụ: gói **a** đã lỗi 1 lần, gói **b** đã lỗi 2 lần.
 
-## 2. Cơ chế
+### 1.2 Muốn thử luật mà phải mở database
 
-### 2.1 Hai mũi tên trên cùng một lời gọi
-
-Chọn B. Bạn đang theo dõi luồng điều khiển, tức thứ tự chương trình trao việc cho các hàm khi chạy. Mở riêng file quyết định trạng thái, thử che thư mục SQLite đi rồi đọc lại các tên cần tra cứu. Nếu có một cái tên chỉ giải thích được bằng cách mở thư mục vừa che, bạn đã tìm thấy một phụ thuộc trong mã nguồn. Đó là câu hỏi khác với câu “hàm nào chạy tiếp?”.
-
-**Cả Hexagonal, Onion và Clean đều giữ nghiệp vụ độc lập với công nghệ bằng cách cho phụ thuộc trong mã nguồn qua ranh giới trỏ vào trong, dù lúc chạy nghiệp vụ vẫn gọi ra ngoài.**
-
-Xét một use case, tức một việc ứng dụng làm theo yêu cầu của người gọi. Khi vừa nhận kết quả thu tiền thất bại, ta muốn biết gói chuyển sang nợ tiền hay bị huỷ. Lần thứ ba thì huỷ. Đầu vào có mã gói, còn số lần lỗi đã ghi nằm ở SQLite. Lab chỉ tính trạng thái tiếp theo, chưa lưu kết quả và cũng chưa gửi thư.
-
-Ở bản đầu, `truoc/app/failure.ts` tự tìm hàm đọc bằng tên file. Chuyển file sang chỗ khác mà quên sửa dòng đầu, chương trình không nạp được cả phép so sánh với 3.
+Hàm quyết định trạng thái sau một lần thu lỗi được viết như sau:
 
 ```ts
-import { failures } from "../adapters/sqlite.ts";
+// app/failure.ts
+import { failures } from "../db/sqlite.ts";
 
 export function afterFailure(id: string) {
   return failures(id) + 1 >= 3 ? "cancelled" : "past_due";
 }
 ```
 
-Ở bản sau, phía ứng dụng tự nói nó cần gì. Trong `sau/app/port.ts` chỉ có một dòng.
+`failures(id)` mở SQLite, đọc số lần lỗi đã ghi. Cộng 1 cho lần vừa lỗi, đủ 3 thì huỷ.
 
-```ts
-export type Failures = (id: string) => number;
-```
+Một đồng nghiệp muốn viết test cho đúng phép so với 3, chạy trên máy không cài SQLite:
 
-Kiểu này mô tả phần gọi được của một port, tức giao ước cho một cuộc trao đổi có mục đích qua biên ứng dụng. Hai bên còn phải thoả thuận con số ấy nghĩa là gì. Ở đây nó đếm các lần lỗi đã ghi trước lần vừa nhận. Nếu bên đọc tính luôn lần mới, ứng dụng sẽ cộng lần đó hai lần. TypeScript vẫn thấy cả hai đều trả số.
+1. Test import `afterFailure` từ `app/failure.ts`.
+2. File đó import ngay `db/sqlite.ts`, nên module SQLite bị nạp trước khi test kịp chạy dòng nào.
+3. Máy không có SQLite, test dừng với lỗi nạp module. Cả hai ca a và b đều không chạy được, dù phép so chỉ là một dòng cộng và so.
 
-Đọc `sau/app/failure.ts` từ trái sang phải. Chữ hoa `Failures` là kiểu mà người viết hàm yêu cầu. Chữ thường `failures` là giá trị do người gọi đưa vào. Phép cộng không đổi.
+### 1.3 Đảo chiều phụ thuộc là gì
 
-```ts
-import type { Failures } from "./port.ts";
+**Đảo chiều phụ thuộc là để phía nghiệp vụ tự khai báo thứ nó cần, rồi cho phía công nghệ viết phần đáp ứng khai báo đó.** Khi ấy file nghiệp vụ không còn import file database; ngược lại, file database import khai báo của nghiệp vụ.
 
-export function afterFailure(id: string, failures: Failures) {
-  return failures(id) + 1 >= 3 ? "cancelled" : "past_due";
-}
-```
+Hình dung ổ cắm điện: ngôi nhà quy định hình dạng ổ, mỗi thiết bị làm phích cắm khớp với ổ, và thay quạt bằng đèn không phải đục tường. Trong code, ổ cắm gọi là **port**, phích cắm gọi là **adapter**.
 
-Adapter là phần dịch giữa giao ước ấy và cách nói riêng của một công nghệ. Adapter SQLite nhận mã gói, gắn nó vào câu SQL, lấy cột `failed_count` rồi trả về một số. Chính nó khai báo phải đáp ứng `Failures`. Đổi tab trên hình và theo dõi chỗ mũi tên cắt đường đứt nét.
+1. **Port** là kiểu do phía nghiệp vụ định nghĩa, nói "tôi cần hỏi số lần lỗi của một gói":
+
+   ```ts
+   // app/port.ts
+   export type Failures = (id: string) => number;
+   ```
+
+2. Hàm nghiệp vụ nhận port qua tham số, chỉ import kiểu nằm cạnh nó:
+
+   ```ts
+   // app/failure.ts
+   import type { Failures } from "./port.ts";
+   export function afterFailure(id: string, failures: Failures) {
+     return failures(id) + 1 >= 3 ? "cancelled" : "past_due";
+   }
+   ```
+
+3. **Adapter SQLite** (file `adapters/sqlite.ts`) là hàm nhận mã gói, chạy câu SQL, trả về một số. File này import kiểu `Failures` để TypeScript kiểm nó đúng khuôn.
+4. **File khởi động** `main.ts` là nơi duy nhất biết cả hai bên. Nó import adapter, đặt tên `sqliteFailures`, rồi gọi `afterFailure("b", sqliteFailures)`. Test thì truyền một hàm giả, ví dụ `() => 2`, và không cần SQLite.
+
+Port còn hứa cả ý nghĩa: con số là **số lần lỗi đã ghi trước lần vừa nhận**. TypeScript không kiểm được lời hứa này (mục 3 cho thấy cái giá).
+
+### 1.4 Luồng điều khiển khác phụ thuộc mã nguồn thế nào
+
+Đảo chiều phụ thuộc không đổi thứ tự chạy. Lúc chạy, nghiệp vụ vẫn gọi ra database. Cái đổi là ai phải biết tên ai.
+
+| Luồng điều khiển | Phụ thuộc mã nguồn |
+|---|---|
+| Lúc chạy, hàm nào gọi hàm nào | Lúc đọc code, file nào phải biết tên do file nào định nghĩa |
+| Xem bằng trình gỡ lỗi (debugger) | Xem bằng dòng `import` |
+
+Dùng lệnh step into của trình gỡ lỗi tại lời gọi `failures(id)` trong `afterFailure`, ta vào file SQLite ở cả code mục 1.2 lẫn mục 1.3, nên cách này không cho biết mũi tên phụ thuộc.
 
 <ab-toggle data-labels="Mã nguồn|Lúc chạy">
 <svg viewBox="0 0 500 198" role="img" aria-labelledby="arch13-0-t arch13-0-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch13-0-t">Khi đọc import</title><desc id="arch13-0-d">Hai bên cùng import kiểu ở trong ứng dụng.</desc>
+<title id="arch13-0-t">Phụ thuộc mã nguồn</title><desc id="arch13-0-d">afterFailure và adapter SQLite cùng import port Failures nằm trong phía nghiệp vụ.</desc>
 <defs><marker id="arch13-0-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g text-anchor="middle" font-size="15" font-family="sans-serif">
-<text x="148" y="23" fill="currentColor">Trong ứng dụng</text><text x="407" y="23" fill="currentColor">Bên ngoài</text><path d="M310 5V192" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 5"/><rect x="12" y="48" width="144" height="43" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="84" y="74.5" fill="currentColor">afterFailure</text><rect x="328" y="48" width="158" height="43" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="407" y="74.5" fill="currentColor">failures · SQLite</text><rect x="103" y="139" width="164" height="42" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="185" y="165" fill="currentColor">Kiểu Failures</text><path d="M84 91V116H146V138" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-0-m)"/><path d="M407 91V160H268" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-0-m)"/><text x="359" y="149" fill="currentColor">import type</text>
+<text x="148" y="23" fill="currentColor">Phía nghiệp vụ</text><text x="407" y="23" fill="currentColor">Phía công nghệ</text><path d="M310 5V192" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 5"/><rect x="12" y="48" width="144" height="43" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="84" y="74.5" fill="currentColor">afterFailure</text><rect x="328" y="48" width="158" height="43" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="407" y="74.5" fill="currentColor">Adapter SQLite</text><rect x="103" y="139" width="164" height="42" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="185" y="165" fill="currentColor">Port Failures</text><path d="M84 91V116H146V138" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-0-m)"/><path d="M407 91V160H268" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-0-m)"/><text x="359" y="149" fill="currentColor">import type</text>
 </g>
 </svg>
 <svg viewBox="0 0 500 198" role="img" aria-labelledby="arch13-1-t arch13-1-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch13-1-t">Khi chạy</title><desc id="arch13-1-d">Ứng dụng gọi hàm của adapter.</desc>
+<title id="arch13-1-t">Luồng điều khiển</title><desc id="arch13-1-d">Lúc chạy, afterFailure gọi adapter SQLite với gói b và nhận về 2. Port không tham gia.</desc>
 <defs><marker id="arch13-1-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g text-anchor="middle" font-size="15" font-family="sans-serif">
-<text x="148" y="23" fill="currentColor">Trong ứng dụng</text><text x="407" y="23" fill="currentColor">Bên ngoài</text><path d="M310 5V192" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 5"/><rect x="12" y="48" width="144" height="43" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="84" y="74.5" fill="currentColor">afterFailure</text><rect x="328" y="48" width="158" height="43" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="407" y="74.5" fill="currentColor">failures · SQLite</text><rect x="103" y="139" width="164" height="42" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="185" y="165" fill="currentColor">Kiểu Failures</text><path d="M156 69H327" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-1-m)"/><text x="232" y="57" fill="currentColor">gọi với b</text><text x="406" y="128" fill="currentColor">trả về 2</text><path d="M405 92V105H84V92" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-1-m)"/>
+<text x="148" y="23" fill="currentColor">Phía nghiệp vụ</text><text x="407" y="23" fill="currentColor">Phía công nghệ</text><path d="M310 5V192" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="5 5"/><rect x="12" y="48" width="144" height="43" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="84" y="74.5" fill="currentColor">afterFailure</text><rect x="328" y="48" width="158" height="43" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="407" y="74.5" fill="currentColor">Adapter SQLite</text><rect x="103" y="139" width="164" height="42" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="185" y="165" fill="currentColor">Port Failures</text><path d="M156 69H327" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-1-m)"/><text x="232" y="57" fill="currentColor">gọi với b</text><text x="406" y="128" fill="currentColor">trả về 2</text><path d="M405 92V105H84V92" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-1-m)"/>
 </g>
 </svg>
-<ab-note>Adapter phải tìm kiểu ở phía ứng dụng.</ab-note>
-<ab-note>Hàm được truyền vào nhận việc trực tiếp. Kiểu không tham gia lúc chạy.</ab-note>
+<ab-note>Chỉ mũi tên import của adapter SQLite cắt đường đứt nét, và nó đi vào phía nghiệp vụ.</ab-note>
+<ab-note>Lúc chạy, lời gọi vẫn đi ra adapter SQLite. Port không có mặt.</ab-note>
 </ab-toggle>
 
-Ai đưa đúng hàm vào? Mở `sau/main.ts`. Đây là chỗ khởi động có quyền biết cả hai phía để nối chúng với nhau.
+### 1.5 Câu hỏi của bài này
 
-```ts
-import { afterFailure } from "./app/failure.ts";
-import { failures } from "./adapters/sqlite.ts";
+Hexagonal, Onion và Clean đều hay được dùng để gọi cách viết ở mục 1.3. Chúng giống và khác nhau ở đâu? Chọn một kiểu có phải theo cả hai kiểu kia? Thêm port tốn bao nhiêu?
 
-for (const id of ["a", "b"]) console.log(id, afterFailure(id, failures));
-```
+## 2. Ý chính
 
-Khi gọi với gói b, chương trình đi vào `afterFailure` rồi đi tiếp vào adapter. Kết quả 2 đi ngược về hàm gọi. Cả lượt đi lẫn lượt về đều không chạy qua file `port.ts`. Node xoá phần khai báo kiểu trước khi thực thi. Nếu vẽ port thành một trạm trung chuyển luôn chạy giữa hai hàm, bạn sẽ tìm mãi một bước không có trong trình gỡ lỗi.
+**Hexagonal, Onion và Clean chung một luật: phụ thuộc mã nguồn qua ranh giới giữa hai phía chỉ trỏ vào phía nghiệp vụ, dù lúc chạy nghiệp vụ vẫn gọi ra database. Chúng khác nhau ở câu hỏi mỗi tác giả đặt ra để chia phần bên trong và bên ngoài.**
 
-### 2.2 Ba tác giả đặt ba câu hỏi khác nhau
+### 2.1 Chỗ giống: một luật phụ thuộc
 
-Alistair Cockburn bắt đầu từ chuyện một ứng dụng có thể chạy khi thiếu giao diện người dùng hoặc thiếu hệ thống mà nó thường gọi hay không. Trong Hexagonal, hãy đứng bên trong lục giác và hỏi ai khởi xướng từng cuộc trao đổi. Màn hình yêu cầu tính trạng thái, nên adapter phía vào dịch thao tác của người dùng thành lời gọi ứng dụng. Một test cũng có thể khởi xướng đúng lời gọi ấy. Đến lượt ứng dụng hỏi số lần lỗi, SQLite ở phía được gọi. Có thể thay nó bằng hàm trả số trong bộ nhớ. Dữ liệu chảy về từ SQLite vẫn thuộc cuộc trao đổi do ứng dụng khởi xướng.
+Cả ba vẽ một ranh giới quanh phía nghiệp vụ. Ngoài ranh giới là phía công nghệ: SQLite, màn hình, cổng thẻ (dịch vụ trừ tiền thẻ của khách). Phía nghiệp vụ không import gì của phía công nghệ, còn phía công nghệ dùng khai báo do phía nghiệp vụ đặt ra. Kết quả giống nhau ở cả ba: thử được luật "lần 3 thì huỷ" mà không cần SQLite, và thay SQLite mà không sửa file nghiệp vụ.
 
-> **Nguồn.** Cockburn viết “A port identifies a purposeful conversation.” Ông phân biệt hai phía theo bên khởi xướng và giải thích vì sao số sáu của hình lục giác không ấn định số port. [Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architecture/)
+Luật này khác tầng đóng ở Bài 12. Code ở mục 1.2 không nhảy cóc tầng nào, vì nghiệp vụ import dữ liệu đúng một bậc, nhưng vẫn dính vào SQLite. Tầng đóng hỏi "được bỏ qua tầng nào?", còn đảo chiều hỏi "ai đặt tên cho khai báo mà phía kia phải dùng?".
 
-Jeffrey Palermo đặt câu hỏi tiếp theo ngay bên trong hình. Phần nào ở giữa để những phần khác dựa vào? Onion đặt domain model, tức mô hình diễn tả trạng thái và hành vi của nghiệp vụ, vào tâm. Với gói cà phê, thử cho mô hình biết số lần thu lỗi hiện tại và quy tắc chuyển trạng thái. Phần bao quanh có thể tìm số lần lỗi rồi nhờ mô hình quyết định. Mô hình không cần biết phần nào đã tìm số đó. Ra ngoài nữa mới gặp cách truy vấn, giao diện và công cụ kiểm thử.
+### 2.2 Chỗ khác: mỗi tác giả hỏi một câu
 
-> **Nguồn.** Palermo đặt mô hình ở tâm, cho phép số lớp quanh tâm thay đổi và nói rõ bối cảnh ông nhắm tới là ứng dụng nghiệp vụ sống lâu hoặc có hành vi phức tạp. [The Onion Architecture, phần 1](https://jeffreypalermo.com/2008/07/the-onion-architecture-part-1/)
+**Hexagonal (Alistair Cockburn, 2005)** chỉ chia hai phần: phía nghiệp vụ nằm trong lục giác, phía công nghệ nằm ngoài. Câu hỏi của ông là "ai khởi xướng cuộc trao đổi?". **Phía vào** là bên gọi ứng dụng, như màn hình hay test yêu cầu tính trạng thái. **Phía ra** là bên ứng dụng gọi tới, như SQLite. Trong lục giác, ông không chia thêm.
 
-Robert C. Martin tổng hợp nhiều cách tổ chức trước đó trong Clean Architecture. Ông phân biệt entity, nơi giữ quy tắc có thể dùng chung giữa nhiều ứng dụng của tổ chức, với use case điều phối công việc riêng của một ứng dụng. Giả sử cả công cụ nhập dữ liệu và tác vụ ban đêm đều phải huỷ ở lần lỗi thứ ba. Quy tắc ấy có thể nằm trong entity. Việc tác vụ ban đêm đọc gói nào, vào lúc nào và báo kết quả cho ai thuộc về use case của tác vụ đó. Nếu công cụ nhập chỉ phục dựng lịch cũ, cần hỏi lại xem có thực sự dùng chung luật hôm nay không.
+> **Nguồn.** Cockburn viết "A port identifies a purposeful conversation" và phân hai phía theo bên khởi xướng. [Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architecture/)
 
-Hình dưới đặt hai cách phân chia cạnh nhau. Đường bao ngoài cùng bên trái giúp đếm các cuộc trao đổi. Bên phải, thử đặt ngón tay lên quy tắc “lần 3” rồi lần ra xem phần nào được phép biết tới nó.
+**Onion (Jeffrey Palermo, 2008)** chia bên trong thành nhiều vòng đồng tâm. Câu hỏi của ông là "cái gì nằm ở tâm để mọi thứ khác dựa vào?". Tâm là **domain model**, tức các đối tượng giữ trạng thái và luật của nghiệp vụ, ví dụ gói biết số lần lỗi và luật lần 3 thì huỷ. Vòng quanh tâm là phần điều phối: tìm số lần lỗi rồi nhờ domain model quyết định. Vòng ngoài cùng là phía công nghệ: giao diện, database và test. Mọi vòng phụ thuộc vào trong.
 
-<svg viewBox="0 0 500 257" role="img" aria-labelledby="arch13-c-t arch13-c-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
-<title id="arch13-c-t">Hai cách nhìn cùng quyết định</title><desc id="arch13-c-d">Bên trái có hai cổng trên biên. Bên phải luật nằm trong cùng, phần điều phối ở quanh luật.</desc>
+> **Nguồn.** Palermo cho phép số vòng quanh tâm thay đổi, và nhắm tới ứng dụng nghiệp vụ sống lâu hoặc có hành vi phức tạp. [The Onion Architecture, phần 1](https://jeffreypalermo.com/2008/07/the-onion-architecture-part-1/)
+
+**Clean (Robert C. Martin, 2012)** tự nhận là tổng hợp các kiểu trước, gồm cả hai kiểu trên, và gọi luật chung là **dependency rule**. Câu hỏi của ông là "luật nào dùng chung, việc nào riêng một ứng dụng, và dữ liệu gì được qua ranh giới?".
+
+Ông chia phía nghiệp vụ thành hai vòng. **Entity** ở tâm, giữ luật dùng chung cho nhiều ứng dụng của cùng một tổ chức: nếu cả màn quản lý lẫn chương trình thu tiền mỗi sáng đều phải huỷ ở lần lỗi thứ 3, luật đó là entity. **Use case** bao quanh entity, là một việc riêng của một ứng dụng: chương trình mỗi sáng đọc gói nào, lúc nào, báo kết quả cho ai.
+
+Về dữ liệu qua ranh giới, ông đòi dữ liệu đơn giản. Adapter SQLite nên trả một số, không trả nguyên dòng kết quả của thư viện database. Nếu trả nguyên dòng, file nghiệp vụ phải biết tên cột `failed_count` và vỡ khi cột đổi tên.
+
+> **Nguồn.** Trong [The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html), Martin tách chiều điều khiển khỏi chiều phụ thuộc, và lấy cấu trúc dòng do database trả về làm ví dụ thứ không nên truyền qua ranh giới.
+
+Hình và bảng dưới gom chỗ giống và khác. Ở Clean, **framework** là khung web như Express, **driver** là thư viện nói chuyện trực tiếp với database.
+
+<svg viewBox="0 0 500 285" role="img" aria-labelledby="arch13-c-t arch13-c-d" style="width:100%;max-width:500px;height:auto;display:block;margin:1.25rem auto">
+<title id="arch13-c-t">Hai cách vẽ cùng một quyết định</title><desc id="arch13-c-d">Bên trái là Hexagonal với một port phía vào từ màn hình hoặc test và một port phía ra tới SQLite. Bên phải là Onion và Clean: luật của gói ở tâm, phần điều phối (use case) bao quanh, màn hình, SQLite và test ở vòng ngoài.</desc>
 <defs><marker id="arch13-c-m" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="currentColor"/></marker></defs>
 <g text-anchor="middle" font-size="15" font-family="sans-serif">
-<path d="M12 126L64 53H173L225 126L173 199H64Z" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/><text x="118" y="24" fill="currentColor">Màn hình / test</text><path d="M118 30V75" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-c-m)"/><text x="118" y="101" fill="currentColor">Tính trạng thái</text><text x="118" y="129" fill="currentColor">sau thu lỗi</text><text x="118" y="163" fill="currentColor">Hỏi số lần lỗi</text><path d="M118 171V224" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-c-m)"/><text x="118" y="245" fill="currentColor">SQLite</text><rect x="250" y="10" width="243" height="237" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="371" y="38" fill="currentColor">Giao diện, SQLite</text><rect x="267" y="54" width="209" height="175" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="371" y="82" fill="currentColor">Điều phối</text><rect x="285" y="102" width="173" height="87" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="371" y="137" fill="currentColor">Luật của gói</text><text x="371" y="163" fill="currentColor">Lần 3 thì huỷ</text><path d="M371 39V53" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-c-m)"/><path d="M371 86V101" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-c-m)"/>
+<text x="118" y="18" fill="currentColor" font-weight="bold">Hexagonal</text><text x="371" y="18" fill="currentColor" font-weight="bold">Onion, Clean</text>
+<g transform="translate(0,28)">
+<path d="M12 126L64 53H173L225 126L173 199H64Z" fill="#3b82f6" fill-opacity="0.14" stroke="currentColor"/><text x="118" y="24" fill="currentColor">Màn hình / test</text><path d="M118 30V75" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-c-m)"/><text x="118" y="101" fill="currentColor">Tính trạng thái</text><text x="118" y="129" fill="currentColor">sau thu lỗi</text><text x="118" y="163" fill="currentColor">Hỏi số lần lỗi</text><path d="M118 171V224" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-c-m)"/><text x="118" y="245" fill="currentColor">SQLite</text><rect x="250" y="10" width="243" height="237" rx="10" stroke="currentColor" fill="#f59e0b" fill-opacity="0.14"/><text x="371" y="33" fill="currentColor">Màn hình, SQLite, test</text><rect x="267" y="54" width="209" height="175" rx="10" stroke="currentColor" fill="#3b82f6" fill-opacity="0.14"/><text x="371" y="80" fill="currentColor">Điều phối (use case)</text><rect x="285" y="102" width="173" height="87" rx="10" stroke="currentColor" fill="#10b981" fill-opacity="0.14"/><text x="371" y="137" fill="currentColor">Luật của gói</text><text x="371" y="163" fill="currentColor">Lần 3 thì huỷ</text><path d="M371 40V53" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-c-m)"/><path d="M371 87V101" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#arch13-c-m)"/>
+</g>
 </g>
 </svg>
 
-Martin còn hỏi dữ liệu nào được đi xuyên qua vòng tròn. Khi trả nguyên đối tượng kết quả của thư viện database, bạn buộc người tính trạng thái phải hiểu cách lấy cột, cách thư viện biểu diễn một dòng trống và cả tên cột. Trả một số giải quyết phần đọc cột. Vẫn cần nói rõ nếu thiếu gói thì sao. Lab ném lỗi khi không có dòng, vì trả 0 sẽ biến một mã không tồn tại thành một gói vừa thu lỗi lần đầu.
+| | Hexagonal | Onion | Clean |
+|---|---|---|---|
+| Câu hỏi chính | Ai khởi xướng cuộc trao đổi? | Cái gì ở tâm? | Luật nào dùng chung, dữ liệu gì qua ranh giới? |
+| Phía nghiệp vụ chia thế nào | Không chia | Domain model ở tâm, điều phối quanh tâm | Entity ở tâm, use case quanh entity |
+| Phía công nghệ gọi là | Adapter phía vào, phía ra | Vòng ngoài cùng: giao diện, database, test | Hai vòng: adapter, rồi framework và driver |
+| Chiều phụ thuộc | Vào trong | Vào trong | Vào trong |
 
-> **Nguồn.** Trong [The Clean Architecture](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html), Martin tách chiều điều khiển khỏi chiều phụ thuộc, cho phép truyền đối số đơn giản và dùng chính cấu trúc dòng do database trả về làm phản ví dụ.
-
-Như vậy ba người có thể cùng chấp nhận bản sau ở biên SQLite. Người theo Cockburn đã chỉ được hai cách chạy ứng dụng. Người theo Palermo vẫn có lý do hỏi mô hình nằm đâu. Người theo Martin còn muốn biết luật dùng chung có nằm lẫn với việc lấy dữ liệu không. Lab giữ nguyên phép so sánh trong hàm điều phối để chỉ đo một thay đổi. Chưa có đủ bằng chứng để gọi nó là một bản dựng đầy đủ cả ba sơ đồ.
-
-### 2.3 So với việc đóng tầng ở Bài 12
-
-Ở bản Layered với giao diện, nghiệp vụ rồi truy cập dữ liệu xếp từ trên xuống, đóng tầng buộc giao diện đi qua nghiệp vụ. Nó ngăn màn hình nhảy cóc xuống SQL. Nhưng `truoc/app/failure.ts` vẫn được gọi đúng tầng ngay dưới. Nếu tầng dưới tự mở SQLite khi được nạp thì thử riêng tầng giữa cũng mở SQLite. Tách thêm một file chuyển tiếp giữa hai tầng vẫn giữ nguyên đường phụ thuộc đó.
-
-#### ⏸ Dừng lại — đoán trước
-
-Bạn giữ tham số `failures` nhưng chuyển khai báo `Failures` sang thư mục adapter. Test truyền hàm đọc giả vẫn qua. Điều gì vừa thay đổi?
-
-- A. Lúc chạy, hàm đọc thật đã thay hàm giả.
-- B. Lúc đọc và kiểm kiểu, phía ứng dụng phải tìm khai báo ở phía công nghệ.
-- C. Không còn gì để kiểm vì test đã qua.
-
-Chọn B. TypeScript có thể xoá dòng import kiểu trước khi chạy, nhưng người đổi tên khai báo ở adapter vẫn làm hỏng chỗ tham chiếu trong ứng dụng. Bạn hoàn toàn có thể giữ cách chia tầng của Bài 12 và chuyển quyền định nghĩa giao ước về phía trong. Khi review, hãy ghi riêng hai câu hỏi “được bỏ qua tầng nào?” và “tầng nào được đặt tên thứ phía kia phải dùng?”. Trả lời câu đầu không suy ra câu sau.
+Vì luật phụ thuộc giống hệt, code ở mục 1.3 đạt cả ba ở ranh giới SQLite. Palermo và Martin sẽ hỏi thêm: phép so với 3 nên nằm trong domain model hay entity, không trong hàm điều phối. Bước chia thêm này không bắt buộc khi chỉ cần tách khỏi SQLite.
 
 ## 3. Con số và một phép tính thử
 
-Đếm từ file có phép so sánh đến file có `SELECT`. Mỗi lần cần mở một file khác tính một bước nhảy. Để kiểm cả kiểu lẫn bản triển khai được chọn, ở bản sau phải đọc `failure.ts`, `port.ts`, `main.ts` rồi `sqlite.ts`. Ở bản trước đi thẳng từ `failure.ts` sang `sqlite.ts`. Đây là đường đọc để xác minh lựa chọn, không phải số lần nhấn phím tìm kiếm hay số lời gọi khi chạy.
+Đếm hai bản của cùng hàm. Một **bước nhảy** là một lần phải mở sang file khác để lần từ phép so với 3 tới câu SQL. Ở bản sau, `failure.ts` chỉ nhắc kiểu `Failures`, nên phải mở `port.ts` để biết tham số là gì, `main.ts` để biết hàm nào được truyền vào, rồi adapter SQLite: 3 bước nhảy. Số file và số dòng đếm trên bản đầy đủ, gồm cả adapter SQLite và `main.ts` mà bài không in.
 
-| Cùng yêu cầu tính trạng thái sau thu lỗi | Trước | Sau |
+| Đại lượng | Trước | Sau |
 |---|---:|---:|
-| File TypeScript của chương trình | 3 | 4 |
-| Dòng vật lý, kể cả dòng trắng | 19 | 22 |
-| Bước nhảy khi lần đủ tới SQL | 1 | 3 |
-| Import từ ứng dụng ra adapter | 1 | 0 |
-| Ca chạy xong khi chặn nạp SQLite | 0/2 | 2/2 |
+| File TypeScript | 3 | 4 |
+| Dòng code, kể cả dòng trắng | 19 | 22 |
+| Bước nhảy để lần tới câu SQL | 1 | 3 |
+| Import từ nghiệp vụ ra file SQLite | 1 | 0 |
+| Ca test chạy được khi máy không có SQLite | 0/2 | 2/2 |
 
-Tốn thêm 1 file, 22 − 19 = 3 dòng và 3 − 1 = 2 bước nhảy. Một dòng khai báo kiểu, một dòng để adapter nhận kiểu đó và một dòng để `main.ts` chọn hàm. Hai script kiểm chứng nằm ngoài hai thư mục nên không tính vào cả hai vế. Với gói a, hàm nhận 1 rồi tính 1 + 1 = 2, còn nợ. Với b, 2 + 1 = 3 nên huỷ. Nếu adapter trả số đã gồm lần hiện tại thì ngay a cũng thành 2 + 1 = 3. Không có thêm import nào để tố cáo lỗi này.
+Cái giá là 1 file, 22 − 19 = 3 dòng (khai báo port, adapter nhận kiểu, `main.ts` chọn adapter) và 2 bước nhảy.
 
-> **Chưa đo.** Hai bước nhảy thêm chưa cho biết một người mất bao lâu để tìm lỗi. Muốn dùng thời gian làm lý do giữ hay bỏ port, cho người chưa đọc lab tìm đúng câu truy vấn và giải thích ai chọn nó, rồi đo cả thời gian lẫn số lần chọn nhầm.
+Giờ thử phép tính với lời hứa của port. Gói a: adapter trả 1, 1 + 1 = 2, quá hạn. Gói b: 2 + 1 = 3, huỷ. Nếu ai đó viết adapter trả số đã gồm cả lần vừa lỗi, gói a nhận 2, tính 2 + 1 = 3 và bị huỷ ở lần lỗi thứ hai. Kiểu vẫn đúng, không import nào sai, không công cụ nào báo.
 
-## 4. Thực hành
+> **Chưa đo.** Chưa đo hai bước nhảy thêm làm một người mất thêm bao lâu để tìm câu SQL.
 
-Dùng Node.js từ 22.18. Từ gốc repo, chạy bản đầu rồi thử chặn nạp SQLite. Lệnh thứ hai dự kiến thoát lỗi. Dưới đây chỉ trích stdout của chương trình và dòng lỗi chính, bỏ cảnh báo thử nghiệm của Node.
+## 4. Mô hình hoá từng bước
 
-```bash
-cd labs/architecture/arch-13-dao-chieu
-npm run -s truoc
-node test.ts truoc
-```
+Đi qua lần tính trạng thái của gói b ở bản sau, chạy thật và chạy test.
 
-```text
-a past_due
-b cancelled
-```
+| Lượt | Chạy thật | Chạy test |
+|---:|---|---|
+| 1 | `main.ts` import `afterFailure` và adapter SQLite | Test import `afterFailure`, không import SQLite |
+| 2 | Gọi `afterFailure("b", sqliteFailures)` | Gọi `afterFailure("b", () => 2)` |
+| 3 | Adapter chạy câu SQL, trả 2 | Hàm giả trả 2 |
+| 4 | 2 + 1 = 3, trả `"cancelled"` | 2 + 1 = 3, trả `"cancelled"` |
 
-```text
-Error: Test cấm nạp SQLite
-```
-
-Mở `test.ts`. Hàm `registerHooks` gắn một phép kiểm vào lúc Node tìm module, trước lệnh `await import` nạp use case. Vì sao chưa đụng đến gói a đã lỗi? Lần theo import đầu tiên trong `truoc/app/failure.ts` tới dòng `new DatabaseSync(":memory:")` của adapter. Dù database chỉ sống trong bộ nhớ, nó vẫn cần module SQLite. Phép kiểm chặn ngay lúc tìm module ấy, trước khi mở kết nối.
-
-Mở tiếp `sau/adapters/sqlite.ts` để tìm chỗ chuyển dòng SQL thành con số. So với `sau/main.ts` ở trên rồi chạy bản sau cả với database lẫn với hàm giả.
-
-```bash
-npm run -s sau
-npm test -s
-node imports.ts
-```
-
-```text
-a past_due
-b cancelled
-2/2 ca qua, không nạp SQLite
-adapters/sqlite.ts -> node:sqlite
-app/failure.ts -> ../adapters/sqlite.ts
-main.ts -> ./app/failure.ts
-truoc 3 file, 19 dòng
-adapters/sqlite.ts -type-> ../app/port.ts
-adapters/sqlite.ts -> node:sqlite
-app/failure.ts -type-> ./port.ts
-main.ts -> ./app/failure.ts
-main.ts -> ./adapters/sqlite.ts
-sau 4 file, 22 dòng
-```
-
-Cố ý làm hỏng đúng chỗ vừa đoán. Chép lab vào thư mục tạm, giữ nguyên phiên shell. Chỉ làm bước kế khi `pwd` in đường dẫn bản sao kết thúc bằng `/copy`.
-
-```bash
-LAB="$PWD"
-WORK=$(mktemp -d)
-cp -R "$LAB" "$WORK/copy" && cd "$WORK/copy"
-pwd
-```
-
-Chuyển file khai báo sang phía SQLite và sửa cả hai đường dẫn để chúng vẫn hợp lệ. Lệnh dùng Node nên không phụ thuộc phiên bản `sed` của máy.
-
-```bash
-mv sau/app/port.ts sau/adapters/port.ts
-node --input-type=module -e '
-import { readFileSync, writeFileSync } from "node:fs";
-for (const [file, from, to] of [
-  ["sau/app/failure.ts", "./port.ts", "../adapters/port.ts"],
-  ["sau/adapters/sqlite.ts", "../app/port.ts", "./port.ts"]
-]) writeFileSync(file, readFileSync(file, "utf8").replace(from, to));'
-npm test -s
-node imports.ts
-```
-
-Tự tìm dòng import sai trước khi xem đáp án. Trong `imports.ts`, điều kiện nào làm chương trình thoát với mã 1? Nếu chỉ đổi ý nghĩa của con số, điều kiện ấy còn đúng không?
+**Đổi một chi tiết.** Một người chuyển file `port.ts` sang thư mục `adapters/`, sửa lại đường dẫn import trong `failure.ts`. Test vẫn truyền hàm giả, vẫn qua. Chạy thật vẫn đúng. Nhưng giờ `failure.ts` lại import một file của phía công nghệ: ai đổi tên kiểu trong thư mục adapter sẽ làm hỏng file nghiệp vụ. Mũi tên mã nguồn đã quay ra ngoài mà không test nào đỏ.
 
 <details>
-<summary>Đối chiếu hai phép kiểm</summary>
+<summary>Vì sao test không bắt được lần chuyển file này?</summary>
 
-Test vẫn in dòng này.
-
-```text
-2/2 ca qua, không nạp SQLite
-```
-
-Script quét mã nguồn lại báo trên stderr.
-
-```text
-Sai chiều: app/failure.ts ../adapters/port.ts
-```
-
-Ở bản sau, script đòi đường dẫn mà file trong `app/` import bắt đầu bằng `./`. Nó nhận cả `import type` viết theo mẫu một dòng, dấu nháy kép của lab. Nó không phân giải đường dẫn như `./../adapters/port.ts`, không kiểm nội dung kiểu và không hiểu “số lần trước lần này”. Nếu chép cấu trúc dòng SQLite vào một kiểu nội bộ rồi phụ thuộc tên cột, script cũng im. Cần đọc giao ước và thử với dữ liệu thật để phát hiện phần đó.
+Test chỉ gọi hàm và so kết quả, mà kiểu bị TypeScript xoá trước khi chạy. Muốn giữ chiều phụ thuộc, phải kiểm chính các dòng import, ví dụ một script chạy cùng bộ test, từ chối mọi import từ `app/` sang `adapters/`.
 
 </details>
-
-Khôi phục bằng cách giữ bản hỏng cạnh bản sạch để so sánh. Chạy lại cả ba lệnh ở bản sao, kiểm tra mũi tên từ adapter về `app/port.ts` đã trở lại.
-
-```bash
-mv sau sau-hong
-cp -R "$LAB/sau" sau
-node imports.ts && npm test -s && npm run -s sau
-cd "$LAB"
-```
 
 ## 5. Khi nào không dùng
 
-Trước khi thêm một port, chọn một thay đổi có thật trong hàng đợi công việc. Thử chỉ ra phần code muốn giữ nguyên và viết phép thử chứng minh nó đứng riêng được. Bảng này dùng được cho cả máy in, hệ thống gửi thư hay một nguồn dữ liệu khác.
+**Người gọi đã có sẵn số liệu.** Nếu nơi gọi đã đọc số lần lỗi, hãy đổi hàm cho nhận thẳng con số. Hàm chỉ còn cộng và so, test chỉ cần truyền số. Truyền cả hàm đọc bắt người xem code đoán nó được gọi mấy lần và lỗi ở đâu.
 
-| Câu hỏi khi mở code | Giữ cách trực tiếp | Nghiêng về đảo chiều |
-|---|---|---|
-| Người gọi đã có đủ dữ liệu chưa? | Đã có số, chỉ cần tính | Phải tự hỏi hệ thống khác |
-| Khi thiếu thiết bị, còn việc gì đáng thử? | Chỉ còn câu lệnh điều khiển thiết bị | Còn quyết định cần thử ở nhiều ngưỡng |
-| Hai bên có cách thay đổi độc lập nào? | Mỗi lần sửa đều đổi cả câu hỏi | Đổi cách đọc, người hỏi vẫn cần cùng kết quả |
+**Việc cần kiểm chính là công nghệ.** Lệnh kiểm tra SQLite có mở được file database không thì phải mở file thật. Thay bằng hàm giả luôn thành công là bỏ qua đúng rủi ro cần bắt.
 
-Nếu người gọi đã có số lần lỗi, truyền thẳng số vào hàm tính trạng thái. Đây còn là cách ngắn hơn cho chính lab nếu được phép đổi đầu vào. Truyền cả hàm đọc khiến người đọc phải đoán nó sẽ được gọi bao nhiêu lần và có thể lỗi ở đâu.
-
-Nếu nhiệm vụ là một lệnh kiểm tra SQLite có mở được file hay không, cứ mở file thử trong một thư mục tạm. Thay bằng hàm giả thành công sẽ loại đúng rủi ro mà lệnh cần kiểm. Giữ cả ca file sai quyền trong môi trường kiểm thử nếu đó là sự cố bạn từng gặp.
-
-Nếu một báo cáo nội bộ chỉ chuyển từng cột của một truy vấn thành đúng từng cột CSV, hãy để truy vấn cạnh đoạn xuất và so với file mẫu. Khi đổi cột phải đổi luôn cả hai phía, chèn thêm một kiểu lặp lại các cột chỉ tạo thêm chỗ cần sửa. Xét lại khi xuất hiện quy tắc lọc dùng chung với tác vụ khác.
-
-Ngay cả khi nên tách vẫn phải kiểm dữ liệu cũ. Giả sử bảng trước đây cho phép `failed_count` rỗng. Trong JavaScript, `Number(null)` bằng 0. Một adapter có thể âm thầm cho gói cũ thêm lượt thử. Bảng mẫu đã chặn null nên hai ca vừa chạy không phát hiện được chuyện này. Trước khi thay cách đọc, đếm dòng thiếu số, chốt với nghiệp vụ trường hợp nào được coi là 0 và giữ một ca cho dữ liệu lịch sử. Cộng chi phí ấy với đường lần code dài hơn khi ghi quyết định.
+**Báo cáo chỉ chép cột sang file CSV.** Truy vấn lấy cột nào thì file có đúng cột đó, nên để truy vấn cạnh đoạn xuất. Khi thêm một cột, hiện phải sửa hai chỗ: câu truy vấn và đoạn xuất. Thêm port thì kiểu của port cũng liệt kê các cột, nên phải sửa ba chỗ mà không được gì thêm.
 
 ## 6. Tự kiểm
 
-**1. Vì sao đi từ hàm nghiệp vụ vào SQLite trong trình gỡ lỗi vẫn có thể đúng chiều phụ thuộc?**
+**1. Trình gỡ lỗi đi từ `afterFailure` vào file SQLite. Vì sao chiều phụ thuộc vẫn có thể đúng?**
 
 <details>
 <summary>Đáp án</summary>
 
-Trình gỡ lỗi đi theo giá trị hàm đã được chọn ở lúc khởi động. Mở mã nguồn để kiểm xem ai định nghĩa kiểu của hàm ấy. Ở bản sau, cả nơi gọi và adapter cùng tham chiếu kiểu của ứng dụng.
+Trình gỡ lỗi cho thấy luồng điều khiển, tức hàm được truyền vào lúc khởi động. Chiều phụ thuộc nằm ở dòng import: ở bản sau, cả `afterFailure` lẫn adapter SQLite đều import port `Failures` của phía nghiệp vụ.
 
 </details>
 
-**2. Vì sao bỏ hết SQL khỏi file nghiệp vụ vẫn có thể làm lộ database qua biên?**
+**2. Vì sao bỏ hết SQL khỏi file nghiệp vụ vẫn có thể để database lọt qua ranh giới? Và adapter nên làm gì khi không tìm thấy gói?**
 
 <details>
 <summary>Đáp án</summary>
 
-Nếu người gọi còn phải đọc tên cột trên dòng kết quả của thư viện, đổi cấu trúc dòng vẫn buộc nó sửa theo. Cho adapter trả đúng giá trị cần và thử cả khi không tìm thấy dòng.
+Nếu adapter trả nguyên dòng kết quả của thư viện, file nghiệp vụ phải đọc tên cột như `failed_count`, và đổi tên cột buộc nó sửa theo. Khi không tìm thấy gói, adapter nên báo lỗi: trả 0 sẽ biến một mã gói gõ sai thành gói vừa lỗi lần đầu.
 
 </details>
 
-**3. Vì sao một lục giác có hai adapter phía vào chưa chứng minh có hai nghiệp vụ?**
+**3. Một lục giác có hai adapter phía vào là màn hình và test. Vì sao đó chưa phải hai nghiệp vụ?**
 
 <details>
 <summary>Đáp án</summary>
 
-Một test và một màn hình có thể cùng yêu cầu tính trạng thái cho một mã gói. Chúng khác cách khởi xướng nhưng dùng chung một cuộc trao đổi. Hãy so đầu vào và kết quả được hứa trước khi tách.
+Cả hai cùng yêu cầu tính trạng thái cho một mã gói và nhận cùng kết quả, chỉ khác bên khởi xướng, nên dùng chung một port phía vào.
 
 </details>
 
-**Ôn lại — Bài 7. Nếu truyền hàm qua tham số nhưng kiểu vẫn do SQLite định nghĩa, đã làm được phần nào của dependency injection?**
+**Ôn lại — Bài 7. Truyền hàm đọc qua tham số (dependency injection, tức nơi gọi đưa bản triển khai vào thay vì hàm tự import) nhưng kiểu `Failures` vẫn khai báo trong file SQLite. Đã đảo được chiều phụ thuộc chưa?**
 
 <details>
 <summary>Đáp án</summary>
 
-Người gọi đã chọn và đưa bản triển khai vào từ ngoài. Muốn đảo cả phụ thuộc trong mã nguồn, phía ứng dụng còn phải tự định nghĩa điều nó cần, để phía triển khai dựa vào đó.
+Mới được một nửa. Người gọi đã chọn được adapter, nhưng file nghiệp vụ vẫn import kiểu từ file SQLite. Muốn đảo hẳn, port phải nằm ở phía nghiệp vụ.
 
 </details>
 
 ## 7. Đi sâu
 
-- [[be-05-testing]] — Đọc khi cần chọn phép thử cho phần tính riêng và phần nối với database.
-- [[msg-16-cqrs]] — Đọc khi câu hỏi của màn báo cáo đã khác xa dữ liệu cần cho lần ghi.
-- [[sd-28-payment-system]] — Đọc khi cần lần tiếp chuyện gì xảy ra nếu bên thu tiền đã xử lý nhưng bên gọi chưa nhận kết quả.
+- [[be-05-testing]] — chia ca thử giữa phần luật chạy riêng và phần nối với database.
+- [[msg-16-cqrs]] — khi câu hỏi của màn báo cáo đã khác xa dữ liệu cần cho lần ghi.
+- [[sd-28-payment-system]] — chuyện gì xảy ra nếu cổng thẻ đã thu nhưng app chưa nhận được kết quả, trước khi đếm đó là một lần lỗi.
 
-→ **Bài 14 — Dựng hexagonal bằng TypeScript** — Khi phải chạy cả một buổi demo ngoại tuyến, ta thay được những gì mà vẫn giữ nguyên code ứng dụng?
+→ **Bài 14 — Dựng hexagonal bằng TypeScript** — dựng đủ port và adapter cho cả chương trình thu tiền, để chạy được buổi demo không mạng mà không sửa code nghiệp vụ.
