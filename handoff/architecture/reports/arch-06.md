@@ -1,50 +1,61 @@
-# Bài 6
+# Bài 6 — Kiểm tra bản viết lại (khuôn 22/12)
 
-OPENINGS.md đề nghị | 6 | Hai dòng đối soát sau phát hành | Kế toán thấy cùng gói lệch một cent sau bản chỉ dọn code |
+Phần chữ có 12983 ký tự sau khi bỏ SVG. Có 3 hình (bốn nơi nhìn thấy một lần thu tiền; ab-toggle thứ tự thư "Gửi ngay | Gom rồi gửi"). Đã trích từng `<svg>`, render bằng `rsvg-convert -b white` và xem PNG: chữ, khung, đường nối đủ, không tràn.
 
-Chạy Node 22.23.4 ở labs/architecture/arch-06-refactor, SQLite trong bộ nhớ. node run.ts qua tất cả mốc. Mốc 0 lấy nguyên s0. Mốc 4 lấy job s1, các route vẫn của s0. Ba file giữa là bản đầy đủ để diff, run.ts chép vào thư mục tạm mỗi mốc. sed đếm từ khai báo tới dấu đóng đầu dòng cho 28, 23, 23, 21, 16 dòng.
+Giữ từ bản cũ: ca lệch 1.889/1.890 cent, định nghĩa Fowler, characterization test của Feathers, bảng câu hỏi trước khi giữ một bước (rút còn 3 hàng), bảng 5 bước với số dòng 28→16 và 8/8 test, ca `push`/`pop` làm đảo thư, ba trường hợp "khi nào không dùng". Bỏ: toàn bộ lab, lệnh chạy, output, đường dẫn, hộp đoán trước, ca trigger chặn ghi, phép tính 3.778/3.780 cent (không dùng lại). Thêm: phép tính `18.9 * 100 = 1889,9999999999998` (đã chạy thử bằng node), bảng bộ đếm lỗi đọc lại so với số cũ khi 3 kỳ bị từ chối trong một lần chạy (lỗi có thật trong hàm thu tiền gốc).
 
-~~~text
-0 app # pass 5 # fail 0
-0 characterization # pass 3 # fail 0
-1 app # pass 5 # fail 0
-1 characterization # pass 3 # fail 0
-2 app # pass 5 # fail 0
-2 characterization # pass 3 # fail 0
-3 app # pass 5 # fail 0
-3 characterization # pass 3 # fail 0
-4 app # pass 5 # fail 0
-4 characterization # pass 3 # fail 0
+## Kết quả bốn gate
+
 ~~~
-
-node run.ts broken exit 1. Trích output và diff của assert.deepEqual.
-
-~~~text
-broken app # pass 5 # fail 0
-broken characterization # pass 2 # fail 1
-    +     subject: 'Đã thu tiền kỳ 2',
-    -     subject: 'Đã thu tiền kỳ 1',
-    +     subject: 'Đã thu tiền kỳ 1',
-    -     subject: 'Đã thu tiền kỳ 2',
-~~~
-
-node run.ts 4 khôi phục bằng bản sao mới, node --test ../s1-clean/test/behavior.test.ts so hai ứng dụng đầy đủ.
-
-~~~text
-4 app # pass 5 # fail 0
-4 characterization # pass 3 # fail 0
-# tests 8
-# suites 0
-# pass 8
-# fail 0
-~~~
-
-Gate từng bài, git diff --check exit 0. Đã xem PNG rsvg-convert -b white của sơ đồ mục 2.1 và hai trạng thái ab-toggle mục 3. mr-pattern-scan origin/main không quét file lab, rà tay.
-
-~~~text
-arch-06-refactor-an-toan.md: 16824 ký tự, 3 svg, 4 nhãn -> PASS
+arch-06-refactor-an-toan.md: 12983 ký tự, 3 svg -> PASS
 1 file, 0 file lỗi | step-flow 0, auto-anim 0, ab-toggle 1, icon dùng 0
 OK: 1 file sạch emoji
+git diff --check exit 0
 ~~~
 
-Nguồn đã mở và trích ở tmp/sources/arch-06.md. Giữ hành vi quan sát được theo https://martinfowler.com/bliki/DefinitionOfRefactoring.html, bước nhỏ theo https://refactoring.com/, mô tả thực tế theo https://michaelfeathers.silvrback.com/characterization-testing. Một commit mỗi bước là lựa chọn của bài. Chưa đo thứ tự nhận ở thiết bị, số lần gọi thẻ bị từ chối hay lỗi riêng kỳ 2. Lab gọi thẳng job ở từng mốc, HTTP và bốn kỳ lỗi cùng lượt chỉ kiểm ở hai bản đầy đủ. Lệch tiền mở bài là tình huống giả định, ca phá thật đảo thứ tự biên nhận.
+## Thuật ngữ
+
+Tính từ dòng tiêu đề, kể cả các dòng SVG.
+
+| Thuật ngữ | Dòng xuất hiện đầu | Dòng giải thích |
+|---|---:|---:|
+| refactor | 1 (tiêu đề) | 34 |
+| gói đăng ký, kỳ | 7 | 7 |
+| cổng thanh toán (cổng), cent | 9 | 9 |
+| trạng thái quá hạn, bộ đếm lỗi, luật thu lỗi lần thứ 3 thì huỷ gói | 14 | 14 |
+| luật không bỏ quá 2 kỳ liền nhau, gói tạm dừng không bị thu | 14 | 14 (dùng ở 139) |
+| `Math.floor`, `Math.round` | 22 (code) | 25 |
+| hành vi quan sát được | 34 | 34 |
+| `chargeDue` (điểm vào) | 76 | 76 |
+| characterization test | 80 | 82 |
+| mốc (giá trị ghi lại làm chuẩn so) | 84 | 84 |
+| `createSubscription`, cổng giả `gateway`, hộp thư giả `mailbox` | 86 | 86 |
+| số thực dấu phẩy động (floating point) | 125 | 125 (lý do 1.889 được hẹn ở dòng 84 "mục 3") |
+| `push`, `pop` | 157 | 157 |
+| `shift` | 183 | 183 |
+
+Thuật ngữ coi là dev đã biết, không giải thích: HTTP, database, commit, diff, test.
+
+## Tự đọc lại như người mới
+
+- Đổi "người trực" (chưa giải thích) thành "nhóm dev".
+- "kỳ quá hạn" dễ lẫn với "gói ở trạng thái quá hạn": đổi thành "kỳ đến hạn"; "quá hạn" chỉ dùng cho trạng thái gói.
+- Luật huỷ gói viết thống nhất "thu lỗi lần thứ 3 thì huỷ gói" ở cả 4 chỗ.
+- "cổng" trong SVG khớp với "cổng thanh toán (gọi tắt là cổng)" ở 1.1.
+
+## Sau lượt đọc thử của người mới
+
+Đã sửa:
+- Nêu hai luật "không bỏ quá 2 kỳ liền nhau" và "gói tạm dừng không bị thu" ở 1.1, trước khi bảng 8 test dùng tới.
+- Test "thẻ bị từ chối ba lần": nói rõ cùng kỳ 1 bị từ chối ở ba lần chạy liền nhau, kỳ 2 đến 6 vẫn chờ thu, và vì sao trông như lỗi (gói huỷ mà các kỳ còn lại không huỷ theo).
+- Nói rõ test mẫu ở 2.2 là bản rút gọn của characterization test thứ nhất trong 8 test.
+- 1.2: floor sang round chỉ làm số cent tăng hoặc giữ nguyên, nên cái chưa biết là gói nào bị thu thêm và thêm bao nhiêu.
+- 1.4 đổi "đúng hơn" thành "có thể đúng hơn", khớp với "có thể sai nghiệp vụ" ở 2.2.
+- Hình arch06a: ô database ghi thêm "1 đơn giao" (ô cao hơn, hai dòng); đã render lại và xem PNG.
+- Thêm câu trước code 2.2 giải thích `createSubscription`, cổng giả `gateway`, hộp thư giả `mailbox`; chú thích 2030-01-07 là ngày kỳ 1 đến hạn.
+- 2.1 viết lại: test phải gọi đúng điểm vào `chargeDue`, không gọi hàm con chỉ bản mới có.
+- "câu ghi" thành "lệnh ghi", "chặn" thành "làm hỏng lệnh ghi" ở mục 4 và khối details.
+- Đáp án Ôn lại Bài 5 viết lại cho rõ ý.
+- Sửa thêm: "ba kỳ quá hạn" trong hộp Chưa đo đổi thành "ba kỳ cùng đến hạn".
+
+Cắt để giữ dưới 13.000 ký tự: đoạn ở mục 3 về test chạy ba lần (đáp án Tự kiểm 2 đã nói), câu "Gom thư là đổi thứ tự..." trong details, vế sau câu commit ở 2.3, mô tả dài của hai link Đi sâu.
